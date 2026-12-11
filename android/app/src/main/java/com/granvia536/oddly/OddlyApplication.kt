@@ -19,14 +19,27 @@ class OddlyApplication : Application() {
 
         appScope.launch {
             container.feedCollector.ensureDefaultSourcesSeeded()
-            // Initialize local engine off the main thread once if already installed
-            if (container.modelDownloadManager.isModelFilePresent()) {
-                container.aiEngineManager.ensureReadyIfModelInstalled()
+
+            val lastSync = container.preferences.settings.value.lastSyncEpochMs
+            val syncIsStale = lastSync == 0L ||
+                System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
+            val hasUnprocessedArticles = container.database.articleDao()
+                .getUnprocessedArticles(1)
+                .isNotEmpty()
+
+            // Keep the first screen responsive: WorkManager fetches and curates
+            // while the app is open or in the background.
+            if (syncIsStale ||
+                (container.modelDownloadManager.isModelFilePresent() && hasUnprocessedArticles)
+            ) {
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
             }
         }
 
-        val intervalHours = container.preferences.settings.value.refreshIntervalHours
-        FeedSyncWorker.schedulePeriodic(this, intervalHours)
+        FeedSyncWorker.schedulePeriodic(
+            this,
+            container.preferences.settings.value.refreshIntervalHours
+        )
     }
 
     override fun onTrimMemory(level: Int) {
@@ -34,5 +47,9 @@ class OddlyApplication : Application() {
         if (::container.isInitialized) {
             container.aiEngineManager.onTrimMemory(level)
         }
+    }
+
+    companion object {
+        private const val BACKGROUND_REFRESH_AGE_MS = 2L * 60L * 60L * 1000L
     }
 }
