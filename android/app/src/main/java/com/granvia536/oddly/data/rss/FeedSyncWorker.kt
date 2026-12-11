@@ -3,13 +3,17 @@ package com.granvia536.oddly.data.rss
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.granvia536.oddly.OddlyApplication
+import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 class FeedSyncWorker(
@@ -22,11 +26,26 @@ class FeedSyncWorker(
         val container = app.container
 
         return try {
-            container.feedCollector.syncAllEnabledFeeds()
+            if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
+                container.feedCollector.syncAllEnabledFeeds()
+            }
+
+            // The local model runs away from the UI thread, in small batches.
+            // If more articles remain, append another worker so the queue drains
+            // gradually without one long-running job holding the CPU.
             if (container.aiEngineManager.ensureReadyIfModelInstalled()) {
-                container.articleAnalyzer.processPendingBatch(maxItems = 12)
+                val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
+                val hasMore = container.database.articleDao()
+                    .getUnprocessedArticles(1)
+                    .isNotEmpty()
+
+                if (processed == ARTICLES_PER_WORKER && hasMore) {
+                    enqueueCurationContinuation(applicationContext)
+                }
             }
             Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             if (runAttemptCount < 2) Result.retry() else Result.failure()
         }
@@ -35,6 +54,8 @@ class FeedSyncWorker(
     companion object {
         private const val PERIODIC_WORK_NAME = "oddly_periodic_feed_sync"
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
+        private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
+        private const val ARTICLES_PER_WORKER = 6
 
         fun schedulePeriodic(context: Context, intervalHours: Long) {
             val safeHours = intervalHours.coerceIn(4L, 24L)
@@ -57,18 +78,40 @@ class FeedSyncWorker(
             )
         }
 
+        /** Fetch feeds, then begin local curation in the background. */
         fun enqueueNow(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
                 .build()
             val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
-                androidx.work.ExistingWorkPolicy.KEEP,
+                ExistingWorkPolicy.KEEP,
                 request
             )
+        }
+
+        /** Continue local curation without downloading the feeds again. */
+        fun enqueueCurationOnly(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiresBatteryNotLow(true)
+                .build()
+            val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
+                .setInputData(workDataOf(INPUT_SKIP_FEED_SYNC to true))
+                .setConstraints(constraints)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                IMMEDIATE_WORK_NAME,
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
+                request
+            )
+        }
+
+        private fun enqueueCurationContinuation(context: Context) {
+            enqueueCurationOnly(context)
         }
     }
 }
