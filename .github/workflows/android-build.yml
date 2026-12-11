@@ -16,10 +16,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: oddly-android-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Test, lint and build APK
@@ -45,7 +41,7 @@ jobs:
       - name: Accept Android SDK licences and install required packages
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Set up Gradle 8.14.3
         uses: gradle/actions/setup-gradle@v6
