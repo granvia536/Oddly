@@ -105,54 +105,25 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarMessages = _snackbarMessages.asSharedFlow()
 
-    init {
-        viewModelScope.launch {
-            container.feedCollector.ensureDefaultSourcesSeeded()
-            // Perform initial RSS fetch if database has no feeds fetched yet
-            if (settings.value.lastSyncEpochMs == 0L) {
-                syncFeedsAndAnalyze(analyzeBatchLimit = 8)
-            } else if (container.modelDownloadManager.isModelFilePresent()) {
-                container.articleAnalyzer.processPendingBatch(maxItems = 8)
-            }
-        }
-    }
-
     fun syncFeedsAndAnalyze(analyzeBatchLimit: Int = 10) {
-        if (_isSyncingFeeds.value) return
-        viewModelScope.launch {
-            _isSyncingFeeds.value = true
-            try {
-                val summary = container.feedCollector.syncAllEnabledFeeds()
-                _lastSyncSummary.value = summary
-                if (container.modelDownloadManager.isModelFilePresent()) {
-                    val analyzed = container.articleAnalyzer.processPendingBatch(maxItems = analyzeBatchLimit)
-                    _snackbarMessages.tryEmit(
-                        "Fetched ${summary.newArticlesAdded} new stories · AI analyzed $analyzed"
-                    )
-                } else {
-                    _snackbarMessages.tryEmit(
-                        "Fetched ${summary.newArticlesAdded} stories. Download Gemma 3 1B to curate them."
-                    )
-                }
-            } catch (e: Exception) {
-                _snackbarMessages.tryEmit("Sync issue: ${e.message ?: "check internet connection"}")
-            } finally {
-                _isSyncingFeeds.value = false
+        // Retained parameter for existing UI call sites; WorkManager owns batch sizing.
+        FeedSyncWorker.enqueueNow(app)
+        _snackbarMessages.tryEmit(
+            if (container.modelDownloadManager.isModelFilePresent()) {
+                "Feed refresh and local curation queued in the background."
+            } else {
+                "Feed refresh queued. Import Gemma 3 1B to enable local curation."
             }
-        }
+        )
     }
 
     fun analyzeMorePending(batchLimit: Int = 12) {
-        viewModelScope.launch {
-            if (!container.aiEngineManager.ensureReadyIfModelInstalled()) {
-                _snackbarMessages.tryEmit("Install & verify Gemma 3 1B model first.")
-                return@launch
-            }
-            val count = container.articleAnalyzer.processPendingBatch(maxItems = batchLimit)
-            _snackbarMessages.tryEmit(
-                if (count > 0) "Local AI curated $count more stories" else "All fetched stories are analyzed"
-            )
+        if (!container.modelDownloadManager.isModelFilePresent()) {
+            _snackbarMessages.tryEmit("Import Gemma 3 1B first to enable local curation.")
+            return
         }
+        FeedSyncWorker.enqueueCurationOnly(app)
+        _snackbarMessages.tryEmit("Local AI curation queued in the background.")
     }
 
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
@@ -216,11 +187,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             }
             val result = container.modelDownloadManager.startDownload(url, hfToken)
             if (result.isSuccess) {
-                val ready = container.aiEngineManager.ensureReadyIfModelInstalled()
-                if (ready) {
-                    _snackbarMessages.tryEmit("Gemma 3 1B verified and loaded on-device!")
-                    container.articleAnalyzer.processPendingBatch(maxItems = 10)
-                }
+                _snackbarMessages.tryEmit("Gemma 3 1B downloaded. Local curation will start in the background.")
+                FeedSyncWorker.enqueueNow(app)
             }
         }
     }
@@ -233,11 +201,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = container.modelDownloadManager.importLocalModel(uri)
             if (result.isSuccess) {
-                val ready = container.aiEngineManager.ensureReadyIfModelInstalled()
-                if (ready) {
-                    _snackbarMessages.tryEmit("Imported & verified .litertlm model!")
-                    container.articleAnalyzer.processPendingBatch(maxItems = 10)
-                }
+                _snackbarMessages.tryEmit("Model imported. Local curation will start in the background.")
+                FeedSyncWorker.enqueueNow(app)
             } else {
                 _snackbarMessages.tryEmit(
                     result.exceptionOrNull()?.message ?: "Could not verify selected file"
@@ -336,8 +301,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun reanalyzeAllWithUpdatedRules() {
         viewModelScope.launch {
             articleDao.markAllForReanalysis()
-            val analyzed = container.articleAnalyzer.processPendingBatch(maxItems = 12)
-            _snackbarMessages.tryEmit("Re-evaluated $analyzed stories against updated filters")
+            FeedSyncWorker.enqueueCurationOnly(app)
+            _snackbarMessages.tryEmit("Stories queued for re-curation in the background.")
         }
     }
 }
