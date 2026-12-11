@@ -16,7 +16,7 @@ kotlin {
 
 android {
     namespace = "com.granvia536.oddly"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.granvia536.oddly"
