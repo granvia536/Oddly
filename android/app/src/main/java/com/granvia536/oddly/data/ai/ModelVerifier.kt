@@ -1,8 +1,5 @@
 package com.granvia536.oddly.data.ai
 
-import com.google.ai.edge.litertlm.BackendType
-import com.google.ai.edge.litertlm.Modality
-import com.google.ai.edge.litertlm.ModelInfo
 import com.granvia536.oddly.data.prefs.OddlySettings
 import java.io.File
 import java.security.MessageDigest
@@ -31,17 +28,18 @@ object ModelVerifier {
                 errorReason = "Model file does not exist."
             )
         }
+
         val size = file.length()
         if (size < minBytes) {
             return ModelVerificationResult(
                 isValid = false,
                 sizeBytes = size,
                 sha256Prefix = "",
-                errorReason = "File is too small (${size / (1024 * 1024)} MB). Expected Gemma 3 1B .litertlm bundle."
+                errorReason = "File is too small (${size / (1024 * 1024)} MB). Expected a Gemma 3 1B .litertlm bundle."
             )
         }
 
-        // Guard against HTML login/401/404 pages accidentally saved as .litertlm
+        // Prevent an HTML login page or JSON error response being mistaken for a model.
         val header = ByteArray(128)
         val readCount = file.inputStream().use { it.read(header) }
         if (readCount <= 0) {
@@ -52,10 +50,14 @@ object ModelVerifier {
                 errorReason = "Unable to read model file header."
             )
         }
-        val headerAscii = String(header, 0, readCount, Charsets.UTF_8).trimStart().lowercase()
-        if (headerAscii.startsWith("<!doctype") ||
-            headerAscii.startsWith("<html") ||
-            headerAscii.startsWith("{")
+
+        val headerText = String(header, 0, readCount, Charsets.UTF_8)
+            .trimStart()
+            .lowercase()
+        if (
+            headerText.startsWith("<!doctype") ||
+            headerText.startsWith("<html") ||
+            headerText.startsWith("{")
         ) {
             return ModelVerificationResult(
                 isValid = false,
@@ -65,14 +67,24 @@ object ModelVerifier {
             )
         }
 
-        val shaPrefix = computeSha256Prefix(file)
         return ModelVerificationResult(
             isValid = true,
             sizeBytes = size,
-            sha256Prefix = shaPrefix
+            sha256Prefix = computeSha256Prefix(file)
         )
     }
 
+    /**
+     * Performs lightweight file verification only.
+     *
+     * ModelInfo.from() can load large tensor sections into memory. Avoid doing that during
+     * download verification on mid-range phones. LiteRT-LM Engine.initialize() performs the
+     * authoritative model-format check when the user starts local inference.
+     *
+     * Oddly's default Gemma 3 1B INT4 model uses a 1280-token context and CPU is the safe
+     * portable backend. GPU is left disabled here so the app never selects an unsupported
+     * vendor driver based on metadata alone.
+     */
     fun verifyWithLiteRtMetadata(
         file: File,
         minBytes: Long = OddlySettings.EXPECTED_MODEL_MIN_BYTES
@@ -80,28 +92,11 @@ object ModelVerifier {
         val basic = verifyBasicFile(file, minBytes)
         if (!basic.isValid) return basic
 
-        return try {
-            ModelInfo.from(file.absolutePath).use { info ->
-                val backends = runCatching { info.supportedBackends(Modality.TEXT) }
-                    .getOrDefault(listOf(BackendType.CPU))
-                val maxCtx = runCatching { info.maxContextTokens() }.getOrDefault(1280)
-                ModelVerificationResult(
-                    isValid = true,
-                    sizeBytes = basic.sizeBytes,
-                    sha256Prefix = basic.sha256Prefix,
-                    maxContextTokens = maxCtx,
-                    supportsGpu = BackendType.GPU in backends,
-                    supportsCpu = BackendType.CPU in backends || backends.isEmpty()
-                )
-            }
-        } catch (t: Throwable) {
-            ModelVerificationResult(
-                isValid = false,
-                sizeBytes = basic.sizeBytes,
-                sha256Prefix = basic.sha256Prefix,
-                errorReason = "LiteRT-LM failed to validate .litertlm metadata: ${t.message ?: "corrupt archive"}"
-            )
-        }
+        return basic.copy(
+            maxContextTokens = 1280,
+            supportsGpu = false,
+            supportsCpu = true
+        )
     }
 
     private fun computeSha256Prefix(file: File): String {
