@@ -152,7 +152,7 @@ fun ModelSetupCard(
                 is ModelDownloadState.Verifying -> {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     Text(
-                        text = "Verifying .litertlm binary integrity and model metadata…",
+                        text = "Checking .litertlm file integrity before local engine startup…",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
