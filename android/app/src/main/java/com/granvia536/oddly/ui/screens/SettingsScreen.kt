@@ -1,0 +1,429 @@
+package com.granvia536.oddly.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.granvia536.oddly.data.ai.AiEngineStatus
+import com.granvia536.oddly.data.ai.ModelDownloadState
+import com.granvia536.oddly.data.ai.SelfTestResult
+import com.granvia536.oddly.data.prefs.AiBackendPreference
+import com.granvia536.oddly.data.prefs.LanguageFilter
+import com.granvia536.oddly.data.prefs.OddlySettings
+import com.granvia536.oddly.data.prefs.ThemeMode
+import com.granvia536.oddly.ui.components.ModelSetupCard
+import com.granvia536.oddly.ui.theme.DislikeCrimson
+import com.granvia536.oddly.ui.theme.LikeGreen
+import com.granvia536.oddly.ui.viewmodel.DiscoverStats
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    settings: OddlySettings,
+    stats: DiscoverStats,
+    downloadState: ModelDownloadState,
+    engineStatus: AiEngineStatus,
+    selfTestResult: SelfTestResult?,
+    isRunningSelfTest: Boolean,
+    onSetThemeMode: (ThemeMode) -> Unit,
+    onSetLanguageFilter: (LanguageFilter) -> Unit,
+    onSetRefreshInterval: (Long) -> Unit,
+    onSetBackendPref: (AiBackendPreference) -> Unit,
+    onUpdateExclusions: (
+        politics: Boolean,
+        wars: Boolean,
+        disasters: Boolean,
+        crime: Boolean,
+        finance: Boolean,
+        customKeywords: String
+    ) -> Unit,
+    onReanalyzeAll: () -> Unit,
+    onStartModelDownload: (url: String, token: String) -> Unit,
+    onCancelModelDownload: () -> Unit,
+    onImportLocalModel: () -> Unit,
+    onDeleteModel: () -> Unit,
+    onRunSelfTest: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var customKeywordsDraft by remember(settings.customBlockedKeywords) {
+        mutableStateOf(settings.customBlockedKeywords)
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Column {
+                Text("Settings", style = MaterialTheme.typography.displaySmall)
+                Text(
+                    text = "Local AI engine, content filters & privacy controls",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // On-device AI Model Status & Live Self-Test
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ModelSetupCard(
+                    downloadState = downloadState,
+                    engineStatus = engineStatus,
+                    initialUrl = settings.modelDownloadUrl,
+                    initialToken = settings.huggingFaceToken,
+                    onStartDownload = onStartModelDownload,
+                    onCancelDownload = onCancelModelDownload,
+                    onImportLocalModel = onImportLocalModel
+                )
+
+                if (downloadState is ModelDownloadState.Ready) {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("LiteRT-LM Execution & Verification", style = MaterialTheme.typography.titleMedium)
+
+                            val statusSummary = when (engineStatus) {
+                                is AiEngineStatus.Ready ->
+                                    "Active: ${engineStatus.activeBackend} · Max context ${engineStatus.maxContextTokens} tokens · ${engineStatus.modelSizeMb} MB"
+                                is AiEngineStatus.Initializing ->
+                                    "Initializing (${engineStatus.backendLabel})…"
+                                is AiEngineStatus.Verifying -> "Verifying model binary…"
+                                is AiEngineStatus.Error -> engineStatus.message
+                                AiEngineStatus.ModelMissing -> "Model missing"
+                            }
+                            Text(
+                                text = statusSummary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (engineStatus is AiEngineStatus.Ready) LikeGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            if (settings.verifiedModelSha256.isNotBlank()) {
+                                Text(
+                                    text = "Verified SHA-256 prefix: ${settings.verifiedModelSha256}…",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Text("Execution Backend", style = MaterialTheme.typography.labelMedium)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                AiBackendPreference.entries.forEach { pref ->
+                                    FilterChip(
+                                        selected = settings.backendPreference == pref,
+                                        onClick = { onSetBackendPref(pref) },
+                                        label = { Text(pref.label) }
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Button(
+                                    onClick = onRunSelfTest,
+                                    enabled = !isRunningSelfTest,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    if (isRunningSelfTest) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp))
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Run Live AI Test")
+                                }
+
+                                OutlinedButton(
+                                    onClick = onDeleteModel,
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = DislikeCrimson
+                                    )
+                                ) {
+                                    Icon(Icons.Outlined.Delete, null, Modifier.size(18.dp))
+                                }
+                            }
+
+                            selfTestResult?.let { res ->
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (res.success) {
+                                                "Live On-Device Output (${res.backendUsed}, ${res.latencyMs} ms)"
+                                            } else {
+                                                "Self-Test Failed (${res.latencyMs} ms)"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (res.success) LikeGreen else DislikeCrimson,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(res.outputPreview, style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Strict Content Exclusions
+        item {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Strict Content Exclusions", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        text = "Gemma 3 1B filters out gloomy or conventional news before articles enter your deck. (${stats.excludedCount} filtered so far)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    ExclusionToggleRow(
+                        label = "Politics & Elections",
+                        checked = settings.excludePoliticsAndElections,
+                        onCheckedChange = {
+                            onUpdateExclusions(
+                                it, settings.excludeWarsAndTerrorism,
+                                settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
+                                settings.excludeRoutineFinance, customKeywordsDraft
+                            )
+                        }
+                    )
+                    ExclusionToggleRow(
+                        label = "Wars & Terrorism",
+                        checked = settings.excludeWarsAndTerrorism,
+                        onCheckedChange = {
+                            onUpdateExclusions(
+                                settings.excludePoliticsAndElections, it,
+                                settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
+                                settings.excludeRoutineFinance, customKeywordsDraft
+                            )
+                        }
+                    )
+                    ExclusionToggleRow(
+                        label = "Disasters & Tragedies",
+                        checked = settings.excludeDisastersAndTragedies,
+                        onCheckedChange = {
+                            onUpdateExclusions(
+                                settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
+                                it, settings.excludeSeriousCrime,
+                                settings.excludeRoutineFinance, customKeywordsDraft
+                            )
+                        }
+                    )
+                    ExclusionToggleRow(
+                        label = "Serious Crime & Violence",
+                        checked = settings.excludeSeriousCrime,
+                        onCheckedChange = {
+                            onUpdateExclusions(
+                                settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
+                                settings.excludeDisastersAndTragedies, it,
+                                settings.excludeRoutineFinance, customKeywordsDraft
+                            )
+                        }
+                    )
+                    ExclusionToggleRow(
+                        label = "Routine Financial & Market News",
+                        checked = settings.excludeRoutineFinance,
+                        onCheckedChange = {
+                            onUpdateExclusions(
+                                settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
+                                settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
+                                it, customKeywordsDraft
+                            )
+                        }
+                    )
+
+                    OutlinedTextField(
+                        value = customKeywordsDraft,
+                        onValueChange = {
+                            customKeywordsDraft = it
+                            onUpdateExclusions(
+                                settings.excludePoliticsAndElections,
+                                settings.excludeWarsAndTerrorism,
+                                settings.excludeDisastersAndTragedies,
+                                settings.excludeSeriousCrime,
+                                settings.excludeRoutineFinance,
+                                it
+                            )
+                        },
+                        label = { Text("Custom Blocked Topics (comma-separated)") },
+                        placeholder = { Text("e.g., celebrity gossip, crypto") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    OutlinedButton(
+                        onClick = onReanalyzeAll,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Outlined.Refresh, null, Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Re-apply Exclusion Rules Locally")
+                    }
+                }
+            }
+        }
+
+        // Language, Refresh Schedule & Theme
+        item {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Reading & Appearance", style = MaterialTheme.typography.headlineSmall)
+
+                    Text("Feed Language", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LanguageFilter.entries.forEach { lang ->
+                            FilterChip(
+                                selected = settings.languageFilter == lang,
+                                onClick = { onSetLanguageFilter(lang) },
+                                label = { Text(lang.label) }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Text("Background RSS Refresh (WorkManager)", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(4L, 8L, 12L, 24L).forEach { hrs ->
+                            FilterChip(
+                                selected = settings.refreshIntervalHours == hrs,
+                                onClick = { onSetRefreshInterval(hrs) },
+                                label = { Text("Every ${hrs}h") }
+                            )
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Text("Editorial Theme", style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { onSetThemeMode(mode) },
+                                label = { Text(mode.label) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Privacy Guarantee
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "100% On-Device Privacy",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                        Text(
+                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes, Room database, and Gemma 3 1B inference stay exclusively on your phone.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExclusionToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}

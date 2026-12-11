@@ -1,0 +1,59 @@
+package com.granvia536.oddly
+
+import android.content.Context
+import com.granvia536.oddly.data.ai.ArticleAnalyzer
+import com.granvia536.oddly.data.ai.LocalAiEngineManager
+import com.granvia536.oddly.data.ai.ModelDownloadManager
+import com.granvia536.oddly.data.db.OddlyDatabase
+import com.granvia536.oddly.data.prefs.AppPreferences
+import com.granvia536.oddly.data.rss.FeedCollector
+import com.granvia536.oddly.domain.learning.PreferenceEngine
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+
+class AppContainer(context: Context) {
+    private val appContext = context.applicationContext
+
+    val preferences: AppPreferences = AppPreferences(appContext)
+    val database: OddlyDatabase = OddlyDatabase.build(appContext)
+
+    val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    val modelDownloadManager: ModelDownloadManager = ModelDownloadManager(
+        context = appContext,
+        okHttpClient = okHttpClient,
+        preferences = preferences
+    )
+
+    val aiEngineManager: LocalAiEngineManager = LocalAiEngineManager(
+        context = appContext,
+        downloadManager = modelDownloadManager,
+        preferences = preferences
+    )
+
+    val feedCollector: FeedCollector = FeedCollector(
+        okHttpClient = okHttpClient,
+        articleDao = database.articleDao(),
+        feedSourceDao = database.feedSourceDao(),
+        preferences = preferences
+    )
+
+    val articleAnalyzer: ArticleAnalyzer = ArticleAnalyzer(
+        engineManager = aiEngineManager,
+        articleDao = database.articleDao(),
+        preferenceWeightDao = database.preferenceWeightDao(),
+        preferences = preferences
+    )
+
+    val preferenceEngine: PreferenceEngine = PreferenceEngine(
+        articleDao = database.articleDao(),
+        swipeHistoryDao = database.swipeHistoryDao(),
+        preferenceWeightDao = database.preferenceWeightDao(),
+        feedSourceDao = database.feedSourceDao()
+    )
+}

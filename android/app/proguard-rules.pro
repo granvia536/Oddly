@@ -1,0 +1,3 @@
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keep class com.granvia536.oddly.data.ai.** { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod

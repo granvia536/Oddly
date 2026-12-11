@@ -1,0 +1,164 @@
+package com.granvia536.oddly.data.rss
+
+import com.granvia536.oddly.data.db.ArticleDao
+import com.granvia536.oddly.data.db.ArticleEntity
+import com.granvia536.oddly.data.db.FeedSourceDao
+import com.granvia536.oddly.data.db.FeedSourceEntity
+import com.granvia536.oddly.data.prefs.AppPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+data class FeedSyncSummary(
+    val sourcesSucceeded: Int,
+    val sourcesFailed: Int,
+    val newArticlesAdded: Int
+)
+
+class FeedCollector(
+    private val okHttpClient: OkHttpClient,
+    private val articleDao: ArticleDao,
+    private val feedSourceDao: FeedSourceDao,
+    private val preferences: AppPreferences
+) {
+    suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
+        feedSourceDao.insertIgnore(DefaultSources.all)
+    }
+
+    suspend fun syncAllEnabledFeeds(): FeedSyncSummary = withContext(Dispatchers.IO) {
+        ensureDefaultSourcesSeeded()
+        val enabledSources = feedSourceDao.getEnabledSources()
+        if (enabledSources.isEmpty()) {
+            return@withContext FeedSyncSummary(0, 0, 0)
+        }
+
+        val now = System.currentTimeMillis()
+        val knownUrls = articleDao.getAllCanonicalUrls().toMutableSet()
+        val recentTitles = articleDao.getRecentNormalizedTitles(
+            now - TimeUnit.HOURS.toMillis(72)
+        ).toMutableList()
+
+        var succeeded = 0
+        var failed = 0
+        var totalInserted = 0
+
+        for (source in enabledSources) {
+            try {
+                val xml = fetchFeedXml(source.feedUrl)
+                val parsedItems = RssFeedParser.parse(xml, now)
+                val newEntities = mutableListOf<ArticleEntity>()
+
+                for (item in parsedItems.take(20)) {
+                    if (!knownUrls.add(item.canonicalUrl)) continue
+                    val isDupTitle = recentTitles.any { existing ->
+                        RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
+                    }
+                    if (isDupTitle) continue
+                    recentTitles.add(item.normalizedTitle)
+
+                    newEntities.add(
+                        ArticleEntity(
+                            id = RssFeedParser.deterministicId(item.canonicalUrl),
+                            url = item.url,
+                            canonicalUrl = item.canonicalUrl,
+                            title = item.title,
+                            normalizedTitle = item.normalizedTitle,
+                            description = item.description,
+                            imageUrl = item.imageUrl,
+                            publisherId = source.id,
+                            publisherName = source.publisher,
+                            language = source.language,
+                            publishedAtEpochMs = item.publishedAtEpochMs,
+                            fetchedAtEpochMs = now
+                        )
+                    )
+                }
+
+                if (newEntities.isNotEmpty()) {
+                    articleDao.insertIgnore(newEntities)
+                    totalInserted += newEntities.size
+                }
+
+                feedSourceDao.updateFetchStatus(
+                    sourceId = source.id,
+                    fetchedAt = now,
+                    status = "OK",
+                    error = null,
+                    articleCount = parsedItems.size
+                )
+                succeeded++
+            } catch (e: Exception) {
+                feedSourceDao.updateFetchStatus(
+                    sourceId = source.id,
+                    fetchedAt = now,
+                    status = "UNAVAILABLE",
+                    error = e.message?.take(120) ?: "Feed unavailable",
+                    articleCount = source.articleCount
+                )
+                failed++
+            }
+        }
+
+        // Light housekeeping of old unbookmarked swiped items (>30 days)
+        articleDao.pruneOldUnbookmarked(now - TimeUnit.DAYS.toMillis(30))
+        preferences.update { it.copy(lastSyncEpochMs = now) }
+
+        FeedSyncSummary(
+            sourcesSucceeded = succeeded,
+            sourcesFailed = failed,
+            newArticlesAdded = totalInserted
+        )
+    }
+
+    suspend fun validateAndAddCustomFeed(
+        name: String,
+        publisher: String,
+        url: String,
+        language: String
+    ): Result<FeedSourceEntity> = withContext(Dispatchers.IO) {
+        runCatching {
+            val trimmedUrl = url.trim()
+            require(trimmedUrl.startsWith("https://")) {
+                "Feed URL must start with https://"
+            }
+            val xml = fetchFeedXml(trimmedUrl)
+            val parsed = RssFeedParser.parse(xml)
+            require(parsed.isNotEmpty()) {
+                "No valid RSS or Atom items found at this URL"
+            }
+            val source = FeedSourceEntity(
+                id = "custom_" + RssFeedParser.deterministicId(trimmedUrl).take(12),
+                name = name.trim().ifBlank { publisher.trim() },
+                publisher = publisher.trim().ifBlank { "Custom" },
+                feedUrl = trimmedUrl,
+                language = language.lowercase().ifBlank { "en" },
+                categoryHint = "Custom Feed",
+                enabled = true,
+                isCustom = true,
+                lastFetchedEpochMs = System.currentTimeMillis(),
+                lastStatus = "OK",
+                lastError = null,
+                articleCount = parsed.size
+            )
+            feedSourceDao.upsert(source)
+            source
+        }
+    }
+
+    private fun fetchFeedXml(url: String): String {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "OddlyAndroid/1.0 (+https://github.com/granvia536/oddly)")
+            .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
+            .build()
+
+        okHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException("HTTP ${response.code}")
+            }
+            return response.body?.string() ?: throw IllegalStateException("Empty response body")
+        }
+    }
+}
