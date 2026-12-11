@@ -110,7 +110,7 @@ object RssFeedParser {
                                     pubDateRaw = safeNextText(parser)
                                 }
                             }
-                            (tag == "content" || tag == "thumbnail") && ns.contains("media") -> {
+                            (tag == "content" || tag == "thumbnail") && (ns.contains("mrss") || ns.contains("media")) -> {
                                 val urlAttr = parser.getAttributeValue(null, "url")?.trim()
                                 val medium = parser.getAttributeValue(null, "medium")?.lowercase(Locale.ROOT)
                                 val type = parser.getAttributeValue(null, "type")?.lowercase(Locale.ROOT)
