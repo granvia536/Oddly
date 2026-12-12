@@ -29,7 +29,7 @@ object DefaultSources {
             feedUrl = "https://www.theguardian.com/science/rss",
             language = "en",
             categoryHint = "Science & Discovery",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "guardian_life",
@@ -38,7 +38,7 @@ object DefaultSources {
             feedUrl = "https://www.theguardian.com/lifeandstyle/rss",
             language = "en",
             categoryHint = "Quirky & Human",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "guardian_travel",
@@ -47,7 +47,7 @@ object DefaultSources {
             feedUrl = "https://www.theguardian.com/travel/rss",
             language = "en",
             categoryHint = "Unusual Places",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "guardian_culture",
@@ -56,7 +56,7 @@ object DefaultSources {
             feedUrl = "https://www.theguardian.com/culture/rss",
             language = "en",
             categoryHint = "Culture & Architecture",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "smithsonian_latest",
