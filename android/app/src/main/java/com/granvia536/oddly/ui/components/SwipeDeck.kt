@@ -91,7 +91,6 @@ fun SwipeDeck(
     headerStatus: String,
     isSyncingFeeds: Boolean,
     onSyncFeeds: () -> Unit,
-    onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedCategory by remember { mutableStateOf("For You") }
@@ -160,25 +159,7 @@ fun SwipeDeck(
                     modifier = Modifier.padding(top = 8.dp)
                 )
                 Spacer(Modifier.weight(1f))
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.35f))
-                        .padding(horizontal = 8.dp, vertical = 13.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("Discover", "Your Taste", "Saved", "Sources", "Settings").forEach { label ->
-                        Text(
-                            label,
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = if (label == "Discover") FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            modifier = Modifier.clickable { if (label != "Discover") onNavigate(label) }
-                                .padding(horizontal = 2.dp, vertical = 7.dp)
-                        )
-                    }
-                }
+
             }
         }
         return
@@ -406,21 +387,7 @@ fun SwipeDeck(
             )
         }
 
-        Row(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.24f))
-                .padding(horizontal = 10.dp, vertical = 13.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            listOf("Discover", "Your Taste", "Saved", "Sources", "Settings").forEach { label ->
-                Text(label, color = Color.White, fontSize = 11.sp,
-                    fontWeight = if (label == "Discover") FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    modifier = Modifier.clickable { if (label != "Discover") onNavigate(label) }
-                        .padding(horizontal = 2.dp, vertical = 5.dp))
-            }
-        }
+
 
         if (abs(offsetX.value) > 28f) {
             val isRight = offsetX.value < 0f
