@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 data class DiscoverStats(
     val pendingAiCount: Int = 0,
@@ -78,16 +79,44 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverStats())
 
     val discoverDeck: StateFlow<List<RankedArticle>> = combine(
-        articleDao.observeDiscoverCandidates(300),
+        articleDao.observeDiscoverCandidates(3000),
         preferenceWeightDao.observeAll(),
-        settings
-    ) { candidates, weights, prefs ->
-        container.preferenceEngine.rankCandidates(
-            candidates = candidates,
+        settings,
+        feedSources
+    ) { candidates, weights, prefs, sources ->
+        // Take up to ten unseen, AI-approved stories from every enabled publisher.
+        // Rank that balanced pool, then interleave publishers to prevent source blocks.
+        val enabledSourceIds = sources.filter { it.enabled }.map { it.id }.toSet()
+        val balancedCandidates = candidates
+            .filter { it.publisherId in enabledSourceIds }
+            .groupBy { it.publisherId }
+            .values
+            .flatMap { publisherArticles -> publisherArticles.take(10) }
+
+        val ranked = container.preferenceEngine.rankCandidates(
+            candidates = balancedCandidates,
             weights = weights,
             languageCode = prefs.languageFilter.code,
             explorationRate = prefs.explorationRate
         )
+
+        val publisherQueues = ranked
+            .groupBy { it.article.publisherId }
+            .values
+            .map { it.toMutableList() }
+            .toMutableList()
+
+        val mixed = mutableListOf<RankedArticle>()
+        while (publisherQueues.isNotEmpty()) {
+            publisherQueues.shuffle(Random.Default)
+            val iterator = publisherQueues.iterator()
+            while (iterator.hasNext()) {
+                val queue = iterator.next()
+                mixed += queue.removeAt(0)
+                if (queue.isEmpty()) iterator.remove()
+            }
+        }
+        mixed
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isSyncingFeeds = MutableStateFlow(false)
