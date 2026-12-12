@@ -155,7 +155,7 @@ object DefaultSources {
             feedUrl = "https://divemagazine.com/feed",
             language = "en",
             categoryHint = "Diving & Marine Life",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "reefbuilders",
