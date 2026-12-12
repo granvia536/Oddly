@@ -138,6 +138,132 @@ object DefaultSources {
             language = "en",
             categoryHint = "Archaeology, Animals & Space",
             enabled = true
+        ),
+        FeedSourceEntity(
+            id = "reefbuilders",
+            name = "ReefBuilders",
+            publisher = "ReefBuilders",
+            feedUrl = "https://reefbuilders.com/feed/",
+            language = "en",
+            categoryHint = "Marine Life & Aquariums",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "aquarium_coop",
+            name = "Aquarium Co-Op",
+            publisher = "Aquarium Co-Op",
+            feedUrl = "https://www.aquariumcoop.com/blogs/aquarium.atom",
+            language = "en",
+            categoryHint = "Aquariums & Animals",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "reefs_com",
+            name = "Reefs.com",
+            publisher = "Reefs.com",
+            feedUrl = "https://reefs.com/feed/",
+            language = "en",
+            categoryHint = "Marine Life & Aquariums",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "sad_and_useless",
+            name = "Sad and Useless",
+            publisher = "Sad and Useless",
+            feedUrl = "https://www.sadanduseless.com/feed/",
+            language = "en",
+            categoryHint = "Funny & Absurd",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "eat_liver",
+            name = "EatLiver",
+            publisher = "EatLiver",
+            feedUrl = "https://www.eatliver.com/feed/",
+            language = "en",
+            categoryHint = "Funny & Absurd",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "pleated_jeans",
+            name = "Pleated Jeans",
+            publisher = "Pleated Jeans",
+            feedUrl = "https://pleated-jeans.com/feed/",
+            language = "en",
+            categoryHint = "Funny & Curiosities",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "awkward_family_photos",
+            name = "Awkward Family Photos",
+            publisher = "Awkward Family Photos",
+            feedUrl = "https://awkwardfamilyphotos.com/feed/",
+            language = "en",
+            categoryHint = "Funny & Human Stories",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "lamebook",
+            name = "Lamebook",
+            publisher = "Lamebook",
+            feedUrl = "https://www.lamebook.com/feed/",
+            language = "en",
+            categoryHint = "Funny & Absurd",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "yanko_design",
+            name = "Yanko Design",
+            publisher = "Yanko Design",
+            feedUrl = "https://www.yankodesign.com/feed/",
+            language = "en",
+            categoryHint = "Design & Inventions",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "cool_material",
+            name = "Cool Material",
+            publisher = "Cool Material",
+            feedUrl = "https://coolmaterial.com/feed/",
+            language = "en",
+            categoryHint = "Design & Interesting Things",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "uncrate",
+            name = "Uncrate",
+            publisher = "Uncrate",
+            feedUrl = "https://uncrate.com/feed/",
+            language = "en",
+            categoryHint = "Design & Interesting Things",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "hackaday",
+            name = "Hackaday",
+            publisher = "Hackaday",
+            feedUrl = "https://hackaday.com/feed/",
+            language = "en",
+            categoryHint = "Technology & Inventions",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "engadget",
+            name = "Engadget",
+            publisher = "Engadget",
+            feedUrl = "https://www.engadget.com/rss.xml",
+            language = "en",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "the_verge",
+            name = "The Verge",
+            publisher = "The Verge",
+            feedUrl = "https://www.theverge.com/rss/index.xml",
+            language = "en",
+            categoryHint = "Technology & Culture",
+            enabled = true
         )
     )
 }
