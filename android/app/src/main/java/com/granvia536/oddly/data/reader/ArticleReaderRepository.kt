@@ -81,7 +81,7 @@ class ArticleReaderRepository(
                 "The publisher does not make the full article text available to Oddly."
             )
         }
-        result
+        return result
     }
 
     private fun Element.normalizedText(): String =
