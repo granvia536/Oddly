@@ -229,7 +229,7 @@ Return valid JSON matching the schema. Keep every text value very short. Also pr
               },
               "required": [
                 "mainSubject", "subcategories", "humourType", "editorialTone",
-                "unusualnessScore", "qualities", "violatesExclusions", "similaritySummary"
+                "unusualnessScore", "qualities", "violatesExclusions", "similaritySummary", "imageSearchTerms"
               ]
             }
         """.trimIndent()
