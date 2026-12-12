@@ -140,6 +140,24 @@ object DefaultSources {
             enabled = false
         ),
         FeedSourceEntity(
+            id = "padi_blog",
+            name = "PADI Blog",
+            publisher = "PADI",
+            feedUrl = "https://blog.padi.com/feed",
+            language = "en",
+            categoryHint = "Diving & Marine Life",
+            enabled = false
+        ),
+        FeedSourceEntity(
+            id = "dive_magazine",
+            name = "DIVE Magazine",
+            publisher = "DIVE Magazine",
+            feedUrl = "https://divemagazine.com/feed",
+            language = "en",
+            categoryHint = "Diving & Marine Life",
+            enabled = false
+        ),
+        FeedSourceEntity(
             id = "reefbuilders",
             name = "ReefBuilders",
             publisher = "ReefBuilders",
