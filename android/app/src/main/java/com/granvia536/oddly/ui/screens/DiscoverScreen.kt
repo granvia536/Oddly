@@ -74,13 +74,11 @@ fun DiscoverScreen(
     var openInEditMode by remember { mutableStateOf(false) }
 
     val headerStatus = when {
-        analysisProgress.isRunning ->
-            "Curating with Gemma 3 1B (${analysisProgress.processedInBatch + 1}/${analysisProgress.totalInBatch})…"
-        isSyncingFeeds -> "Fetching publisher feeds…"
-        deck.isNotEmpty() -> "${deck.size} curious stories ready"
+        deck.isNotEmpty() -> "${deck.size} stories ready"
+        isSyncingFeeds -> "Fetching new stories…"
         stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
-            "${stats.pendingAiCount} stories awaiting local AI setup"
-        else -> "Curated entirely on-device"
+            "${stats.pendingAiCount} stories ready"
+        else -> "Finding stories…"
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -158,7 +156,7 @@ fun DiscoverScreen(
                         )
                         Text(
                             text = when {
-                                analysisProgress.isRunning -> "Analyzing Stories Locally…"
+                                analysisProgress.isRunning -> "Getting stories ready…"
                                 stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Ready for Local AI"
                                 else -> "You're All Caught Up"
                             },
@@ -168,7 +166,7 @@ fun DiscoverScreen(
                         Text(
                             text = when {
                                 analysisProgress.isRunning ->
-                                    "Gemma 3 1B is reading \"${analysisProgress.currentTitle.take(60)}\"…"
+                                    "New stories will appear here as soon as they are downloaded."
                                 stats.pendingAiCount > 0 ->
                                     "Tap below to analyze the next batch on-device with LiteRT-LM."
                                 else ->
