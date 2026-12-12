@@ -71,7 +71,13 @@ class FeedCollector(
                             publisherName = source.publisher,
                             language = source.language,
                             publishedAtEpochMs = item.publishedAtEpochMs,
-                            fetchedAtEpochMs = now
+                            fetchedAtEpochMs = now,
+                            // Feed names containing "science" or "ciencia" are
+                            // deterministically assigned to Science before local AI analysis.
+                            aiMainSubject = if (
+                                source.name.contains("science", ignoreCase = true) ||
+                                source.name.contains("ciencia", ignoreCase = true)
+                            ) "Science" else null
                         )
                     )
                 }
