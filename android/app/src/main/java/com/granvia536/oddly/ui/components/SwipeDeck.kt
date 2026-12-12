@@ -1,5 +1,8 @@
 package com.granvia536.oddly.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -27,9 +30,11 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +52,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +85,10 @@ fun SwipeDeck(
     onToggleSave: (ArticleEntity) -> Unit,
     onOpenDetails: (RankedArticle) -> Unit,
     onOpenEditTags: (RankedArticle) -> Unit,
+    headerStatus: String,
+    isSyncingFeeds: Boolean,
+    onSyncFeeds: () -> Unit,
+    onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val topItem = deck.firstOrNull() ?: return
@@ -89,6 +99,7 @@ fun SwipeDeck(
     val swipeThresholdPx = screenWidthPx * 0.28f
     val offsetX = remember(topItem.article.id) { Animatable(0f) }
     var isAnimatingOut by remember(topItem.article.id) { mutableStateOf(false) }
+    var isInfoPanelOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(topItem.article.id) {
         offsetX.snapTo(0f)
@@ -162,6 +173,41 @@ fun SwipeDeck(
                     )
                 )
         )
+
+        Surface(
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp)
+                .size(38.dp).clickable { isInfoPanelOpen = !isInfoPanelOpen },
+            color = Color.Black.copy(alpha = 0.34f), shape = CircleShape
+        ) {
+            Icon(Icons.Outlined.Menu, contentDescription = "Show Oddly information",
+                tint = Color.White, modifier = Modifier.padding(9.dp))
+        }
+        AnimatedVisibility(
+            visible = isInfoPanelOpen,
+            enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(240)),
+            exit = slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(200)),
+            modifier = Modifier.align(Alignment.TopStart).padding(top = 56.dp)
+        ) {
+            Surface(
+                color = Color(0xE6202020),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
+                modifier = Modifier.fillMaxWidth(0.78f)
+            ) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Oddly", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(headerStatus, color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp)
+                    if (isSyncingFeeds) LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(), color = Color.White,
+                        trackColor = Color.White.copy(alpha = 0.20f)
+                    )
+                    Text("Refresh stories  ↻", color = Color.White, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { onSyncFeeds(); isInfoPanelOpen = false }
+                            .padding(top = 3.dp))
+                }
+            }
+        }
 
         Row(
             modifier = Modifier
@@ -249,7 +295,7 @@ fun SwipeDeck(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.84f)
-                .padding(start = 18.dp, end = 8.dp, bottom = 20.dp),
+                .padding(start = 18.dp, end = 8.dp, bottom = 82.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -288,6 +334,22 @@ fun SwipeDeck(
             ) {
                 Text("Read article", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+            }
+        }
+
+        Row(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.24f))
+                .padding(horizontal = 10.dp, vertical = 13.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf("Discover", "Your Taste", "Saved", "Sources", "Settings").forEach { label ->
+                Text(label, color = Color.White, fontSize = 11.sp,
+                    fontWeight = if (label == "Discover") FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.clickable { if (label != "Discover") onNavigate(label) }
+                        .padding(horizontal = 2.dp, vertical = 5.dp))
             }
         }
 
@@ -336,8 +398,9 @@ private fun FullScreenArticleArtwork(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .blur(30.dp)
-                    .alpha(0.78f)
+                    .graphicsLayer { scaleX = 1.18f; scaleY = 1.18f }
+                    .blur(34.dp)
+                    .alpha(0.82f)
             )
             AsyncImage(
                 model = request,
