@@ -452,8 +452,12 @@ private fun FullScreenArticleArtwork(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF315D70), Color(0xFF26323E), Color(0xFF6A3C2B))
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color(0xFF5D7079),
+                                0.48f to Color(0xFF55534A),
+                                1.0f to Color(0xFF342F27)
+                            )
                         )
                     )
             )
