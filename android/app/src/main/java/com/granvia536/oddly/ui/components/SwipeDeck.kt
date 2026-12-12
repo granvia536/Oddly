@@ -61,7 +61,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -184,7 +183,6 @@ fun SwipeDeck(
         return
     }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
     val swipeThresholdPx = screenWidthPx * 0.28f
@@ -245,7 +243,7 @@ fun SwipeDeck(
                 )
             }
     ) {
-        FullScreenArticleArtwork(ranked = topItem, onClick = { CustomTabHelper.openUrl(context, topItem.article.url) })
+        FullScreenArticleArtwork(ranked = topItem, onClick = { onOpenDetails(topItem) })
 
         // Contrast gradients preserve legibility over both bright and dark photographs.
         Box(
@@ -384,7 +382,7 @@ fun SwipeDeck(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.84f)
-                .clickable { CustomTabHelper.openUrl(context, topItem.article.url) }
+                .clickable { onOpenDetails(topItem) }
                 .padding(start = 18.dp, end = 8.dp, bottom = 82.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
