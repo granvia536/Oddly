@@ -93,7 +93,29 @@ fun SwipeDeck(
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val topItem = deck.firstOrNull() ?: return
+    var selectedCategory by remember { mutableStateOf("For You") }
+    val filteredDeck = when (selectedCategory) {
+        "Curiosities" -> deck.filter {
+            it.article.effectiveTone in setOf("Wonder-filled", "Bizarre", "Delightful", "Quirky", "Mind-bending")
+        }
+        "Funny" -> deck.filter { !it.article.effectiveHumour.equals("None", ignoreCase = true) }
+        "Science" -> deck.filter { it.article.effectiveSubject.equals("Science", ignoreCase = true) }
+        else -> deck
+    }
+    val topItem = filteredDeck.firstOrNull()
+    if (topItem == null) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("No stories in $selectedCategory yet", color = Color.White, fontSize = 16.sp)
+                Text(
+                    "Tap For You to see all stories",
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.clickable { selectedCategory = "For You" }.padding(12.dp)
+                )
+            }
+        }
+        return
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val density = LocalDensity.current
