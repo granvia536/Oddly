@@ -67,6 +67,7 @@ fun DiscoverScreen(
     onSyncFeeds: () -> Unit,
     onAnalyzeMore: () -> Unit,
     onReplaySeen: () -> Unit,
+    onNavigate: (String) -> Unit,
     onStartModelDownload: (url: String, token: String) -> Unit,
     onCancelModelDownload: () -> Unit,
     onImportLocalModel: () -> Unit,
@@ -75,70 +76,17 @@ fun DiscoverScreen(
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
     var openInEditMode by remember { mutableStateOf(false) }
 
+    val headerStatus = when {
+        analysisProgress.isRunning ->
+            "Curating with Gemma 3 1B (${analysisProgress.processedInBatch + 1}/${analysisProgress.totalInBatch})…"
+        isSyncingFeeds -> "Fetching publisher feeds…"
+        deck.isNotEmpty() -> "${deck.size} curious stories ready"
+        stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
+            "${stats.pendingAiCount} stories awaiting local AI setup"
+        else -> "Curated entirely on-device"
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
-        // Editorial Masthead Header
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Oddly",
-                    style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                val subtitle = when {
-                    analysisProgress.isRunning ->
-                        "Curating with Gemma 3 1B (${analysisProgress.processedInBatch + 1}/${analysisProgress.totalInBatch})…"
-                    isSyncingFeeds -> "Fetching legitimate publisher feeds…"
-                    deck.isNotEmpty() -> "${deck.size} curious stories queued"
-                    stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
-                        "${stats.pendingAiCount} stories awaiting local AI setup"
-                    else -> "Curated entirely on-device"
-                }
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isSyncingFeeds || analysisProgress.isRunning) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .padding(2.dp),
-                        strokeWidth = 2.5.dp
-                    )
-                    Spacer(Modifier.width(8.dp))
-                }
-                IconButton(onClick = onSyncFeeds, enabled = !isSyncingFeeds) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh feeds")
-                }
-            }
-        }
-
-        // Subtle on-device AI batch progress bar
-        if (analysisProgress.isRunning && analysisProgress.totalInBatch > 0) {
-            LinearProgressIndicator(
-                progress = {
-                    (analysisProgress.processedInBatch.toFloat() / analysisProgress.totalInBatch.toFloat())
-                        .coerceIn(0.05f, 1f)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .height(4.dp)
-            )
-            Spacer(Modifier.height(6.dp))
-        }
-
         when {
             // Model missing & no curated articles yet -> Show clear Model Setup Screen
             downloadState !is ModelDownloadState.Ready && deck.isEmpty() -> {
@@ -191,6 +139,10 @@ fun DiscoverScreen(
                         openInEditMode = true
                         selectedDetail = it
                     },
+                    headerStatus = headerStatus,
+                    isSyncingFeeds = isSyncingFeeds,
+                    onSyncFeeds = onSyncFeeds,
+                    onNavigate = onNavigate,
                     modifier = Modifier.weight(1f)
                 )
             }
