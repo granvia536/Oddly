@@ -174,14 +174,6 @@ fun SwipeDeck(
                 )
         )
 
-        Surface(
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 10.dp)
-                .size(38.dp).clickable { isInfoPanelOpen = !isInfoPanelOpen },
-            color = Color.Black.copy(alpha = 0.34f), shape = CircleShape
-        ) {
-            Icon(Icons.Outlined.Menu, contentDescription = "Show Oddly information",
-                tint = Color.White, modifier = Modifier.padding(9.dp))
-        }
         AnimatedVisibility(
             visible = isInfoPanelOpen,
             enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(240)),
@@ -257,32 +249,19 @@ fun SwipeDeck(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             RailAction(
+                icon = Icons.Outlined.Menu,
+                label = "Load",
+                onClick = { isInfoPanelOpen = !isInfoPanelOpen }
+            )
+            RailAction(
                 icon = Icons.Outlined.Info,
                 label = "Details",
                 onClick = { onOpenDetails(topItem) }
             )
             RailAction(
                 icon = if (topItem.article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                label = if (topItem.article.isSaved) "Saved" else "Save",
+                label = if (topItem.article.isSaved) "Saved" else "Bookmark",
                 onClick = { onToggleSave(topItem.article) }
-            )
-            RailAction(
-                icon = Icons.Filled.Close,
-                label = "Not for me",
-                tint = Color.White,
-                onClick = { triggerSwipe(false) }
-            )
-            RailAction(
-                icon = Icons.Filled.Favorite,
-                label = "Like",
-                tint = Color.White,
-                onClick = { triggerSwipe(true) }
-            )
-            RailAction(
-                icon = Icons.Outlined.Replay,
-                label = "Undo",
-                enabled = canUndo,
-                onClick = onUndo
             )
             RailAction(
                 icon = Icons.Outlined.Edit,
@@ -298,12 +277,6 @@ fun SwipeDeck(
                 .padding(start = 18.dp, end = 8.dp, bottom = 82.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                CategoryPill(topItem.article.effectiveSubject)
-                if (!topItem.article.effectiveHumour.equals("None", ignoreCase = true)) {
-                    CategoryPill(topItem.article.effectiveHumour)
-                }
-            }
             Text(
                 text = topItem.article.title,
                 color = Color.White,
@@ -321,20 +294,6 @@ fun SwipeDeck(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .clickable {
-                        CustomTabHelper.openUrl(context, topItem.article.url)
-                    }
-                    .padding(horizontal = 11.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text("Read article", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-            }
         }
 
         Row(
