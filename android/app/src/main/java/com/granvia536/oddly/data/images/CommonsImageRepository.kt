@@ -105,9 +105,14 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             val src = sequenceOf(img.attr("src"), img.attr("data-src"), img.attr("data-iurl"))
                 .firstOrNull { it.startsWith("https://") } ?: return@forEach
             if (src.contains("googlelogo") || src.contains("gstatic.com/images/branding")) return@forEach
+            val sourcePage = img.closest("a")?.absUrl("href")
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?: searchUrl.toString()
+            val sourceCredit = runCatching { okhttp3.HttpUrl.get(sourcePage).host }.getOrNull()
+                ?.takeIf { it != "www.google.com" } ?: "Google Images result"
             found.putIfAbsent(
                 src,
-                CommonsImage(src, "Google Images result", "Image source; rights not verified", searchUrl.toString(), 100)
+                CommonsImage(src, sourceCredit, "Image source; rights not verified", sourcePage, 100)
             )
         }
 
