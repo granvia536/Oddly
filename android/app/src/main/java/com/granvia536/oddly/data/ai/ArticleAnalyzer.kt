@@ -171,16 +171,16 @@ User taste profile: $tasteSummary
 Article:
 Publisher: ${article.publisherName} (${article.language})
 Title: ${article.title}
-Summary: ${article.description.take(380)}
+Summary: ${article.description.take(260)}
 
-Return ONLY valid JSON matching the schema.
+Return valid JSON matching the schema. Keep every text value very short.
         """.trimIndent()
     }
 
     companion object {
         private const val SYSTEM_INSTRUCTION =
-            "You are an editorial curator for Oddly. Classify articles strictly as JSON. " +
-                "Subjects must be concise (e.g., Animals, Science, Archaeology, History, Architecture, " +
+            "You are Oddly's fast editorial classifier. Return concise JSON only. " +
+                "Use short labels and brief summaries; do not explain reasoning. Subjects: Animals, Science, Archaeology, History, Architecture, " +
                 "Food Curiosities, Inventions, Unusual Places, Human Stories, Space, Culture). " +
                 "Humour types: Deadpan, Absurdist, Playful, Whimsical, Satirical, Ironic, None. " +
                 "Editorial tones: Witty, Wonder-filled, Bizarre, Delightful, Quirky, Mind-bending, Serious, Melancholic."
