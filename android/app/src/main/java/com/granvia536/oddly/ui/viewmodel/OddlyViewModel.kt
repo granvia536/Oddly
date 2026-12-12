@@ -78,7 +78,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverStats())
 
     val discoverDeck: StateFlow<List<RankedArticle>> = combine(
-        articleDao.observeDiscoverCandidates(150),
+        articleDao.observeDiscoverCandidates(300),
         preferenceWeightDao.observeAll(),
         settings
     ) { candidates, weights, prefs ->
