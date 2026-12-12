@@ -335,12 +335,12 @@ fun SwipeDeck(
         ) {
             RailAction(
                 icon = Icons.Outlined.Menu,
-                label = "Load",
+                contentDescription = "Load stories",
                 onClick = { isInfoPanelOpen = !isInfoPanelOpen }
             )
             RailAction(
                 icon = if (topItem.article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                label = if (topItem.article.isSaved) "Saved" else "Bookmark",
+                contentDescription = if (topItem.article.isSaved) "Remove bookmark" else "Bookmark article",
                 onClick = { onToggleSave(topItem.article) }
             )
         }
@@ -464,7 +464,7 @@ private fun FullScreenArticleArtwork(
 @Composable
 private fun RailAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+    contentDescription: String,
     tint: Color = Color.White,
     enabled: Boolean = true,
     onClick: () -> Unit
@@ -482,12 +482,11 @@ private fun RailAction(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
+                contentDescription = contentDescription,
                 tint = tint,
                 modifier = Modifier.padding(8.dp).size(25.dp)
             )
         }
-        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
     }
 }
 
