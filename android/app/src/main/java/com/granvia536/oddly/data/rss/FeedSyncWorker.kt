@@ -30,9 +30,14 @@ class FeedSyncWorker(
                 container.feedCollector.syncAllEnabledFeeds()
             }
 
-            // The local model runs away from the UI thread, in small batches.
-            // If more articles remain, append another worker so the queue drains
-            // gradually without one long-running job holding the CPU.
+            // Fetch missing artwork immediately; image retrieval must not wait for local AI.
+            val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
+            val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
+            if (imagesAdded > 0 && imagesStillMissing > 0) {
+                enqueueCurationContinuation(applicationContext)
+            }
+
+            // Local AI classification runs independently in the background.
             val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
             val hasPendingBeforeAnalysis = container.database.articleDao()
                 .getUnprocessedArticles(1)
@@ -68,12 +73,6 @@ class FeedSyncWorker(
                 }
             }
 
-            // Find and cache licence-cleared artwork for articles whose feeds supplied no photo.
-            val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
-            val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
-            if (imagesAdded > 0 && imagesStillMissing > 0) {
-                enqueueCurationContinuation(applicationContext)
-            }
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
