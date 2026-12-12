@@ -43,6 +43,15 @@ class OddlyApplication : Application() {
                 migrationPrefs.edit().putBoolean("only_reef_fish_sources_v1", true).apply()
             }
 
+            // One-time migration: enable the two requested scuba-diving sources
+            // on existing installations as well as fresh installs.
+            if (!migrationPrefs.getBoolean("scuba_sites_enabled_v1", false)) {
+                listOf("padi_blog", "dive_magazine").forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, true)
+                }
+                migrationPrefs.edit().putBoolean("scuba_sites_enabled_v1", true).apply()
+            }
+
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
