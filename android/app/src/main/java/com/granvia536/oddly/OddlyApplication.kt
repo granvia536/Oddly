@@ -56,6 +56,32 @@ class OddlyApplication : Application() {
             // Apply this on every launch so an old saved preference cannot re-enable it.
             container.database.feedSourceDao().setEnabled("dive_magazine", false)
 
+            // One-time migration: enable the requested technology, Xiaomi,
+            // Barcelona, Spain and cooking sources on existing installations.
+            // User changes made after this migration are left untouched.
+            if (!migrationPrefs.getBoolean("new_interest_sources_enabled_v1", false)) {
+                listOf(
+                    "engadget",
+                    "the_verge",
+                    "xataka",
+                    "wired",
+                    "xiaomi_time",
+                    "xiaomi_today",
+                    "barcelona_ajuntament",
+                    "elpuntavui_barcelona",
+                    "lavanguardia_catalunya",
+                    "eldiario",
+                    "the_local_spain",
+                    "serious_eats",
+                    "skinnytaste",
+                    "bon_appetit",
+                    "budget_bytes"
+                ).forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, true)
+                }
+                migrationPrefs.edit().putBoolean("new_interest_sources_enabled_v1", true).apply()
+            }
+
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
