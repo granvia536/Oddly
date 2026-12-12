@@ -106,7 +106,15 @@ fun SwipeDeck(
     val topItem = filteredDeck.firstOrNull()
     if (topItem == null) {
         Box(
-            modifier = modifier.fillMaxSize().background(Color(0xFF171717)),
+            modifier = modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFF5D7079),
+                        0.48f to Color(0xFF55534A),
+                        1.0f to Color(0xFF342F27)
+                    )
+                )
+            ),
             contentAlignment = Alignment.Center
         ) {
             Column(
