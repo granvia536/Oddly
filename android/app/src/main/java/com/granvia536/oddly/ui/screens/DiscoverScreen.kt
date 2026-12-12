@@ -40,6 +40,7 @@ import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.AnalysisProgress
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.db.ArticleEntity
+import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.OddlySettings
 import com.granvia536.oddly.domain.learning.RankedArticle
 import com.granvia536.oddly.ui.components.ArticleReaderScreen
@@ -50,6 +51,7 @@ import com.granvia536.oddly.ui.viewmodel.DiscoverStats
 @Composable
 fun DiscoverScreen(
     deck: List<RankedArticle>,
+    sources: List<FeedSourceEntity>,
     stats: DiscoverStats,
     settings: OddlySettings,
     downloadState: ModelDownloadState,
@@ -117,6 +119,7 @@ fun DiscoverScreen(
             deck.isNotEmpty() -> {
                 SwipeDeck(
                     deck = deck,
+                    sources = sources,
                     canUndo = canUndo,
                     onSwipe = onSwipe,
                     onUndo = onUndo,
