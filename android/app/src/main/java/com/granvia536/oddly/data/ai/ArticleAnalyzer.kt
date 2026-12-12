@@ -80,11 +80,12 @@ class ArticleAnalyzer(
                         currentTitle = article.title
                     )
 
-                    // Check custom user-blocked keywords deterministically
-                    val lowerText = "${article.title} ${article.description}".lowercase()
+                    // Keep classification fast: use only the headline and first three feed-summary sentences.
+                    val shortSummary = firstThreeSentences(article.description)
+                    val lowerText = "${article.title} $shortSummary".lowercase()
                     val matchedCustom = customKeywords.firstOrNull { lowerText.contains(it) }
 
-                    val prompt = buildArticlePrompt(article, exclusionsText, tasteSummary)
+                    val prompt = buildArticlePrompt(article, shortSummary, exclusionsText, tasteSummary)
                     val aiCall = engineManager.generateStructuredJson(
                         systemInstruction = SYSTEM_INSTRUCTION,
                         userPrompt = prompt,
@@ -140,6 +141,17 @@ class ArticleAnalyzer(
         }
     }
 
+    private fun firstThreeSentences(description: String): String {
+        if (description.isBlank()) return "No article summary supplied by the feed."
+        val sentences = description.trim()
+            .split(Regex("(?<=[.!?])\\s+"))
+            .filter { it.isNotBlank() }
+            .take(3)
+        return sentences.joinToString(" ").take(520).ifBlank {
+            description.take(520)
+        }
+    }
+
     private fun buildTasteContextSummary(
         weights: List<PreferenceWeightEntity>,
         recentSwipes: List<ArticleEntity>
@@ -170,6 +182,7 @@ class ArticleAnalyzer(
 
     private fun buildArticlePrompt(
         article: ArticleEntity,
+        shortSummary: String,
         exclusionsText: String,
         tasteSummary: String
     ): String {
@@ -182,7 +195,7 @@ User taste profile: $tasteSummary
 Article:
 Publisher: ${article.publisherName} (${article.language})
 Title: ${article.title}
-Summary: ${article.description.take(260)}
+Opening: $shortSummary
 
 Return valid JSON matching the schema. Keep every text value very short.
         """.trimIndent()
