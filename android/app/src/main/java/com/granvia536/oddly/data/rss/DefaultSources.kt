@@ -146,7 +146,7 @@ object DefaultSources {
             feedUrl = "https://blog.padi.com/feed",
             language = "en",
             categoryHint = "Diving & Marine Life",
-            enabled = false
+            enabled = true
         ),
         FeedSourceEntity(
             id = "dive_magazine",
@@ -155,7 +155,7 @@ object DefaultSources {
             feedUrl = "https://divemagazine.com/feed",
             language = "en",
             categoryHint = "Diving & Marine Life",
-            enabled = false
+            enabled = true
         ),
         FeedSourceEntity(
             id = "reefbuilders",
