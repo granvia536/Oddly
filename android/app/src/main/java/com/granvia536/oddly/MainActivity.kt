@@ -110,7 +110,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             containerColor = MaterialTheme.colorScheme.background,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
-                NavigationBar(
+                if (currentTab != OddlyTab.DISCOVER) NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     OddlyTab.entries.forEach { tab ->
@@ -148,6 +148,15 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onSyncFeeds = { viewModel.syncFeedsAndAnalyze() },
                     onAnalyzeMore = { viewModel.analyzeMorePending() },
                     onReplaySeen = viewModel::replaySeenArticles,
+                    onNavigate = { label ->
+                        currentTab = when (label) {
+                            "Your Taste" -> OddlyTab.TASTE
+                            "Saved" -> OddlyTab.SAVED
+                            "Sources" -> OddlyTab.SOURCES
+                            "Settings" -> OddlyTab.SETTINGS
+                            else -> OddlyTab.DISCOVER
+                        }
+                    },
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
                     onImportLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
