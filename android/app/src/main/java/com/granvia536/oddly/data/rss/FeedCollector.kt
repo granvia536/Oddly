@@ -34,7 +34,12 @@ class FeedCollector(
     suspend fun syncAllEnabledFeeds(): FeedSyncSummary = withContext(Dispatchers.IO) {
         ensureDefaultSourcesSeeded()
         val enabledSources = feedSourceDao.getEnabledSources()
-            .filterNot { it.id == "dive_magazine" }
+            .filterNot {
+                it.id == "dive_magazine" ||
+                    it.publisher.contains("reddit", ignoreCase = true) ||
+                    it.name.contains("reddit", ignoreCase = true) ||
+                    it.feedUrl.contains("reddit.com", ignoreCase = true)
+            }
         if (enabledSources.isEmpty()) {
             return@withContext FeedSyncSummary(0, 0, 0)
         }
@@ -131,6 +136,9 @@ class FeedCollector(
     ): Result<FeedSourceEntity> = withContext(Dispatchers.IO) {
         runCatching {
             val trimmedUrl = url.trim()
+            require(!trimmedUrl.contains("reddit.com", ignoreCase = true)) {
+                "Reddit feeds are no longer supported"
+            }
             require(trimmedUrl.startsWith("https://")) {
                 "Feed URL must start with https://"
             }
