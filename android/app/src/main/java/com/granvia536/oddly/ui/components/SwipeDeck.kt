@@ -213,7 +213,7 @@ fun SwipeDeck(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 12.dp, top = 14.dp),
+                .padding(start = 58.dp, end = 12.dp, top = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(17.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
