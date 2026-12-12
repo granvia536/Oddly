@@ -29,6 +29,7 @@ class AppContainer(context: Context) {
     val articleReaderRepository: ArticleReaderRepository = ArticleReaderRepository(okHttpClient)
 
     val commonsImageRepository: CommonsImageRepository = CommonsImageRepository(
+        context = appContext,
         client = okHttpClient,
         articleDao = database.articleDao()
     )
