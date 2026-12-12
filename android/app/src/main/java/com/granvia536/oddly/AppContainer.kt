@@ -7,6 +7,7 @@ import com.granvia536.oddly.data.ai.ModelDownloadManager
 import com.granvia536.oddly.data.db.OddlyDatabase
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.rss.FeedCollector
+import com.granvia536.oddly.data.reader.ArticleReaderRepository
 import com.granvia536.oddly.domain.learning.PreferenceEngine
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -23,6 +24,8 @@ class AppContainer(context: Context) {
         .writeTimeout(15, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+
+    val articleReaderRepository: ArticleReaderRepository = ArticleReaderRepository(okHttpClient)
 
     val modelDownloadManager: ModelDownloadManager = ModelDownloadManager(
         context = appContext,
