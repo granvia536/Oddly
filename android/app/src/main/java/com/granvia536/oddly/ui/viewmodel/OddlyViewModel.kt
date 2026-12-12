@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlin.random.Random
 
 data class DiscoverStats(
     val pendingAiCount: Int = 0,
@@ -108,7 +107,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
         val mixed = mutableListOf<RankedArticle>()
         while (publisherQueues.isNotEmpty()) {
-            publisherQueues.shuffle(Random.Default)
             val iterator = publisherQueues.iterator()
             while (iterator.hasNext()) {
                 val queue = iterator.next()
