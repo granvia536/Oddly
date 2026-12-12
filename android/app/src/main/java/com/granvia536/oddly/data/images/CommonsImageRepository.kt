@@ -1,5 +1,8 @@
 package com.granvia536.oddly.data.images
 
+import android.content.Context
+import java.io.File
+import java.io.FileOutputStream
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,10 +16,11 @@ import java.util.Locale
 
 private data class CommonsImage(val imageUrl: String, val credit: String?, val license: String, val pageUrl: String, val score: Int)
 
-class CommonsImageRepository(private val client: OkHttpClient, private val articleDao: ArticleDao) {
+class CommonsImageRepository(context: Context, private val client: OkHttpClient, private val articleDao: ArticleDao) {
+    private val imageDirectory = File(context.applicationContext.filesDir, "article_images").apply { mkdirs() }
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
-        // This species is exceptionally rare and generic image search often returns
-        // unrelated angelfish. Pin a verified photograph of Centropyge abei.
+        // Keep a known species-specific candidate, but download it locally and
+        // fall back to the article page if the host blocks or removes the image.
         val abeImageUrl = "https://fishbase.se/images/species/Ceabe_u0.jpg"
         val abeArticles = articleDao.getAbeAngelfishArticlesNeedingImage(abeImageUrl)
         for (article in abeArticles) {
@@ -30,17 +34,93 @@ class CommonsImageRepository(private val client: OkHttpClient, private val artic
         }
 
         val articles = articleDao.getArticlesNeedingImages(limit)
-        var added = abeArticles.size
+        var added = 0
         for (article in articles) {
+            val currentUrl = article.imageUrl?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            val candidates = mutableListOf<CommonsImage>()
+            if (currentUrl != null) {
+                candidates.add(CommonsImage(currentUrl, article.imageCredit, article.imageLicense ?: "Feed image", article.imagePageUrl ?: article.url, 200))
+            }
+            // First try the publisher's own article page: Open Graph, Twitter,
+            // JSON-LD and the first content image. This works across normal websites.
+            runCatching { findArticlePageImage(article.url, article.title) }.getOrNull()?.let(candidates::add)
             val terms = article.imageSearchTerms.ifBlank {
-                listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
+                listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty())
+                    .filter { it.isNotBlank() }.joinToString(" ")
             }.take(140)
-            if (terms.isBlank()) continue
-            val selected = runCatching { findBestImage(terms, article.title) }.getOrNull() ?: continue
-            articleDao.updateArticleImage(article.id, selected.imageUrl, selected.credit, selected.license, selected.pageUrl)
-            added++
+            if (terms.isNotBlank()) {
+                runCatching { findBestImage(terms, article.title) }.getOrNull()?.let(candidates::add)
+            }
+
+            var saved = false
+            for (candidate in candidates.distinctBy { it.imageUrl }) {
+                val localUri = runCatching { downloadImageToAppStorage(article.id, candidate.imageUrl) }.getOrNull()
+                    ?: continue
+                articleDao.updateArticleImage(
+                    article.id, localUri, candidate.credit,
+                    candidate.license.ifBlank { "Source image" }, candidate.pageUrl
+                )
+                added++
+                saved = true
+                break
+            }
+            // If all candidates fail, leave the URL empty so a later sync can retry.
+            if (!saved) continue
         }
         added
+    }
+
+    private fun findArticlePageImage(articleUrl: String, articleTitle: String): CommonsImage? {
+        val request = Request.Builder().url(articleUrl)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+            .header("Accept", "text/html,application/xhtml+xml")
+            .build()
+        val html = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            response.body?.string()?.take(5_000_000) ?: return null
+        }
+        val document = Jsoup.parse(html, articleUrl)
+        val image = sequenceOf(
+            document.selectFirst("meta[property=og:image]")?.attr("content"),
+            document.selectFirst("meta[name=twitter:image]")?.attr("content"),
+            document.selectFirst("meta[property=twitter:image]")?.attr("content"),
+            document.selectFirst("link[rel=image_src]")?.attr("href"),
+            document.selectFirst("article img[src]")?.absUrl("src"),
+            document.selectFirst("main img[src]")?.absUrl("src"),
+            document.selectFirst("img[src]")?.absUrl("src")
+        ).filterNotNull().map(String::trim).firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
+            ?: return null
+        return CommonsImage(
+            imageUrl = image,
+            credit = document.selectFirst("meta[name=author]")?.attr("content")?.takeIf { it.isNotBlank() },
+            license = "Publisher page image; rights not verified",
+            pageUrl = articleUrl,
+            score = 250
+        )
+    }
+
+    private fun downloadImageToAppStorage(articleId: String, imageUrl: String): String? {
+        val request = Request.Builder().url(imageUrl)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+            .header("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
+            .build()
+        val bytes = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            val body = response.body ?: return null
+            if (body.contentLength() > 15L * 1024L * 1024L) return null
+            body.bytes().takeIf { it.isNotEmpty() && it.size <= 15 * 1024 * 1024 } ?: return null
+        }
+        val isImage = bytes.size >= 12 && (
+            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() ||
+            bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) ||
+            String(bytes, 0, 4, Charsets.US_ASCII) in setOf("GIF8", "RIFF") ||
+            String(bytes, 0, 4, Charsets.US_ASCII) == "<svg"
+        )
+        if (!isImage) return null
+        val safeId = articleId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val file = File(imageDirectory, "$safeId.img")
+        FileOutputStream(file).use { it.write(bytes) }
+        return file.toURI().toString()
     }
 
     /**
