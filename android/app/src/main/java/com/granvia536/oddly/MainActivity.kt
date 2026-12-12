@@ -159,15 +159,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onSyncFeeds = { viewModel.syncFeedsAndAnalyze() },
                     onAnalyzeMore = { viewModel.analyzeMorePending() },
                     onReplaySeen = viewModel::replaySeenArticles,
-                    onNavigate = { label ->
-                        currentTab = when (label) {
-                            "Your Taste" -> OddlyTab.TASTE
-                            "Saved" -> OddlyTab.SAVED
-                            "Sources" -> OddlyTab.SOURCES
-                            "Settings" -> OddlyTab.SETTINGS
-                            else -> OddlyTab.DISCOVER
-                        }
-                    },
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
                     onImportLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
