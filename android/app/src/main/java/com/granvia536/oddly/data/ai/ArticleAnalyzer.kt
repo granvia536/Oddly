@@ -107,8 +107,19 @@ class ArticleAnalyzer(
                     val updated = article.copy(
                         aiProcessed = true,
                         aiProcessedAtEpochMs = System.currentTimeMillis(),
-                        aiMainSubject = parsed.mainSubject,
-                        aiSubcategoriesCsv = parsed.subcategories.joinToString(","),
+                        // Preserve the deterministic Science category assigned from the RSS feed name.
+                        aiMainSubject = if (article.aiMainSubject == "Science") {
+                            "Science"
+                        } else {
+                            parsed.mainSubject
+                        },
+                        aiSubcategoriesCsv = (
+                            if (article.aiMainSubject == "Science") {
+                                (listOf("Science") + parsed.subcategories).distinct().take(3)
+                            } else {
+                                parsed.subcategories
+                            }
+                        ).joinToString(","),
                         aiHumourType = parsed.humourType,
                         aiEditorialTone = parsed.editorialTone,
                         aiUnusualnessScore = parsed.unusualnessScore.coerceIn(0f, 1f),
