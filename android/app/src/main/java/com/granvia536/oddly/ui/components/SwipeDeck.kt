@@ -270,7 +270,10 @@ fun SwipeDeck(
             Surface(
                 color = Color.Transparent,
                 shape = RoundedCornerShape(1.dp),
-                modifier = Modifier.fillMaxWidth(0.78f).clip(RoundedCornerShape(1.dp))
+                modifier = Modifier
+                    .fillMaxWidth(0.78f)
+                    .fillMaxHeight(0.34f)
+                    .clip(RoundedCornerShape(1.dp))
             ) {
                 Box {
                     if (!topItem.article.imageUrl.isNullOrBlank()) {
