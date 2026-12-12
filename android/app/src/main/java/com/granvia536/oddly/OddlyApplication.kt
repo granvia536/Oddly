@@ -36,6 +36,13 @@ class OddlyApplication : Application() {
                 migrationPrefs.edit().putBoolean("bbc_elpais_feeds_disabled_v1", true).apply()
             }
 
+            // One-time migration: keep only the reef and fish feeds enabled,
+            // including on installations that already have source preferences.
+            if (!migrationPrefs.getBoolean("only_reef_fish_sources_v1", false)) {
+                container.database.feedSourceDao().disableAllExceptReefAndFishSources()
+                migrationPrefs.edit().putBoolean("only_reef_fish_sources_v1", true).apply()
+            }
+
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
