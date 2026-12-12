@@ -12,22 +12,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.AnalysisProgress
 import com.granvia536.oddly.data.ai.ModelDownloadState
@@ -108,17 +105,12 @@ fun DiscoverScreen(
                     )
 
                     if (stats.pendingAiCount > 0) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "${stats.pendingAiCount} fresh RSS articles are downloaded and waiting in Room. Once Gemma 3 1B is verified, Oddly will filter out gloomy news and rank the best curiosities.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(16.dp)
-                            )
-                        }
+                        Text(
+                            text = "${stats.pendingAiCount} fresh RSS articles are downloaded and waiting in Room. Once Gemma 3 1B is verified, Oddly will filter out gloomy news and rank the best curiosities.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                        )
                     }
                 }
             }
@@ -155,68 +147,63 @@ fun DiscoverScreen(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                Icons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Text(
-                                text = when {
-                                    analysisProgress.isRunning -> "Analyzing Stories Locally…"
-                                    stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Ready for Local AI"
-                                    else -> "You're All Caught Up"
-                                },
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                            Text(
-                                text = when {
-                                    analysisProgress.isRunning ->
-                                        "Gemma 3 1B is reading \"${analysisProgress.currentTitle.take(60)}\"…"
-                                    stats.pendingAiCount > 0 ->
-                                        "Tap below to analyze the next batch on-device with LiteRT-LM."
-                                    else ->
-                                        "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Icon(
+                            Icons.Outlined.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(36.dp)
+                        )
+                        Text(
+                            text = when {
+                                analysisProgress.isRunning -> "Analyzing Stories Locally…"
+                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Ready for Local AI"
+                                else -> "You're All Caught Up"
+                            },
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Color.White
+                        )
+                        Text(
+                            text = when {
+                                analysisProgress.isRunning ->
+                                    "Gemma 3 1B is reading \"${analysisProgress.currentTitle.take(60)}\"…"
+                                stats.pendingAiCount > 0 ->
+                                    "Tap below to analyze the next batch on-device with LiteRT-LM."
+                                else ->
+                                    "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.86f)
+                        )
 
-                            if (stats.pendingAiCount > 0 && !analysisProgress.isRunning) {
-                                Button(
-                                    onClick = onAnalyzeMore,
+                        if (stats.pendingAiCount > 0 && !analysisProgress.isRunning) {
+                            Button(
+                                onClick = onAnalyzeMore,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Curate Next Batch (${stats.pendingAiCount} pending)", fontWeight = FontWeight.SemiBold)
+                            }
+                        } else if (!analysisProgress.isRunning) {
+                            Button(
+                                onClick = onSyncFeeds,
+                                enabled = !isSyncingFeeds,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Fetch New Stories")
+                            }
+                            if (stats.totalSwipeCount > 0) {
+                                OutlinedButton(
+                                    onClick = onReplaySeen,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("Curate Next Batch (${stats.pendingAiCount} pending)", fontWeight = FontWeight.SemiBold)
-                                }
-                            } else if (!analysisProgress.isRunning) {
-                                Button(
-                                    onClick = onSyncFeeds,
-                                    enabled = !isSyncingFeeds,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Replay, null, Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text("Fetch New Stories")
-                                }
-                                if (stats.totalSwipeCount > 0) {
-                                    OutlinedButton(
-                                        onClick = onReplaySeen,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Outlined.Replay, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("Replay Seen Stories")
-                                    }
+                                    Text("Replay Seen Stories")
                                 }
                             }
                         }
