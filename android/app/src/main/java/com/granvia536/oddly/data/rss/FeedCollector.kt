@@ -34,6 +34,7 @@ class FeedCollector(
     suspend fun syncAllEnabledFeeds(): FeedSyncSummary = withContext(Dispatchers.IO) {
         ensureDefaultSourcesSeeded()
         val enabledSources = feedSourceDao.getEnabledSources()
+            .filterNot { it.id == "dive_magazine" }
         if (enabledSources.isEmpty()) {
             return@withContext FeedSyncSummary(0, 0, 0)
         }
