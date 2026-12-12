@@ -20,6 +20,22 @@ class OddlyApplication : Application() {
         appScope.launch {
             container.feedCollector.ensureDefaultSourcesSeeded()
 
+            // One-time migration: turn off BBC and EL PAÍS feeds for existing
+            // installations without overriding any later user preference.
+            val migrationPrefs = getSharedPreferences("oddly_migrations", MODE_PRIVATE)
+            if (!migrationPrefs.getBoolean("bbc_elpais_feeds_disabled_v1", false)) {
+                listOf(
+                    "bbc_science",
+                    "bbc_entertainment",
+                    "elpais_ciencia",
+                    "elpais_cultura",
+                    "elpais_english"
+                ).forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, false)
+                }
+                migrationPrefs.edit().putBoolean("bbc_elpais_feeds_disabled_v1", true).apply()
+            }
+
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
