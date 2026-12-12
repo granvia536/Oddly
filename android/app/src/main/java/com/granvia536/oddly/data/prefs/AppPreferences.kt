@@ -71,9 +71,8 @@ class AppPreferences(context: Context) {
     val settings: StateFlow<OddlySettings> = _settings.asStateFlow()
 
     private fun readFromPrefs(): OddlySettings {
-        val theme = runCatching {
-            ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.DARK.name) ?: ThemeMode.DARK.name)
-        }.getOrDefault(ThemeMode.DARK)
+        // Always open Oddly in Midnight Ink; in-session theme changes remain available.
+        val theme = ThemeMode.DARK
         val lang = runCatching {
             LanguageFilter.valueOf(prefs.getString("language_filter", LanguageFilter.ALL.name) ?: LanguageFilter.ALL.name)
         }.getOrDefault(LanguageFilter.ALL)
