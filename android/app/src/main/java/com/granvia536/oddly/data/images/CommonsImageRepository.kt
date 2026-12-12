@@ -4,6 +4,7 @@ import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
+import java.net.URLEncoder
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -21,61 +22,85 @@ class CommonsImageRepository(private val client: OkHttpClient, private val artic
                 listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
             }.take(140)
             if (terms.isBlank()) continue
-            val selected = runCatching { findBestLicensedImage(terms, article.title) }.getOrNull() ?: continue
+            val selected = runCatching { findBestImage(terms, article.title) }.getOrNull() ?: continue
             articleDao.updateArticleImage(article.id, selected.imageUrl, selected.credit, selected.license, selected.pageUrl)
             added++
         }
         added
     }
 
-    private fun findBestLicensedImage(searchTerms: String, articleTitle: String): CommonsImage? {
-        val url = HttpUrl.Builder().scheme("https").host("commons.wikimedia.org").addPathSegment("w").addPathSegment("api.php")
-            .addQueryParameter("action", "query").addQueryParameter("generator", "search")
-            .addQueryParameter("gsrsearch", "filetype:bitmap $searchTerms").addQueryParameter("gsrnamespace", "6")
-            .addQueryParameter("gsrlimit", "10").addQueryParameter("prop", "imageinfo")
-            .addQueryParameter("iiprop", "url|mime|size|extmetadata").addQueryParameter("iiurlwidth", "1400")
-            .addQueryParameter("iiextmetadatafilter", "LicenseShortName|Artist|Credit|LicenseUrl|UsageTerms|AttributionRequired|Copyrighted")
-            .addQueryParameter("format", "json").addQueryParameter("formatversion", "2").build()
-        val request = Request.Builder().url(url)
-            .header("User-Agent", "OddlyAndroid/1.0 (https://github.com/granvia536/Odfly; article image lookup)")
-            .header("Accept", "application/json").build()
-        val body = client.newCall(request).execute().use { response ->
+    /**
+     * Uses an ordinary image search rather than restricting results to Wikimedia Commons.
+     * This is a private, personal-use app, so the search does not filter by licence.
+     * The article title is searched separately because AI-generated keywords can be vague.
+     */
+    private fun findBestImage(searchTerms: String, articleTitle: String): CommonsImage? {
+        val queries = listOf(searchTerms, articleTitle).distinct().filter { it.isNotBlank() }
+        for (query in queries) {
+            val result = searchDuckDuckGoImages(query, articleTitle)
+            if (result != null) return result
+        }
+        return null
+    }
+
+    private fun searchDuckDuckGoImages(query: String, articleTitle: String): CommonsImage? {
+        val searchPage = HttpUrl.Builder().scheme("https").host("duckduckgo.com")
+            .addQueryParameter("q", query)
+            .addQueryParameter("iax", "images")
+            .addQueryParameter("ia", "images")
+            .build()
+        val pageRequest = Request.Builder().url(searchPage)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+            .build()
+        val html = client.newCall(pageRequest).execute().use { response ->
             if (!response.isSuccessful) return null
             response.body?.string() ?: return null
         }
-        val pages = JSONObject(body).optJSONObject("query")?.optJSONArray("pages") ?: return null
-        val articleTokens = tokens(articleTitle + " " + searchTerms)
+        val token = Regex("""vqd=['"]([^'"]+)['"]""").find(html)?.groupValues?.get(1)
+            ?: Regex("""vqd=([0-9-]+)""").find(html)?.groupValues?.get(1)
+            ?: return null
+
+        val apiUrl = HttpUrl.Builder().scheme("https").host("duckduckgo.com").addPathSegment("i.js")
+            .addQueryParameter("l", "us-en")
+            .addQueryParameter("o", "json")
+            .addQueryParameter("q", query)
+            .addQueryParameter("vqd", token)
+            .addQueryParameter("f", ",,,,,")
+            .addQueryParameter("p", "1")
+            .build()
+        val apiRequest = Request.Builder().url(apiUrl)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+            .header("Referer", searchPage.toString())
+            .header("Accept", "application/json")
+            .build()
+        val json = client.newCall(apiRequest).execute().use { response ->
+            if (!response.isSuccessful) return null
+            response.body?.string() ?: return null
+        }
+        val results = JSONObject(json).optJSONArray("results") ?: return null
+        val targetTokens = tokens("$articleTitle $query")
         val candidates = mutableListOf<CommonsImage>()
-        for (i in 0 until pages.length()) {
-            val page = pages.optJSONObject(i) ?: continue
-            val info = page.optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
-            if (!info.optString("mime").startsWith("image/")) continue
-            if (info.optLong("width") < 500L || info.optLong("height") < 300L) continue
-            val metadata = info.optJSONObject("extmetadata") ?: continue
-            val licenseName = metadataValue(metadata, "LicenseShortName") ?: continue
-            if (!isReusableLicense(licenseName)) continue
-            if (metadataValue(metadata, "Copyrighted").equals("true", true)) continue
-            val artist = metadataValue(metadata, "Artist")
-            val creditLine = metadataValue(metadata, "Credit")
-            val credit = artist?.takeIf { it.isNotBlank() } ?: creditLine?.takeIf { it.isNotBlank() }
-            val licenseUrl = metadataValue(metadata, "LicenseUrl") ?: continue
-            if (licenseName.contains("CC BY", true) && credit.isNullOrBlank()) continue
-            val imageUrl = info.optString("thumburl").ifBlank { info.optString("url") }
+        for (i in 0 until results.length()) {
+            val item = results.optJSONObject(i) ?: continue
+            val imageUrl = item.optString("image").ifBlank { item.optString("thumbnail") }
             if (!imageUrl.startsWith("https://")) continue
-            val pageTitle = page.optString("title")
-            val description = metadataValue(metadata, "ImageDescription").orEmpty()
-            val score = articleTokens.intersect(tokens(pageTitle + " " + description)).sumOf { if (it.length >= 7) 3 else 1 }
-            if (score < 1) continue
-            val pageUrl = "https://commons.wikimedia.org/wiki/" + pageTitle.removePrefix("File:").replace(" ", "_")
-            candidates.add(CommonsImage(imageUrl, credit, "$licenseName — $licenseUrl", pageUrl, score))
+            val width = item.optInt("width", 0)
+            val height = item.optInt("height", 0)
+            if (width in 1..399 || height in 1..249) continue
+            val title = item.optString("title")
+            val source = item.optString("url")
+            val score = targetTokens.intersect(tokens("$title $source")).sumOf { if (it.length >= 7) 3 else 1 }
+            candidates.add(
+                CommonsImage(
+                    imageUrl = imageUrl,
+                    credit = item.optString("source").takeIf { it.isNotBlank() },
+                    license = "Image search result",
+                    pageUrl = source.takeIf { it.startsWith("https://") } ?: searchPage.toString(),
+                    score = score
+                )
+            )
         }
         return candidates.maxByOrNull { it.score }
-    }
-
-    private fun isReusableLicense(value: String): Boolean {
-        val v = value.lowercase(Locale.ROOT)
-        if (v.contains("noncommercial") || v.contains("no derivatives") || v.contains("nc") || v.contains("nd")) return false
-        return v.contains("public domain") || v == "cc0" || v.contains("cc0") || v.contains("cc by-sa") || v.contains("cc by ")
     }
 
     private fun metadataValue(metadata: JSONObject, key: String): String? {
