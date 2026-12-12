@@ -4,6 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -57,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -79,6 +85,26 @@ import com.granvia536.oddly.ui.theme.LikeGreen
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+
+@Composable
+private fun mutedAnimatedGradient(): Brush {
+    val transition = rememberInfiniteTransition(label = "mutedGradient")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 24000, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "mutedGradientProgress"
+    )
+    val top = lerp(Color(0xFF5D7079), Color(0xFF68736F), progress)
+    val middle = lerp(Color(0xFF55534A), Color(0xFF62584D), progress)
+    val bottom = lerp(Color(0xFF342F27), Color(0xFF40372F), progress)
+    return Brush.verticalGradient(
+        colorStops = arrayOf(0.0f to top, 0.48f to middle, 1.0f to bottom)
+    )
+}
 
 @Composable
 fun SwipeDeck(
@@ -107,13 +133,7 @@ fun SwipeDeck(
     if (topItem == null) {
         Box(
             modifier = modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color(0xFF5D7079),
-                        0.48f to Color(0xFF55534A),
-                        1.0f to Color(0xFF342F27)
-                    )
-                )
+                mutedAnimatedGradient()
             ),
             contentAlignment = Alignment.Center
         ) {
@@ -470,13 +490,7 @@ private fun FullScreenArticleArtwork(
                 Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color(0xFF5D7079),
-                                0.48f to Color(0xFF55534A),
-                                1.0f to Color(0xFF342F27)
-                            )
-                        )
+                        mutedAnimatedGradient()
                     )
             )
         }
