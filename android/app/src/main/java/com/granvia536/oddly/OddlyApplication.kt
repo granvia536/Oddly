@@ -52,11 +52,9 @@ class OddlyApplication : Application() {
                 migrationPrefs.edit().putBoolean("scuba_sites_enabled_v1", true).apply()
             }
 
-            // One-time migration: disable DIVE Magazine because its magazine archive and digital editions require a paid subscription.
-            if (!migrationPrefs.getBoolean("disable_dive_magazine_paywall_v1", false)) {
-                container.database.feedSourceDao().setEnabled("dive_magazine", false)
-                migrationPrefs.edit().putBoolean("disable_dive_magazine_paywall_v1", true).apply()
-            }
+            // DIVE Magazine is excluded because its content requires a paid subscription.
+            // Apply this on every launch so an old saved preference cannot re-enable it.
+            container.database.feedSourceDao().setEnabled("dive_magazine", false)
 
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
