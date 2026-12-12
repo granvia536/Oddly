@@ -199,7 +199,7 @@ Publisher: ${article.publisherName} (${article.language})
 Title: ${article.title}
 Opening: $shortSummary
 
-Return valid JSON matching the schema. Keep every text value very short. Also provide imageSearchTerms: 3 to 5 concrete visual search keywords describing the main subject, species, place, object or event. Avoid generic words such as news or article.
+Return valid JSON matching the schema. Keep every text value very short. Also provide imageSearchTerms: 3 to 5 concrete visual search keywords describing the main subject, species, place, object or event. For an article about a fish or other animal species, include its exact scientific genus and species name first when the article identifies it; never invent a scientific name. Avoid generic words such as news or article.
         """.trimIndent()
     }
 
