@@ -272,7 +272,7 @@ object DefaultSources {
             feedUrl = "https://www.engadget.com/rss.xml",
             language = "en",
             categoryHint = "Technology & Gadgets",
-            enabled = false
+            enabled = true
         ),
         FeedSourceEntity(
             id = "the_verge",
@@ -280,8 +280,126 @@ object DefaultSources {
             publisher = "The Verge",
             feedUrl = "https://www.theverge.com/rss/index.xml",
             language = "en",
-            categoryHint = "Technology & Culture",
-            enabled = false
+            categoryHint = "Technology & Gadgets",
+            enabled = true
         )
+
+        FeedSourceEntity(
+            id = "xataka",
+            name = "Xataka",
+            publisher = "Xataka",
+            feedUrl = "https://www.xataka.com/feedburner.xml",
+            language = "es",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "wired",
+            name = "Wired",
+            publisher = "WIRED",
+            feedUrl = "https://www.wired.com/feed/rss",
+            language = "en",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "xiaomi_time",
+            name = "XiaomiTime",
+            publisher = "XiaomiTime",
+            feedUrl = "https://ximitime.com/feed/",
+            language = "en",
+            categoryHint = "Xiaomi & HyperOS",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "xiaomi_today",
+            name = "XiaomiToday",
+            publisher = "XiaomiToday",
+            feedUrl = "https://www.xiaomitoday.com/feed/",
+            language = "en",
+            categoryHint = "Xiaomi & HyperOS",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "barcelona_ajuntament",
+            name = "Ajuntament de Barcelona",
+            publisher = "Ajuntament de Barcelona",
+            feedUrl = "https://ajuntament.barcelona.cat/premsa/feed/",
+            language = "ca",
+            categoryHint = "Barcelona",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "elpuntavui_barcelona",
+            name = "El Punt Avui — Barcelona",
+            publisher = "El Punt Avui",
+            feedUrl = "https://www.elpuntavui.cat/barcelona.feed?type=rss",
+            language = "ca",
+            categoryHint = "Barcelona",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "lavanguardia_catalunya",
+            name = "La Vanguardia — Catalunya",
+            publisher = "La Vanguardia",
+            feedUrl = "https://www.lavanguardia.com/rss/local/catalunya.xml",
+            language = "es",
+            categoryHint = "Barcelona & Catalonia",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "eldiario",
+            name = "eldiario.es",
+            publisher = "eldiario.es",
+            feedUrl = "https://www.eldiario.es/rss/",
+            language = "es",
+            categoryHint = "Spain",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "the_local_spain",
+            name = "The Local — Spain",
+            publisher = "The Local",
+            feedUrl = "https://feeds.thelocal.com/rss/es",
+            language = "en",
+            categoryHint = "Spain",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "serious_eats",
+            name = "Serious Eats",
+            publisher = "Serious Eats",
+            feedUrl = "https://feeds-api.dotdashmeredith.com/v1/rss/google/ad57d421-0ff5-41e7-a5da-f2167b6d7f7a",
+            language = "en",
+            categoryHint = "Cooking & Food",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "skinnytaste",
+            name = "Skinnytaste",
+            publisher = "Skinnytaste",
+            feedUrl = "https://www.skinnytaste.com/feed/",
+            language = "en",
+            categoryHint = "Cooking & Recipes",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "bon_appetit",
+            name = "Bon Appétit",
+            publisher = "Bon Appétit",
+            feedUrl = "https://www.bonappetit.com/feed/rss",
+            language = "en",
+            categoryHint = "Cooking & Food",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "budget_bytes",
+            name = "Budget Bytes",
+            publisher = "Budget Bytes",
+            feedUrl = "https://www.budgetbytes.com/feed/",
+            language = "en",
+            categoryHint = "Cooking & Recipes",
+            enabled = true
+        ),
     )
 }
