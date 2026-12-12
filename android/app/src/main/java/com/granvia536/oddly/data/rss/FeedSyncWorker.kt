@@ -33,7 +33,23 @@ class FeedSyncWorker(
             // The local model runs away from the UI thread, in small batches.
             // If more articles remain, append another worker so the queue drains
             // gradually without one long-running job holding the CPU.
-            if (container.aiEngineManager.ensureReadyIfModelInstalled()) {
+            val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
+            val hasPendingBeforeAnalysis = container.database.articleDao()
+                .getUnprocessedArticles(1)
+                .isNotEmpty()
+
+            if (!modelReady && hasPendingBeforeAnalysis &&
+                container.modelDownloadManager.isModelFilePresent()
+            ) {
+                // A present but uninitialised model is a temporary engine failure, not an empty queue.
+                return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) {
+                    Result.retry()
+                } else {
+                    Result.failure()
+                }
+            }
+
+            if (modelReady) {
                 val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
                 val hasMore = container.database.articleDao()
                     .getUnprocessedArticles(1)
