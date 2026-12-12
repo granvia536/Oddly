@@ -11,17 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.RssFeed
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Equalizer
-import androidx.compose.material.icons.outlined.RssFeed
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,7 +29,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.granvia536.oddly.ui.screens.DiscoverScreen
 import com.granvia536.oddly.ui.screens.SavedScreen
@@ -50,16 +38,12 @@ import com.granvia536.oddly.ui.screens.TasteScreen
 import com.granvia536.oddly.ui.theme.OddlyTheme
 import com.granvia536.oddly.ui.viewmodel.OddlyViewModel
 
-private enum class OddlyTab(
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector
-) {
-    DISCOVER("Discover", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
-    TASTE("Your Taste", Icons.Filled.Equalizer, Icons.Outlined.Equalizer),
-    SAVED("Saved", Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder),
-    SOURCES("Sources", Icons.Filled.RssFeed, Icons.Outlined.RssFeed),
-    SETTINGS("Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
+private enum class OddlyTab(val label: String) {
+    DISCOVER("Discover"),
+    TASTE("Your Taste"),
+    SAVED("Saved"),
+    SOURCES("Sources"),
+    SETTINGS("Settings")
 }
 
 class MainActivity : ComponentActivity() {
@@ -131,12 +115,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                         NavigationBarItem(
                             selected = selected,
                             onClick = { currentTab = tab },
-                            icon = {
-                                Icon(
-                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.label
-                                )
-                            },
+                            icon = {},
                             label = { Text(tab.label, maxLines = 1) }
                         )
                     }
