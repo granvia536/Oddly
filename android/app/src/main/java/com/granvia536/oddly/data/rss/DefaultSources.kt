@@ -65,7 +65,7 @@ object DefaultSources {
             feedUrl = "https://www.smithsonianmag.com/rss/latest_articles/",
             language = "en",
             categoryHint = "History, Archaeology & Wonder",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "elpais_ciencia",
@@ -101,7 +101,7 @@ object DefaultSources {
             feedUrl = "https://feeds.npr.org/1007/rss.xml",
             language = "en",
             categoryHint = "Science & Space",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "npr_arts",
@@ -110,7 +110,7 @@ object DefaultSources {
             feedUrl = "https://feeds.npr.org/1008/rss.xml",
             language = "en",
             categoryHint = "Food, Culture & Stories",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "atlas_obscura",
@@ -119,7 +119,7 @@ object DefaultSources {
             feedUrl = "https://www.atlasobscura.com/feeds/latest",
             language = "en",
             categoryHint = "Unusual Places & Food",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "quanta_magazine",
@@ -128,7 +128,7 @@ object DefaultSources {
             feedUrl = "https://api.quantamagazine.org/feed/",
             language = "en",
             categoryHint = "Deep Science & Math",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "livescience",
@@ -137,7 +137,7 @@ object DefaultSources {
             feedUrl = "https://www.livescience.com/feeds.xml",
             language = "en",
             categoryHint = "Archaeology, Animals & Space",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "reefbuilders",
@@ -173,7 +173,7 @@ object DefaultSources {
             feedUrl = "https://www.sadanduseless.com/feed/",
             language = "en",
             categoryHint = "Funny & Absurd",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "eat_liver",
@@ -182,7 +182,7 @@ object DefaultSources {
             feedUrl = "https://www.eatliver.com/feed/",
             language = "en",
             categoryHint = "Funny & Absurd",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "pleated_jeans",
@@ -191,7 +191,7 @@ object DefaultSources {
             feedUrl = "https://pleated-jeans.com/feed/",
             language = "en",
             categoryHint = "Funny & Curiosities",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "awkward_family_photos",
@@ -200,7 +200,7 @@ object DefaultSources {
             feedUrl = "https://awkwardfamilyphotos.com/feed/",
             language = "en",
             categoryHint = "Funny & Human Stories",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "lamebook",
@@ -209,7 +209,7 @@ object DefaultSources {
             feedUrl = "https://www.lamebook.com/feed/",
             language = "en",
             categoryHint = "Funny & Absurd",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "yanko_design",
@@ -218,7 +218,7 @@ object DefaultSources {
             feedUrl = "https://www.yankodesign.com/feed/",
             language = "en",
             categoryHint = "Design & Inventions",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "cool_material",
@@ -227,7 +227,7 @@ object DefaultSources {
             feedUrl = "https://coolmaterial.com/feed/",
             language = "en",
             categoryHint = "Design & Interesting Things",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "uncrate",
@@ -236,7 +236,7 @@ object DefaultSources {
             feedUrl = "https://uncrate.com/feed/",
             language = "en",
             categoryHint = "Design & Interesting Things",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "hackaday",
@@ -245,7 +245,7 @@ object DefaultSources {
             feedUrl = "https://hackaday.com/feed/",
             language = "en",
             categoryHint = "Technology & Inventions",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "engadget",
@@ -254,7 +254,7 @@ object DefaultSources {
             feedUrl = "https://www.engadget.com/rss.xml",
             language = "en",
             categoryHint = "Technology & Gadgets",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "the_verge",
@@ -263,7 +263,7 @@ object DefaultSources {
             feedUrl = "https://www.theverge.com/rss/index.xml",
             language = "en",
             categoryHint = "Technology & Culture",
-            enabled = true
+            enabled = false
         )
     )
 }
