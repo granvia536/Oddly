@@ -63,7 +63,7 @@ fun ModelSetupCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(1.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -190,7 +190,7 @@ fun ModelSetupCard(
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer
                             ),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(1.dp)
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
