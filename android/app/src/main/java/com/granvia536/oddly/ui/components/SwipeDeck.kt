@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -154,10 +156,7 @@ fun SwipeDeck(
                 )
             }
     ) {
-        FullScreenArticleArtwork(
-            ranked = topItem,
-            onOpenDetails = { onOpenDetails(topItem) }
-        )
+        FullScreenArticleArtwork(ranked = topItem)
 
         // Contrast gradients preserve legibility over both bright and dark photographs.
         Box(
@@ -205,30 +204,29 @@ fun SwipeDeck(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(start = 58.dp, end = 12.dp, top = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(17.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val categories = listOf("For You", topItem.article.effectiveSubject, "Funny", "Curious")
-                .distinct()
-                .take(4)
+            val categories = listOf("For You", "Curiosities", "Funny", "Science")
             categories.forEachIndexed { index, category ->
                 Column(
                     modifier = Modifier
-                        .clickable { onOpenDetails(topItem) }
+                        .clickable { selectedCategory = category }
                         .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
                         text = category,
-                        color = Color.White.copy(alpha = if (index == 0) 1f else 0.82f),
-                        fontSize = 14.sp,
-                        fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
+                        color = Color.White.copy(alpha = if (selectedCategory == category) 1f else 0.82f),
+                        fontSize = 11.sp,
+                        fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.size(7.dp))
-                    if (index == 0) {
+                    if (selectedCategory == category) {
                         Box(
                             Modifier
                                 .width(34.dp)
@@ -254,19 +252,9 @@ fun SwipeDeck(
                 onClick = { isInfoPanelOpen = !isInfoPanelOpen }
             )
             RailAction(
-                icon = Icons.Outlined.Info,
-                label = "Details",
-                onClick = { onOpenDetails(topItem) }
-            )
-            RailAction(
                 icon = if (topItem.article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 label = if (topItem.article.isSaved) "Saved" else "Bookmark",
                 onClick = { onToggleSave(topItem.article) }
-            )
-            RailAction(
-                icon = Icons.Outlined.Edit,
-                label = "Edit tags",
-                onClick = { onOpenEditTags(topItem) }
             )
         }
 
@@ -338,8 +326,7 @@ fun SwipeDeck(
 
 @Composable
 private fun FullScreenArticleArtwork(
-    ranked: RankedArticle,
-    onOpenDetails: () -> Unit
+    ranked: RankedArticle
 ) {
     val context = LocalContext.current
     val article = ranked.article
@@ -365,9 +352,7 @@ private fun FullScreenArticleArtwork(
                 model = request,
                 contentDescription = article.title,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = onOpenDetails)
+                modifier = Modifier.fillMaxSize()
             )
         } else {
             Box(
