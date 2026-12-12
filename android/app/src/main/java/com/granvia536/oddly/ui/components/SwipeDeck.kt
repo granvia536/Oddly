@@ -507,7 +507,7 @@ private fun RailAction(
     ) {
         Surface(
             color = Color.Black.copy(alpha = 0.25f),
-            shape = CircleShape
+            shape = RoundedCornerShape(1.dp)
         ) {
             Icon(
                 imageVector = icon,
