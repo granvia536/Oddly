@@ -135,7 +135,7 @@ fun SwipeDeck(
         isAnimatingOut = true
         scope.launch {
             offsetX.animateTo(
-                targetValue = if (liked) screenWidthPx * 1.35f else -screenWidthPx * 1.35f,
+                targetValue = if (liked) -screenWidthPx * 1.35f else screenWidthPx * 1.35f,
                 animationSpec = tween(230)
             )
             onSwipe(topItem.article, liked)
@@ -153,8 +153,8 @@ fun SwipeDeck(
                     onDragEnd = {
                         if (isAnimatingOut) return@detectHorizontalDragGestures
                         when {
-                            offsetX.value > swipeThresholdPx -> triggerSwipe(true)
-                            offsetX.value < -swipeThresholdPx -> triggerSwipe(false)
+                            offsetX.value > swipeThresholdPx -> triggerSwipe(false)
+                            offsetX.value < -swipeThresholdPx -> triggerSwipe(true)
                             else -> scope.launch {
                                 offsetX.animateTo(
                                     0f,
@@ -323,7 +323,7 @@ fun SwipeDeck(
         }
 
         if (abs(offsetX.value) > 28f) {
-            val isRight = offsetX.value > 0f
+            val isRight = offsetX.value < 0f
             Surface(
                 modifier = Modifier
                     .align(if (isRight) Alignment.TopStart else Alignment.TopEnd)
