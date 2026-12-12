@@ -282,8 +282,7 @@ object DefaultSources {
             language = "en",
             categoryHint = "Technology & Gadgets",
             enabled = true
-        )
-
+        ),
         FeedSourceEntity(
             id = "xataka",
             name = "Xataka",
