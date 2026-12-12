@@ -44,12 +44,31 @@ interface ArticleDao {
     suspend fun getArticlesNeedingImages(limit: Int): List<ArticleEntity>
 
     @Query("""
+        SELECT * FROM articles
+        WHERE (
+            LOWER(title) LIKE '%abe%angelfish%'
+            OR LOWER(title) LIKE '%centropyge abei%'
+            OR LOWER(description) LIKE '%centropyge abei%'
+        )
+        AND (imageUrl IS NULL OR imageUrl != :pinnedImageUrl)
+    """)
+    suspend fun getAbeAngelfishArticlesNeedingImage(pinnedImageUrl: String): List<ArticleEntity>
+
+    @Query("""
         UPDATE articles
         SET imageUrl = :imageUrl, imageCredit = :credit,
             imageLicense = :license, imagePageUrl = :pageUrl
         WHERE id = :articleId AND imageUrl IS NULL
     """)
     suspend fun updateArticleImage(articleId: String, imageUrl: String, credit: String?, license: String, pageUrl: String)
+
+    @Query("""
+        UPDATE articles
+        SET imageUrl = :imageUrl, imageCredit = :credit,
+            imageLicense = :license, imagePageUrl = :pageUrl
+        WHERE id = :articleId
+    """)
+    suspend fun setPinnedArticleImage(articleId: String, imageUrl: String, credit: String?, license: String, pageUrl: String)
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 1 AND aiExcluded = 0 AND imageUrl IS NULL")
     suspend fun countArticlesNeedingImages(): Int
