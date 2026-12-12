@@ -86,7 +86,8 @@ interface ArticleDao {
     @Query(
         """
         SELECT * FROM articles
-        WHERE (aiProcessed = 0 OR aiExcluded = 0)
+        WHERE imageUrl IS NOT NULL
+          AND (aiProcessed = 0 OR aiExcluded = 0)
           AND swipeState = 0
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
@@ -98,6 +99,7 @@ interface ArticleDao {
         """
         SELECT * FROM articles
         WHERE isSaved = 1
+          AND imageUrl IS NOT NULL
         ORDER BY COALESCE(savedAtEpochMs, fetchedAtEpochMs) DESC
         """
     )
