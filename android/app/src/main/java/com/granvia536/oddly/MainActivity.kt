@@ -148,6 +148,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             when (currentTab) {
                 OddlyTab.DISCOVER -> DiscoverScreen(
                     deck = deck,
+                    sources = feedSources,
                     stats = stats,
                     settings = settings,
                     downloadState = downloadState,
