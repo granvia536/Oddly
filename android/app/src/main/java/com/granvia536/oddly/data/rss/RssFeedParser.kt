@@ -1,6 +1,8 @@
 package com.granvia536.oddly.data.rss
 
 import android.util.Xml
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 import java.net.URI
@@ -34,6 +36,26 @@ object RssFeedParser {
     private val nonWordRegex = Regex("""[^\p{L}\p{N}\s]""")
 
     fun parse(xmlContent: String, fallbackNowMs: Long = System.currentTimeMillis()): List<ParsedRssItem> {
+        return try {
+            parseStrict(xmlContent, fallbackNowMs)
+        } catch (originalError: Exception) {
+            // Reddit can embed unescaped HTML fragments in RSS descriptions.
+            // Repair malformed markup before retrying Android's XML parser.
+            val repairedXml = runCatching {
+                Jsoup.parse(xmlContent, "", Parser.xmlParser()).outerHtml()
+            }.getOrElse { throw originalError }
+            try {
+                parseStrict(repairedXml, fallbackNowMs)
+            } catch (_: Exception) {
+                throw IllegalArgumentException(
+                    "The server did not return a readable RSS or Atom feed. Reddit may have returned an HTML block page; try again later.",
+                    originalError
+                )
+            }
+        }
+    }
+
+    private fun parseStrict(xmlContent: String, fallbackNowMs: Long): List<ParsedRssItem> {
         val cleanedXml = xmlContent.trimStart { it == '\uFEFF' || it.isWhitespace() }
         if (cleanedXml.isBlank()) return emptyList()
 
