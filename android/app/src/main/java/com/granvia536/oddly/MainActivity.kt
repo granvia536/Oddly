@@ -124,7 +124,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (currentTab != OddlyTab.DISCOVER) NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface
+                    containerColor = Color.Transparent
                 ) {
                     OddlyTab.entries.forEach { tab ->
                         val selected = currentTab == tab
