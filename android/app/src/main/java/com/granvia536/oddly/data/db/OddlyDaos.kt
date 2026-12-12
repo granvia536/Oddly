@@ -51,6 +51,9 @@ interface ArticleDao {
     """)
     suspend fun updateArticleImage(articleId: String, imageUrl: String, credit: String?, license: String, pageUrl: String)
 
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 1 AND aiExcluded = 0 AND imageUrl IS NULL")
+    suspend fun countArticlesNeedingImages(): Int
+
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     fun observePendingAiCount(): Flow<Int>
 
