@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -117,6 +118,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color.Black.copy(alpha = 0.28f))
+                        .navigationBarsPadding()
                         .padding(horizontal = 6.dp, vertical = 13.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
