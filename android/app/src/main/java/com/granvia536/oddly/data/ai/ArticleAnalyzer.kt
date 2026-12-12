@@ -85,6 +85,23 @@ class ArticleAnalyzer(
                     val shortSummary = firstThreeSentences(article.description)
                     val lowerText = "${article.title} $shortSummary".lowercase()
                     val matchedCustom = customKeywords.firstOrNull { lowerText.contains(it) }
+                    val politicalMatch = if (settings.excludePoliticsAndElections) {
+                        POLITICAL_BLOCK_TERMS.firstOrNull { lowerText.contains(it) }
+                    } else null
+
+                    if (politicalMatch != null) {
+                        articleDao.update(
+                            article.copy(
+                                aiProcessed = true,
+                                aiProcessedAtEpochMs = System.currentTimeMillis(),
+                                aiExcluded = true,
+                                aiExclusionReason = "Political content: $politicalMatch"
+                            )
+                        )
+                        analyzedCount++
+                        yield()
+                        continue
+                    }
 
                     val prompt = buildArticlePrompt(article, shortSummary, exclusionsText, tasteSummary)
                     val aiCall = engineManager.generateStructuredJson(
@@ -204,6 +221,21 @@ Return valid JSON matching the schema. Keep every text value very short. Also pr
     }
 
     companion object {
+        private val POLITICAL_BLOCK_TERMS = listOf(
+            "puigdemont", "junts per", "junts+", "junts", "erc party",
+            "independence movement", "catalan independence", "independentista",
+            "independentisme", "procés", "generalitat", "parlament de catalunya",
+            "parlament de catalunya", "vox party", "psoe", "political party",
+            "political parties", "politician", "politicians", "politics",
+            "political", "election", "elections", "electoral", "elecciones",
+            "referendum", "referéndum", "prime minister", "parliamentary",
+            "parliament", "coalition government", "government reshuffle",
+            "campaign trail", "campaigning", "legislation", "bill passes",
+            "opposition leader", "presidential election", "general election",
+            "congreso de los diputados", "senado español", "partido popular",
+            "partido socialista", "independentismo", "separatismo"
+        )
+
         private const val SYSTEM_INSTRUCTION =
             "You are Oddly's fast editorial classifier. Return concise JSON only. " +
                 "Use short labels and brief summaries; do not explain reasoning. Subjects: Animals, Science, Archaeology, History, Architecture, " +
