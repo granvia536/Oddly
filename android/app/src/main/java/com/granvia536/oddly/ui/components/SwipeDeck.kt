@@ -297,7 +297,13 @@ fun SwipeDeck(
                     }
                     Column(
                         Modifier.fillMaxWidth()
-                            .background(Color.Black.copy(alpha = 0.50f))
+                            .background(
+                                if (headerStatus.startsWith("Curating with Gemma")) {
+                                    Color.Black.copy(alpha = 0.50f)
+                                } else {
+                                    Color.Transparent
+                                }
+                            )
                             .padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
