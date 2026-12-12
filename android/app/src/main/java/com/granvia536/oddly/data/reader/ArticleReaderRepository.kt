@@ -1,0 +1,89 @@
+package com.granvia536.oddly.data.reader
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
+
+class ArticleReaderRepository(
+    private val okHttpClient: OkHttpClient
+) {
+    suspend fun fetchArticleText(url: String): String = withContext(Dispatchers.IO) {
+        val parsedUrl = java.net.URI(url)
+        require(parsedUrl.scheme.equals("https", ignoreCase = true) ||
+            parsedUrl.scheme.equals("http", ignoreCase = true)) {
+            "This story has an invalid web address."
+        }
+
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 OddlyReader/1.0")
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Accept-Language", "en-US,en;q=0.9,es;q=0.8")
+            .build()
+
+        okHttpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException(
+                    if (response.code == 401 || response.code == 403 || response.code == 402) {
+                        "The publisher is restricting access to this article."
+                    } else {
+                        "The publisher could not provide this article (HTTP ${response.code})."
+                    }
+                )
+            }
+
+            val contentType = response.header("Content-Type").orEmpty()
+            if (!contentType.contains("html", ignoreCase = true)) {
+                throw IllegalStateException("The publisher did not return an article page.")
+            }
+
+            val html = response.body?.string()
+                ?: throw IllegalStateException("The publisher returned an empty page.")
+            require(html.isNotBlank()) { "The publisher returned an empty page." }
+
+            extractReadableText(html, response.request.url.toString())
+        }
+    }
+
+    internal fun extractReadableText(html: String, baseUrl: String = ""): String {
+        val document = Jsoup.parse(html, baseUrl)
+
+        document.select(
+            "script, style, noscript, svg, iframe, nav, footer, header, aside, form, button, " +
+                "[role=navigation], [role=advertisement], .advert, .advertisement, " +
+                "[class*=advert], [id*=advert], [class*=newsletter], [id*=newsletter], " +
+                "[class*=social], [class*=share], [class*=comment], [id*=comment], " +
+                "[class*=related], [class*=recommend], [class*=promo], [class*=sponsor]"
+        ).remove()
+
+        val articleRoot = document.selectFirst("[itemprop=articleBody]")
+            ?: document.select("article")
+                .maxByOrNull { it.text().length }
+                ?.takeIf { it.text().length >= 200 }
+            ?: document.select("main")
+                .maxByOrNull { it.text().length }
+                ?.takeIf { it.text().length >= 200 }
+            ?: document.body()
+
+        articleRoot.select("a").unwrap()
+
+        val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
+            .map { it.normalizedText() }
+            .filter { it.length >= 28 }
+            .distinct()
+
+        val result = paragraphs.joinToString("\n\n").trim()
+        if (result.length < 200) {
+            throw IllegalStateException(
+                "The publisher does not make the full article text available to Oddly."
+            )
+        }
+        result
+    }
+
+    private fun Element.normalizedText(): String =
+        text().replace(Regex("\\s+"), " ").trim()
+}
