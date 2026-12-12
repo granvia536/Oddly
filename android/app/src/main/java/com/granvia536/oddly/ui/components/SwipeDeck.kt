@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.granvia536.oddly.data.db.ArticleEntity
@@ -420,6 +421,9 @@ private fun FullScreenArticleArtwork(
 ) {
     val context = LocalContext.current
     val article = ranked.article
+    var imageDiagnostic by remember(article.id, article.imageUrl) {
+        mutableStateOf(if (article.imageUrl.isNullOrBlank()) "NO IMAGE URL SAVED" else "WAITING FOR IMAGE REQUEST")
+    }
     Box(
         Modifier.fillMaxSize()
             .background(Color(0xFF20252B))
@@ -446,7 +450,18 @@ private fun FullScreenArticleArtwork(
                 model = request,
                 contentDescription = article.title,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                onState = { state ->
+                    imageDiagnostic = when (state) {
+                        is AsyncImagePainter.State.Empty -> "EMPTY: no image request"
+                        is AsyncImagePainter.State.Loading -> "DOWNLOADING: image request in progress"
+                        is AsyncImagePainter.State.Success -> "DISPLAYED: image decoded successfully"
+                        is AsyncImagePainter.State.Error -> {
+                            val result = state.result
+                            "IMAGE ERROR: " + (result.throwable.message ?: result.throwable.javaClass.simpleName)
+                        }
+                    }
+                }
             )
         } else {
             Box(
@@ -462,6 +477,28 @@ private fun FullScreenArticleArtwork(
                         )
                     )
             )
+        }
+
+        // Temporary on-screen diagnostics for image loading and rendering.
+        Surface(
+            color = Color.Black.copy(alpha = 0.88f),
+            shape = RoundedCornerShape(2.dp),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth(0.94f)
+                .padding(start = 8.dp, top = 58.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("IMAGE DEBUG", color = Color.Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Status: $imageDiagnostic", color = Color.White, fontSize = 11.sp)
+                Text("Article: ${article.title}", color = Color.White, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Image URL: ${article.imageUrl ?: "NULL"}", color = Color.White, fontSize = 10.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text("Image credit: ${article.imageCredit ?: "not recorded"}", color = Color.White, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Source page: ${article.imagePageUrl ?: "not recorded"}", color = Color.White, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
