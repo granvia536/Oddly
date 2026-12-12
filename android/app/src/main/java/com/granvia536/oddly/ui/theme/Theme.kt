@@ -2,11 +2,14 @@ package com.granvia536.oddly.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +76,14 @@ private val DarkColors = darkColorScheme(
     onError = Color(0xFF2D0707)
 )
 
+private val SquareShapes = Shapes(
+    extraSmall = RoundedCornerShape(1.dp),
+    small = RoundedCornerShape(1.dp),
+    medium = RoundedCornerShape(1.dp),
+    large = RoundedCornerShape(1.dp),
+    extraLarge = RoundedCornerShape(1.dp)
+)
+
 private val EditorialTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -135,6 +146,7 @@ fun OddlyTheme(
     MaterialTheme(
         colorScheme = if (useDark) DarkColors else LightColors,
         typography = EditorialTypography,
+        shapes = SquareShapes,
         content = content
     )
 }
