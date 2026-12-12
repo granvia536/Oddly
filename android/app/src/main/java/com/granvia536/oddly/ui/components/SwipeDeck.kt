@@ -83,6 +83,7 @@ fun SwipeDeck(
 ) {
     val topItem = deck.firstOrNull() ?: return
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
     val swipeThresholdPx = screenWidthPx * 0.28f
@@ -279,7 +280,6 @@ fun SwipeDeck(
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.18f))
                     .clickable {
-                        val context = LocalContext.current
                         CustomTabHelper.openUrl(context, topItem.article.url)
                     }
                     .padding(horizontal = 11.dp, vertical = 7.dp),
