@@ -85,7 +85,8 @@ interface ArticleDao {
     @Query(
         """
         SELECT * FROM articles
-        WHERE aiProcessed = 1 AND aiExcluded = 0 AND swipeState = 0
+        WHERE (aiProcessed = 0 OR aiExcluded = 0)
+          AND swipeState = 0
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
