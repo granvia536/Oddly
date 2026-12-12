@@ -105,7 +105,7 @@ fun ArticleDetailSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(210.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(1.dp))
                 )
             }
 
@@ -149,7 +149,7 @@ fun ArticleDetailSheet(
             Button(
                 onClick = { CustomTabHelper.openUrl(context, article.url) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(1.dp)
             ) {
                 Text("READ ORIGINAL ARTICLE", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
@@ -161,7 +161,7 @@ fun ArticleDetailSheet(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
-                shape = RoundedCornerShape(18.dp)
+                shape = RoundedCornerShape(1.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -247,7 +247,7 @@ fun ArticleDetailSheet(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
                     ),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(1.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
