@@ -17,15 +17,15 @@ class CommonsImageRepository(private val client: OkHttpClient, private val artic
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
         // This species is exceptionally rare and generic image search often returns
         // unrelated angelfish. Pin a verified photograph of Centropyge abei.
-        val abeImageUrl = "https://reefbuilders.com/files/2016/08/centropyge-abei-angelfish-5.jpg"
+        val abeImageUrl = "https://fishesofaustralia.net.au/images/image/CentropygeAbeiFentonWalsh.jpg"
         val abeArticles = articleDao.getAbeAngelfishArticlesNeedingImage(abeImageUrl)
         for (article in abeArticles) {
             articleDao.setPinnedArticleImage(
                 articleId = article.id,
                 imageUrl = abeImageUrl,
-                credit = "Kengo Zeze / Reef Builders",
-                license = "Source photograph; see original page",
-                pageUrl = "https://reefbuilders.com/2016/08/12/centropyge-abei/"
+                credit = "Fenton Walsh / Cairns Marine",
+                license = "All rights reserved; see source page",
+                pageUrl = "https://fishesofaustralia.net.au/Home/species/5258"
             )
         }
 
