@@ -79,6 +79,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.granvia536.oddly.data.db.ArticleEntity
+import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.domain.learning.RankedArticle
 import com.granvia536.oddly.ui.theme.DislikeCrimson
 import com.granvia536.oddly.ui.theme.LikeGreen
@@ -109,6 +110,7 @@ private fun mutedAnimatedGradient(): Brush {
 @Composable
 fun SwipeDeck(
     deck: List<RankedArticle>,
+    sources: List<FeedSourceEntity>,
     canUndo: Boolean,
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
@@ -120,15 +122,19 @@ fun SwipeDeck(
     onSyncFeeds: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedCategory by remember { mutableStateOf("For You") }
-    val filteredDeck = when (selectedCategory) {
-        "Curiosities" -> deck.filter {
-            it.article.effectiveTone in setOf("Wonder-filled", "Bizarre", "Delightful", "Quirky", "Mind-bending")
+    var selectedCategory by remember { mutableStateOf("RSS") }
+    val sourceById = remember(sources) { sources.associateBy { it.id } }
+    fun sourceCategory(article: ArticleEntity): String {
+        val source = sourceById[article.publisherId] ?: return "RSS"
+        val identity = "${source.id} ${source.name} ${source.publisher} ${source.feedUrl}".lowercase()
+        return when {
+            "reddit.com" in identity || "reddit" in source.id.lowercase() -> "Reddit"
+            "instagram.com" in identity || "instagram" in identity -> "Instagram"
+            else -> "RSS"
         }
-        "Funny" -> deck.filter { !it.article.effectiveHumour.equals("None", ignoreCase = true) }
-        "Science" -> deck.filter { it.article.effectiveSubject.equals("Science", ignoreCase = true) }
-        else -> deck
     }
+    val filteredDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
+    val categories = listOf("RSS", "Reddit", "Instagram")
     val topItem = filteredDeck.firstOrNull()
     if (topItem == null) {
         Box(
@@ -146,7 +152,7 @@ fun SwipeDeck(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf("For You", "Curiosities", "Funny", "Science").forEach { category ->
+                    categories.forEach { category ->
                         Column(
                             modifier = Modifier.weight(1f).clickable { selectedCategory = category }
                                 .padding(horizontal = 2.dp, vertical = 9.dp),
@@ -169,12 +175,12 @@ fun SwipeDeck(
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "No stories in $selectedCategory yet",
+                    "No $selectedCategory stories available",
                     color = Color.White,
                     fontSize = 16.sp
                 )
                 Text(
-                    "Choose another category above",
+                    if (selectedCategory == "Instagram") "Instagram posts need an Instagram-compatible feed to be connected in Sources" else "Add or enable $selectedCategory sources in Sources",
                     color = Color.White.copy(alpha = 0.75f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 8.dp)
@@ -347,7 +353,6 @@ fun SwipeDeck(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val categories = listOf("For You", "Curiosities", "Funny", "Science")
             categories.forEach { category ->
                 Column(
                     modifier = Modifier
