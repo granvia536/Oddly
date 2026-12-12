@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -122,23 +120,23 @@ fun SwipeDeck(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf("For You", "Curiosities", "Funny", "Science").forEach { category ->
                         Column(
-                            modifier = Modifier.clickable { selectedCategory = category }
-                                .padding(horizontal = 5.dp, vertical = 9.dp),
+                            modifier = Modifier.weight(1f).clickable { selectedCategory = category }
+                                .padding(horizontal = 2.dp, vertical = 9.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 category,
                                 color = Color.White,
                                 fontSize = 11.sp,
-                                fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             Spacer(Modifier.size(6.dp))
                             if (selectedCategory == category) {
@@ -293,17 +291,17 @@ fun SwipeDeck(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(start = 58.dp, end = 12.dp, top = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(17.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             val categories = listOf("For You", "Curiosities", "Funny", "Science")
-            categories.forEachIndexed { index, category ->
+            categories.forEach { category ->
                 Column(
                     modifier = Modifier
+                        .weight(1f)
                         .clickable { selectedCategory = category }
-                        .padding(horizontal = 5.dp, vertical = 10.dp),
+                        .padding(horizontal = 2.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -312,14 +310,14 @@ fun SwipeDeck(
                         fontSize = 11.sp,
                         fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(Modifier.size(7.dp))
                     if (selectedCategory == category) {
                         Box(
                             Modifier
-                                .width(34.dp)
-                                .size(width = 34.dp, height = 2.dp)
+                                .width(30.dp)
+                                .height(2.dp)
                                 .background(Color.White, CircleShape)
                         )
                     }
