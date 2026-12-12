@@ -6,40 +6,31 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Undo
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,9 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,7 +54,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -92,13 +82,10 @@ fun SwipeDeck(
     modifier: Modifier = Modifier
 ) {
     val topItem = deck.firstOrNull() ?: return
-    val nextItem = deck.getOrNull(1)
-
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
     val swipeThresholdPx = screenWidthPx * 0.28f
-
     val offsetX = remember(topItem.article.id) { Animatable(0f) }
     var isAnimatingOut by remember(topItem.article.id) { mutableStateOf(false) }
 
@@ -111,434 +98,313 @@ fun SwipeDeck(
         if (isAnimatingOut) return
         isAnimatingOut = true
         scope.launch {
-            val targetX = if (liked) screenWidthPx * 1.35f else -screenWidthPx * 1.35f
             offsetX.animateTo(
-                targetValue = targetX,
-                animationSpec = tween(durationMillis = 230)
+                targetValue = if (liked) screenWidthPx * 1.35f else -screenWidthPx * 1.35f,
+                animationSpec = tween(230)
             )
             onSwipe(topItem.article, liked)
         }
     }
 
-    val dragProgress = (abs(offsetX.value) / swipeThresholdPx).coerceIn(0f, 1f)
-
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            if (nextItem != null) {
-                val nextScale = 0.94f + (0.06f * dragProgress)
-                val nextAlpha = 0.65f + (0.35f * dragProgress)
-                EditorialArticleCard(
-                    ranked = nextItem,
-                    onClick = {},
-                    onReadOriginal = {},
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scale(nextScale)
-                        .alpha(nextAlpha)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
+            .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+            .rotate((offsetX.value / screenWidthPx) * 5f)
+            .pointerInput(topItem.article.id) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (isAnimatingOut) return@detectHorizontalDragGestures
+                        when {
+                            offsetX.value > swipeThresholdPx -> triggerSwipe(true)
+                            offsetX.value < -swipeThresholdPx -> triggerSwipe(false)
+                            else -> scope.launch {
+                                offsetX.animateTo(
+                                    0f,
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        if (!isAnimatingOut) scope.launch { offsetX.animateTo(0f) }
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (!isAnimatingOut) {
+                            change.consume()
+                            scope.launch { offsetX.snapTo(offsetX.value + dragAmount) }
+                        }
+                    }
                 )
             }
+    ) {
+        FullScreenArticleArtwork(
+            ranked = topItem,
+            onOpenDetails = { onOpenDetails(topItem) }
+        )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset { IntOffset(offsetX.value.roundToInt(), (abs(offsetX.value) * 0.06f).roundToInt()) }
-                    .rotate((offsetX.value / screenWidthPx) * 11f)
-                    .pointerInput(topItem.article.id) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (isAnimatingOut) return@detectHorizontalDragGestures
-                                when {
-                                    offsetX.value > swipeThresholdPx -> triggerSwipe(true)
-                                    offsetX.value < -swipeThresholdPx -> triggerSwipe(false)
-                                    else -> scope.launch {
-                                        offsetX.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessMedium
-                                            )
-                                        )
-                                    }
-                                }
-                            },
-                            onDragCancel = {
-                                if (!isAnimatingOut) {
-                                    scope.launch { offsetX.animateTo(0f) }
-                                }
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                if (isAnimatingOut) return@detectHorizontalDragGestures
-                                change.consume()
-                                scope.launch {
-                                    offsetX.snapTo(offsetX.value + dragAmount)
-                                }
-                            }
-                        )
-                    }
-            ) {
-                EditorialArticleCard(
-                    ranked = topItem,
-                    onClick = { onOpenDetails(topItem) },
-                    onReadOriginal = { /* handled inside card button */ },
-                    modifier = Modifier.fillMaxSize()
+        // Contrast gradients preserve legibility over both bright and dark photographs.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.48f),
+                        0.16f to Color.Transparent,
+                        0.58f to Color.Transparent,
+                        0.76f to Color.Black.copy(alpha = 0.48f),
+                        1f to Color.Black.copy(alpha = 0.94f)
+                    )
                 )
+        )
 
-                // Stamp overlay during swipe
-                if (abs(offsetX.value) > 28f) {
-                    val isRight = offsetX.value > 0f
-                    val stampColor = if (isRight) LikeGreen else DislikeCrimson
-                    val stampText = if (isRight) "ODDLY GOOD" else "NOT FOR ME"
-                    Surface(
-                        color = stampColor.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(3.dp, stampColor),
-                        modifier = Modifier
-                            .align(if (isRight) Alignment.TopStart else Alignment.TopEnd)
-                            .padding(24.dp)
-                            .rotate(if (isRight) -12f else 12f)
-                            .alpha((abs(offsetX.value) / (swipeThresholdPx * 0.8f)).coerceIn(0f, 1f))
-                    ) {
-                        Text(
-                            text = stampText,
-                            color = stampColor,
-                            fontWeight = FontWeight.Black,
-                            fontSize = 20.sp,
-                            letterSpacing = 1.5.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(17.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val categories = listOf("For You", topItem.article.effectiveSubject, "Funny", "Curious")
+                .distinct()
+                .take(4)
+            categories.forEachIndexed { index, category ->
+                Column(
+                    modifier = Modifier
+                        .clickable { onOpenDetails(topItem) }
+                        .padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = category,
+                        color = Color.White.copy(alpha = if (index == 0) 1f else 0.82f),
+                        fontSize = 14.sp,
+                        fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.size(7.dp))
+                    if (index == 0) {
+                        Box(
+                            Modifier
+                                .width(34.dp)
+                                .size(width = 34.dp, height = 2.dp)
+                                .background(Color.White, CircleShape)
                         )
                     }
                 }
             }
         }
 
-        // Action Bar below the card
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .align(Alignment.CenterEnd)
+                .padding(end = 9.dp)
+                .padding(top = 34.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Undo
-            FilledIconButton(
-                onClick = onUndo,
-                enabled = canUndo && !isAnimatingOut,
-                modifier = Modifier.size(44.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            ) {
-                Icon(Icons.Outlined.Undo, contentDescription = "Undo last swipe", modifier = Modifier.size(20.dp))
-            }
+            RailAction(
+                icon = Icons.Outlined.Info,
+                label = "Details",
+                onClick = { onOpenDetails(topItem) }
+            )
+            RailAction(
+                icon = if (topItem.article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                label = if (topItem.article.isSaved) "Saved" else "Save",
+                onClick = { onToggleSave(topItem.article) }
+            )
+            RailAction(
+                icon = Icons.Filled.Close,
+                label = "Not for me",
+                tint = Color.White,
+                onClick = { triggerSwipe(false) }
+            )
+            RailAction(
+                icon = Icons.Filled.Favorite,
+                label = "Like",
+                tint = Color.White,
+                onClick = { triggerSwipe(true) }
+            )
+            RailAction(
+                icon = Icons.Outlined.Replay,
+                label = "Undo",
+                enabled = canUndo,
+                onClick = onUndo
+            )
+            RailAction(
+                icon = Icons.Outlined.Edit,
+                label = "Edit tags",
+                onClick = { onOpenEditTags(topItem) }
+            )
+        }
 
-            // Dislike (Swipe Left)
-            FilledIconButton(
-                onClick = { triggerSwipe(false) },
-                enabled = !isAnimatingOut,
-                modifier = Modifier.size(62.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = DislikeCrimson.copy(alpha = 0.14f),
-                    contentColor = DislikeCrimson
-                )
-            ) {
-                Icon(Icons.Filled.Close, contentDescription = "Dislike story", modifier = Modifier.size(30.dp))
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth(0.84f)
+                .padding(start = 18.dp, end = 8.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                CategoryPill(topItem.article.effectiveSubject)
+                if (!topItem.article.effectiveHumour.equals("None", ignoreCase = true)) {
+                    CategoryPill(topItem.article.effectiveHumour)
+                }
             }
-
-            // Save Bookmark
-            FilledIconButton(
-                onClick = { onToggleSave(topItem.article) },
-                modifier = Modifier.size(46.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (topItem.article.isSaved) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    contentColor = if (topItem.article.isSaved) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+            Text(
+                text = topItem.article.title,
+                color = Color.White,
+                fontSize = 23.sp,
+                lineHeight = 28.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = topItem.article.publisherName,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .clickable {
+                        val context = LocalContext.current
+                        CustomTabHelper.openUrl(context, topItem.article.url)
                     }
-                )
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
-                    imageVector = if (topItem.article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = "Save story",
-                    modifier = Modifier.size(22.dp)
-                )
+                Text("Read article", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Outlined.OpenInNew, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
             }
+        }
 
-            // Like (Swipe Right)
-            FilledIconButton(
-                onClick = { triggerSwipe(true) },
-                enabled = !isAnimatingOut,
-                modifier = Modifier.size(62.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = LikeGreen.copy(alpha = 0.16f),
-                    contentColor = LikeGreen
-                )
+        if (abs(offsetX.value) > 28f) {
+            val isRight = offsetX.value > 0f
+            Surface(
+                modifier = Modifier
+                    .align(if (isRight) Alignment.TopStart else Alignment.TopEnd)
+                    .padding(28.dp)
+                    .rotate(if (isRight) -12f else 12f)
+                    .alpha((abs(offsetX.value) / (swipeThresholdPx * 0.8f)).coerceIn(0f, 1f)),
+                color = (if (isRight) LikeGreen else DislikeCrimson).copy(alpha = 0.18f),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                border = BorderStroke(2.dp, if (isRight) LikeGreen else DislikeCrimson)
             ) {
-                Icon(Icons.Filled.Favorite, contentDescription = "Like story", modifier = Modifier.size(29.dp))
-            }
-
-            // Correct AI tags
-            FilledIconButton(
-                onClick = { onOpenEditTags(topItem) },
-                modifier = Modifier.size(44.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                    if (isRight) "ODDLY GOOD" else "NOT FOR ME",
+                    color = if (isRight) LikeGreen else DislikeCrimson,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 18.sp,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                 )
-            ) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Correct AI category", modifier = Modifier.size(20.dp))
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EditorialArticleCard(
+private fun FullScreenArticleArtwork(
     ranked: RankedArticle,
-    onClick: () -> Unit,
-    onReadOriginal: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenDetails: () -> Unit
 ) {
     val context = LocalContext.current
     val article = ranked.article
-
-    Card(
-        modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1816)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Hero Photograph or Editorial Pattern Fallback
-            if (!article.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(article.imageUrl)
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = article.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF2B5B4E), Color(0xFF1F2833), Color(0xFF5A2A1B))
-                            )
-                        )
-                )
+    Box(Modifier.fillMaxSize().background(Color(0xFF20252B))) {
+        if (!article.imageUrl.isNullOrBlank()) {
+            val request = remember(article.imageUrl) {
+                ImageRequest.Builder(context)
+                    .data(article.imageUrl)
+                    .crossfade(true)
+                    .build()
             }
-
-            // Top and Bottom Editorial Scrim Gradients
-            Box(
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
+                    .blur(30.dp)
+                    .alpha(0.78f)
+            )
+            AsyncImage(
+                model = request,
+                contentDescription = article.title,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = onOpenDetails)
+            )
+        } else {
+            Box(
+                Modifier
+                    .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.45f),
-                            0.28f to Color.Transparent,
-                            0.48f to Color.Black.copy(alpha = 0.28f),
-                            0.74f to Color.Black.copy(alpha = 0.80f),
-                            1.0f to Color.Black.copy(alpha = 0.94f)
+                        Brush.linearGradient(
+                            listOf(Color(0xFF315D70), Color(0xFF26323E), Color(0xFF6A3C2B))
                         )
                     )
             )
-
-            // Top Editorial Masthead Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.56f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
-                ) {
-                    Text(
-                        text = article.publisherName.uppercase(),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        letterSpacing = 1.1.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-
-                Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "${(article.aiUnusualnessScore * 100).toInt()}% ODD",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-            }
-
-            // Bottom Story Content
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomStart)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    EditorialTagBadge(text = article.effectiveSubject, highlighted = true)
-                    EditorialTagBadge(text = article.effectiveTone)
-                    if (!article.effectiveHumour.equals("None", ignoreCase = true)) {
-                        EditorialTagBadge(text = "${article.effectiveHumour} humour")
-                    }
-                }
-
-                Text(
-                    text = article.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                if (article.description.isNotBlank()) {
-                    Text(
-                        text = article.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.86f),
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Clear indication of WHY this article was recommended
-                Surface(
-                    color = Color.White.copy(alpha = 0.13f),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Info,
-                            contentDescription = null,
-                            tint = Color(0xFFFFD8C2),
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = ranked.recommendationReason,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontStyle = FontStyle.Italic,
-                                fontSize = 12.5.sp
-                            ),
-                            color = Color(0xFFFDF5EE),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Direct Read Original Article Link + Details hint
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.clickable {
-                            CustomTabHelper.openUrl(context, article.url)
-                            onReadOriginal()
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "READ ORIGINAL ARTICLE",
-                                color = Color(0xFF1A1816),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Icon(
-                                imageVector = Icons.Outlined.OpenInNew,
-                                contentDescription = null,
-                                tint = Color(0xFF1A1816),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "Tap card for AI notes",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.72f)
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun EditorialTagBadge(
-    text: String,
-    highlighted: Boolean = false
+private fun RailAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color = Color.White,
+    enabled: Boolean = true,
+    onClick: () -> Unit
 ) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.38f)
+    ) {
+        Surface(
+            color = Color.Black.copy(alpha = 0.25f),
+            shape = CircleShape
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.padding(8.dp).size(25.dp)
+            )
+        }
+        Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun CategoryPill(text: String) {
     Surface(
-        color = if (highlighted) Color(0xFFD94E28).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.18f),
-        shape = RoundedCornerShape(8.dp)
+        color = Color.White.copy(alpha = 0.20f),
+        shape = CircleShape,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
     ) {
         Text(
             text = text,
             color = Color.White,
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
         )
     }
 }
