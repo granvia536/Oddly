@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.granvia536.oddly.data.db.ArticleEntity
@@ -165,6 +166,22 @@ fun SwipeDeck(
         }
         return
     }
+    val context = LocalContext.current
+
+    // Fetch the next three card images into Coil's cache before the user swipes to them.
+    LaunchedEffect(topItem.article.id, filteredDeck) {
+        filteredDeck.drop(1).take(3)
+            .mapNotNull { it.article.imageUrl?.takeIf(String::isNotBlank) }
+            .distinct()
+            .forEach { url ->
+                context.imageLoader.enqueue(
+                    ImageRequest.Builder(context)
+                        .data(url)
+                        .build()
+                )
+            }
+    }
+
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
