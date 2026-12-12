@@ -28,7 +28,7 @@ data class AiAnalysisResult(
     val similaritySummary: String,
     val confidence: Float,
     val imageSearchTerms: String
-
+)
 
 data class AnalysisProgress(
     val isRunning: Boolean = false,
