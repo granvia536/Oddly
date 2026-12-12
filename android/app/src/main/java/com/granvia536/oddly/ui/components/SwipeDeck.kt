@@ -104,14 +104,72 @@ fun SwipeDeck(
     }
     val topItem = filteredDeck.firstOrNull()
     if (topItem == null) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("No stories in $selectedCategory yet", color = Color.White, fontSize = 16.sp)
+        Box(
+            modifier = modifier.fillMaxSize().background(Color(0xFF171717)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("For You", "Curiosities", "Funny", "Science").forEach { category ->
+                        Column(
+                            modifier = Modifier.clickable { selectedCategory = category }
+                                .padding(horizontal = 5.dp, vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                category,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium
+                            )
+                            Spacer(Modifier.size(6.dp))
+                            if (selectedCategory == category) {
+                                Box(Modifier.width(30.dp).height(2.dp).background(Color.White, CircleShape))
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
-                    "Tap For You to see all stories",
-                    color = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.clickable { selectedCategory = "For You" }.padding(12.dp)
+                    "No stories in $selectedCategory yet",
+                    color = Color.White,
+                    fontSize = 16.sp
                 )
+                Text(
+                    "Choose another category above",
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .padding(horizontal = 8.dp, vertical = 13.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("Discover", "Your Taste", "Saved", "Sources", "Settings").forEach { label ->
+                        Text(
+                            label,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = if (label == "Discover") FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            modifier = Modifier.clickable { if (label != "Discover") onNavigate(label) }
+                                .padding(horizontal = 2.dp, vertical = 7.dp)
+                        )
+                    }
+                }
             }
         }
         return
@@ -178,7 +236,7 @@ fun SwipeDeck(
                 )
             }
     ) {
-        FullScreenArticleArtwork(ranked = topItem)
+        FullScreenArticleArtwork(ranked = topItem, onClick = { CustomTabHelper.openUrl(context, topItem.article.url) })
 
         // Contrast gradients preserve legibility over both bright and dark photographs.
         Box(
@@ -236,7 +294,7 @@ fun SwipeDeck(
                 Column(
                     modifier = Modifier
                         .clickable { selectedCategory = category }
-                        .padding(vertical = 5.dp),
+                        .padding(horizontal = 5.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -284,6 +342,7 @@ fun SwipeDeck(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.84f)
+                .clickable { CustomTabHelper.openUrl(context, topItem.article.url) }
                 .padding(start = 18.dp, end = 8.dp, bottom = 82.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -348,11 +407,16 @@ fun SwipeDeck(
 
 @Composable
 private fun FullScreenArticleArtwork(
-    ranked: RankedArticle
+    ranked: RankedArticle,
+    onClick: () -> Unit
 ) {
     val context = LocalContext.current
     val article = ranked.article
-    Box(Modifier.fillMaxSize().background(Color(0xFF20252B))) {
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color(0xFF20252B))
+            .clickable(onClick = onClick)
+    ) {
         if (!article.imageUrl.isNullOrBlank()) {
             val request = remember(article.imageUrl) {
                 ImageRequest.Builder(context)
