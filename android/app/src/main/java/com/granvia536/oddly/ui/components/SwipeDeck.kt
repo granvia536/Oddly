@@ -127,14 +127,10 @@ fun SwipeDeck(
     fun sourceCategory(article: ArticleEntity): String {
         val source = sourceById[article.publisherId] ?: return "RSS"
         val identity = "${source.id} ${source.name} ${source.publisher} ${source.feedUrl}".lowercase()
-        return when {
-            "reddit.com" in identity || "reddit" in source.id.lowercase() -> "Reddit"
-            "instagram.com" in identity || "instagram" in identity -> "Instagram"
-            else -> "RSS"
-        }
+        return if ("instagram.com" in identity || "instagram" in identity) "Instagram" else "RSS"
     }
     val filteredDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
-    val categories = listOf("RSS", "Reddit", "Instagram")
+    val categories = listOf("RSS", "Instagram")
     var displayedArticleId by remember(selectedCategory) { mutableStateOf<String?>(null) }
     val topItem = filteredDeck.firstOrNull { it.article.id == displayedArticleId }
         ?: filteredDeck.firstOrNull()
