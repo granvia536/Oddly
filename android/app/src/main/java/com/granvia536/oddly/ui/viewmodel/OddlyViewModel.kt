@@ -105,6 +105,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarMessages = _snackbarMessages.asSharedFlow()
 
+    suspend fun loadArticleText(url: String): String =
+        container.articleReaderRepository.fetchArticleText(url)
+
     fun syncFeedsAndAnalyze(analyzeBatchLimit: Int = 10) {
         // Retained parameter for existing UI call sites; WorkManager owns batch sizing.
         FeedSyncWorker.enqueueNow(app)
