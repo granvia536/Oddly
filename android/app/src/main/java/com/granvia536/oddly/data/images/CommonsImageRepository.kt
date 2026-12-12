@@ -17,15 +17,15 @@ class CommonsImageRepository(private val client: OkHttpClient, private val artic
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
         // This species is exceptionally rare and generic image search often returns
         // unrelated angelfish. Pin a verified photograph of Centropyge abei.
-        val abeImageUrl = "https://fishesofaustralia.net.au/images/image/CentropygeAbeiFentonWalsh.jpg"
+        val abeImageUrl = "https://fishbase.se/images/species/Ceabe_u0.jpg"
         val abeArticles = articleDao.getAbeAngelfishArticlesNeedingImage(abeImageUrl)
         for (article in abeArticles) {
             articleDao.setPinnedArticleImage(
                 articleId = article.id,
                 imageUrl = abeImageUrl,
-                credit = "Fenton Walsh / Cairns Marine",
-                license = "All rights reserved; see source page",
-                pageUrl = "https://fishesofaustralia.net.au/Home/species/5258"
+                credit = "K. Stender / FishBase",
+                license = "FishBase photo; see source page",
+                pageUrl = "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei"
             )
         }
 
@@ -49,6 +49,12 @@ class CommonsImageRepository(private val client: OkHttpClient, private val artic
      * The article title is searched separately because AI-generated keywords can be vague.
      */
     private fun findBestImage(searchTerms: String, articleTitle: String): CommonsImage? {
+        // Prefer a taxonomic image when the AI supplies a scientific binomial.
+        val speciesName = Regex("\\b([A-Z][a-z]+\\s+[a-z]{2,})\\b").find("$searchTerms $articleTitle")?.groupValues?.get(1)
+        if (speciesName != null) {
+            val speciesImage = findExactSpeciesImage(speciesName)
+            if (speciesImage != null) return speciesImage
+        }
         val queries = listOf(searchTerms, articleTitle).distinct().filter { it.isNotBlank() }
         for (query in queries) {
             val result = searchDuckDuckGoImages(query, articleTitle)
@@ -57,6 +63,37 @@ class CommonsImageRepository(private val client: OkHttpClient, private val artic
         return null
     }
 
+    private fun findExactSpeciesImage(scientificName: String): CommonsImage? {
+        val url = HttpUrl.Builder().scheme("https").host("api.inaturalist.org")
+            .addPathSegments("v1/taxa/autocomplete")
+            .addQueryParameter("q", scientificName)
+            .addQueryParameter("per_page", "10")
+            .build()
+        val request = Request.Builder().url(url)
+            .header("User-Agent", "OddlyAndroid/1.0")
+            .header("Accept", "application/json")
+            .build()
+        val body = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return null
+            response.body?.string() ?: return null
+        }
+        val taxa = JSONObject(body).optJSONArray("results") ?: return null
+        for (i in 0 until taxa.length()) {
+            val taxon = taxa.optJSONObject(i) ?: continue
+            if (!taxon.optString("name").equals(scientificName, ignoreCase = true)) continue
+            val photo = taxon.optJSONObject("default_photo") ?: continue
+            val imageUrl = photo.optString("medium_url").ifBlank { photo.optString("url") }.replace("http://", "https://")
+            if (!imageUrl.startsWith("https://")) continue
+            return CommonsImage(
+                imageUrl = imageUrl,
+                credit = "iNaturalist",
+                license = "See iNaturalist photo licence",
+                pageUrl = "https://www.inaturalist.org/taxa/" + taxon.optLong("id"),
+                score = 100
+            )
+        }
+        return null
+    }
     private fun searchDuckDuckGoImages(query: String, articleTitle: String): CommonsImage? {
         val searchPage = HttpUrl.Builder().scheme("https").host("duckduckgo.com")
             .addQueryParameter("q", query)
