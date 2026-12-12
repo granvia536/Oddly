@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
@@ -264,25 +265,49 @@ fun SwipeDeck(
             visible = isInfoPanelOpen,
             enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(240)),
             exit = slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(200)),
-            modifier = Modifier.align(Alignment.TopStart).padding(top = 56.dp)
+            modifier = Modifier.align(Alignment.CenterStart)
         ) {
             Surface(
-                color = Color(0xE6202020),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 18.dp, bottomEnd = 18.dp),
-                modifier = Modifier.fillMaxWidth(0.78f)
+                color = Color.Transparent,
+                shape = RoundedCornerShape(1.dp),
+                modifier = Modifier.fillMaxWidth(0.78f).clip(RoundedCornerShape(1.dp))
             ) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Oddly", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                    Text(headerStatus, color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp)
-                    if (isSyncingFeeds) LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(), color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.20f)
-                    )
-                    Text("Refresh stories  ↻", color = Color.White, fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { onSyncFeeds(); isInfoPanelOpen = false }
-                            .padding(top = 3.dp))
+                Box {
+                    if (!topItem.article.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = topItem.article.imageUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().blur(26.dp)
+                        )
+                    } else {
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    0.0f to Color(0xFF5D7079),
+                                    0.48f to Color(0xFF55534A),
+                                    1.0f to Color(0xFF342F27)
+                                )
+                            ).blur(26.dp)
+                        )
+                    }
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(Color.Black.copy(alpha = 0.50f))
+                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Oddly", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text(headerStatus, color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp)
+                        if (isSyncingFeeds) LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(), color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.20f)
+                        )
+                        Text("Refresh stories  ↻", color = Color.White, fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable { onSyncFeeds(); isInfoPanelOpen = false }
+                                .padding(top = 3.dp))
+                    }
                 }
             }
         }
@@ -397,7 +422,7 @@ fun SwipeDeck(
                     .rotate(if (isRight) -12f else 12f)
                     .alpha((abs(offsetX.value) / (swipeThresholdPx * 0.8f)).coerceIn(0f, 1f)),
                 color = (if (isRight) LikeGreen else DislikeCrimson).copy(alpha = 0.18f),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(1.dp),
                 border = BorderStroke(2.dp, if (isRight) LikeGreen else DislikeCrimson)
             ) {
                 Text(
