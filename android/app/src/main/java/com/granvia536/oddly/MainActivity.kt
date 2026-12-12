@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -36,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.granvia536.oddly.ui.screens.DiscoverScreen
@@ -105,9 +109,18 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     }
 
     OddlyTheme(themeMode = settings.themeMode) {
+        Box(
+            modifier = Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0.0f to Color(0xFF5D7079),
+                    0.48f to Color(0xFF55534A),
+                    1.0f to Color(0xFF342F27)
+                )
+            )
+        ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (currentTab != OddlyTab.DISCOVER) NavigationBar(
@@ -209,6 +222,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     modifier = contentModifier
                 )
             }
+        }
         }
     }
 }
