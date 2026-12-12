@@ -23,6 +23,10 @@ class FeedCollector(
     private val feedSourceDao: FeedSourceDao,
     private val preferences: AppPreferences
 ) {
+    companion object {
+        private const val MAX_ARTICLES_PER_FEED = 50
+    }
+
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
         feedSourceDao.insertIgnore(DefaultSources.all)
     }
@@ -50,7 +54,7 @@ class FeedCollector(
                 val parsedItems = RssFeedParser.parse(xml, now)
                 val newEntities = mutableListOf<ArticleEntity>()
 
-                for (item in parsedItems.take(20)) {
+                for (item in parsedItems.take(MAX_ARTICLES_PER_FEED)) {
                     if (!knownUrls.add(item.canonicalUrl)) continue
                     val isDupTitle = recentTitles.any { existing ->
                         RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
