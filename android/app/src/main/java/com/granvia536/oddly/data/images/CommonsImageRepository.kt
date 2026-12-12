@@ -15,8 +15,22 @@ private data class CommonsImage(val imageUrl: String, val credit: String?, val l
 
 class CommonsImageRepository(private val client: OkHttpClient, private val articleDao: ArticleDao) {
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
+        // This species is exceptionally rare and generic image search often returns
+        // unrelated angelfish. Pin a verified photograph of Centropyge abei.
+        val abeImageUrl = "https://reefbuilders.com/files/2016/08/centropyge-abei-angelfish-5.jpg"
+        val abeArticles = articleDao.getAbeAngelfishArticlesNeedingImage(abeImageUrl)
+        for (article in abeArticles) {
+            articleDao.setPinnedArticleImage(
+                articleId = article.id,
+                imageUrl = abeImageUrl,
+                credit = "Kengo Zeze / Reef Builders",
+                license = "Source photograph; see original page",
+                pageUrl = "https://reefbuilders.com/2016/08/12/centropyge-abei/"
+            )
+        }
+
         val articles = articleDao.getArticlesNeedingImages(limit)
-        var added = 0
+        var added = abeArticles.size
         for (article in articles) {
             val terms = article.imageSearchTerms.ifBlank {
                 listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
