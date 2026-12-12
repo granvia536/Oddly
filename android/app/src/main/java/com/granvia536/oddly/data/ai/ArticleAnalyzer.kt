@@ -26,8 +26,9 @@ data class AiAnalysisResult(
     val violatesExclusions: Boolean,
     val exclusionReason: String?,
     val similaritySummary: String,
-    val confidence: Float
-)
+    val confidence: Float,
+    val imageSearchTerms: String
+
 
 data class AnalysisProgress(
     val isRunning: Boolean = false,
@@ -128,7 +129,8 @@ class ArticleAnalyzer(
                         aiExcluded = isExcluded,
                         aiExclusionReason = exclusionReason,
                         aiSimilaritySummary = parsed.similaritySummary,
-                        aiConfidence = parsed.confidence.coerceIn(0f, 1f)
+                        aiConfidence = parsed.confidence.coerceIn(0f, 1f),
+                        imageSearchTerms = parsed.imageSearchTerms
                     )
                     articleDao.update(updated)
                     analyzedCount++
@@ -197,7 +199,7 @@ Publisher: ${article.publisherName} (${article.language})
 Title: ${article.title}
 Opening: $shortSummary
 
-Return valid JSON matching the schema. Keep every text value very short.
+Return valid JSON matching the schema. Keep every text value very short. Also provide imageSearchTerms: 3 to 5 concrete visual search keywords describing the main subject, species, place, object or event. Avoid generic words such as news or article.
         """.trimIndent()
     }
 
@@ -222,7 +224,8 @@ Return valid JSON matching the schema. Keep every text value very short.
                 "violatesExclusions": { "type": "boolean" },
                 "exclusionReason": { "type": "string" },
                 "similaritySummary": { "type": "string" },
-                "confidence": { "type": "number" }
+                "confidence": { "type": "number" },
+                "imageSearchTerms": { "type": "string" }
               },
               "required": [
                 "mainSubject", "subcategories", "humourType", "editorialTone",
@@ -254,6 +257,8 @@ Return valid JSON matching the schema. Keep every text value very short.
                 .ifBlank { "Fresh topic for your discovery feed" }
                 .take(140)
             val confidence = obj.optDouble("confidence", 0.8).toFloat().coerceIn(0f, 1f)
+            val imageSearchTerms = obj.optString("imageSearchTerms").trim().take(100)
+                .ifBlank { listOf(mainSubject, subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ") }
 
             return AiAnalysisResult(
                 mainSubject = mainSubject,
@@ -265,7 +270,8 @@ Return valid JSON matching the schema. Keep every text value very short.
                 violatesExclusions = violates,
                 exclusionReason = reason,
                 similaritySummary = similarity,
-                confidence = confidence
+                confidence = confidence,
+                imageSearchTerms = imageSearchTerms
             )
         }
 
