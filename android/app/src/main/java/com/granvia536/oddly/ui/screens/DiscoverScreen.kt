@@ -42,7 +42,7 @@ import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.prefs.OddlySettings
 import com.granvia536.oddly.domain.learning.RankedArticle
-import com.granvia536.oddly.ui.components.ArticleDetailSheet
+import com.granvia536.oddly.ui.components.ArticleReaderScreen
 import com.granvia536.oddly.ui.components.ModelSetupCard
 import com.granvia536.oddly.ui.components.SwipeDeck
 import com.granvia536.oddly.ui.viewmodel.DiscoverStats
@@ -68,6 +68,7 @@ fun DiscoverScreen(
     onStartModelDownload: (url: String, token: String) -> Unit,
     onCancelModelDownload: () -> Unit,
     onImportLocalModel: () -> Unit,
+    onLoadArticleText: suspend (String) -> String,
     modifier: Modifier = Modifier
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
@@ -215,14 +216,10 @@ fun DiscoverScreen(
 
     selectedDetail?.let { current ->
         val freshRanked = deck.firstOrNull { it.article.id == current.article.id } ?: current
-        ArticleDetailSheet(
-            ranked = freshRanked,
-            startInEditMode = openInEditMode,
+        ArticleReaderScreen(
+            article = freshRanked.article,
             onDismiss = { selectedDetail = null },
-            onToggleSave = { onToggleSave(freshRanked.article) },
-            onCorrectTags = { subj, tone, humour ->
-                onCorrectTags(freshRanked.article.id, subj, tone, humour)
-            }
+            onLoadArticleText = onLoadArticleText
         )
     }
 }
