@@ -67,6 +67,13 @@ class FeedSyncWorker(
                     }
                 }
             }
+
+            // Find and cache licence-cleared artwork for articles whose feeds supplied no photo.
+            val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
+            val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
+            if (imagesAdded > 0 && imagesStillMissing > 0) {
+                enqueueCurationContinuation(applicationContext)
+            }
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -80,6 +87,7 @@ class FeedSyncWorker(
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
         private const val ARTICLES_PER_WORKER = 16
+        private const val IMAGES_PER_WORKER = 8
         private const val MAX_ZERO_PROGRESS_RETRIES = 3
 
         fun schedulePeriodic(context: Context, intervalHours: Long) {
