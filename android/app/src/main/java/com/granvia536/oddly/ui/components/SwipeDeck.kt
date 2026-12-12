@@ -135,7 +135,9 @@ fun SwipeDeck(
     }
     val filteredDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
     val categories = listOf("RSS", "Reddit", "Instagram")
-    val topItem = filteredDeck.firstOrNull()
+    var displayedArticleId by remember(selectedCategory) { mutableStateOf<String?>(null) }
+    val topItem = filteredDeck.firstOrNull { it.article.id == displayedArticleId }
+        ?: filteredDeck.firstOrNull()
     if (topItem == null) {
         Box(
             modifier = modifier.fillMaxSize().background(
@@ -190,6 +192,9 @@ fun SwipeDeck(
             }
         }
         return
+    }
+    LaunchedEffect(topItem.article.id) {
+        displayedArticleId = topItem.article.id
     }
     val context = LocalContext.current
 
