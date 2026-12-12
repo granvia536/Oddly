@@ -82,4 +82,25 @@ class RssFeedParserTest {
         assertFalse(RssFeedParser.isNearDuplicateTitle(a, c))
         assertNotNull(RssFeedParser.deterministicId("https://example.com/a"))
     }
+
+    @Test
+    fun repairsRedditFeedWithEmbeddedHtmlFormInDescription() {
+        val xml = """
+            <rss version="2.0">
+              <channel>
+                <item>
+                  <title>Unusual reef fish spotted by divers</title>
+                  <link>https://www.reddit.com/r/scuba/comments/example/</link>
+                  <description>Post text <form hidden='snoo-cls-9'>blocked</form> more text</description>
+                  <pubDate>Thu, 10 Dec 2026 10:00:00 GMT</pubDate>
+                </item>
+              </channel>
+            </rss>
+        """.trimIndent()
+
+        val items = RssFeedParser.parse(xml, fallbackNowMs = 1000L)
+        assertEquals(1, items.size)
+        assertEquals("Unusual reef fish spotted by divers", items.first().title)
+        assertEquals("https://www.reddit.com/r/scuba/comments/example/", items.first().url)
+    }
 }
