@@ -35,6 +35,22 @@ interface ArticleDao {
     )
     suspend fun getUnprocessedArticles(limit: Int): List<ArticleEntity>
 
+    @Query("""
+        SELECT * FROM articles
+        WHERE aiProcessed = 1 AND aiExcluded = 0 AND imageUrl IS NULL
+        ORDER BY publishedAtEpochMs DESC
+        LIMIT :limit
+    """)
+    suspend fun getArticlesNeedingImages(limit: Int): List<ArticleEntity>
+
+    @Query("""
+        UPDATE articles
+        SET imageUrl = :imageUrl, imageCredit = :credit,
+            imageLicense = :license, imagePageUrl = :pageUrl
+        WHERE id = :articleId AND imageUrl IS NULL
+    """)
+    suspend fun updateArticleImage(articleId: String, imageUrl: String, credit: String?, license: String, pageUrl: String)
+
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     fun observePendingAiCount(): Flow<Int>
 
