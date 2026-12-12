@@ -25,7 +25,7 @@ enum class AiBackendPreference(val label: String) {
 }
 
 data class OddlySettings(
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val languageFilter: LanguageFilter = LanguageFilter.ALL,
     val refreshIntervalHours: Long = 8L,
     val excludePoliticsAndElections: Boolean = true,
@@ -72,8 +72,8 @@ class AppPreferences(context: Context) {
 
     private fun readFromPrefs(): OddlySettings {
         val theme = runCatching {
-            ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.SYSTEM.name) ?: ThemeMode.SYSTEM.name)
-        }.getOrDefault(ThemeMode.SYSTEM)
+            ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.DARK.name) ?: ThemeMode.DARK.name)
+        }.getOrDefault(ThemeMode.DARK)
         val lang = runCatching {
             LanguageFilter.valueOf(prefs.getString("language_filter", LanguageFilter.ALL.name) ?: LanguageFilter.ALL.name)
         }.getOrDefault(LanguageFilter.ALL)
