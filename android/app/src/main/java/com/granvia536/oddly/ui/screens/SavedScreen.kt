@@ -67,7 +67,7 @@ fun SavedScreen(
         if (savedArticles.isEmpty()) {
             item {
                 Card(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(1.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                 ) {
                     Column(
@@ -92,7 +92,7 @@ fun SavedScreen(
         } else {
             items(savedArticles, key = { it.id }) { article ->
                 Card(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(1.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -107,7 +107,7 @@ fun SavedScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(170.dp)
-                                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                                    .clip(RoundedCornerShape(1.dp))
                             )
                         }
                         Column(
@@ -121,7 +121,7 @@ fun SavedScreen(
                             ) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = RoundedCornerShape(1.dp)
                                 ) {
                                     Text(
                                         text = "${article.publisherName.uppercase()} · ${article.effectiveSubject}",
