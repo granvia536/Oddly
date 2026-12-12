@@ -1,5 +1,6 @@
 package com.granvia536.oddly.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -22,7 +23,7 @@ data class ArticleEntity(
     val normalizedTitle: String,
     val description: String,
     val imageUrl: String?,
-    val imageSearchTerms: String = "",
+    @ColumnInfo(defaultValue = "''") val imageSearchTerms: String = "",
     val imageCredit: String? = null,
     val imageLicense: String? = null,
     val imagePageUrl: String? = null,
