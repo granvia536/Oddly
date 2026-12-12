@@ -97,7 +97,11 @@ fun SourcesScreen(
             }
         }
 
-        items(sources, key = { it.id }) { source ->
+        items(sources.filterNot {
+            it.publisher.contains("reddit", ignoreCase = true) ||
+                it.name.contains("reddit", ignoreCase = true) ||
+                it.feedUrl.contains("reddit.com", ignoreCase = true)
+        }, key = { it.id }) { source ->
             Card(
                 shape = RoundedCornerShape(1.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
