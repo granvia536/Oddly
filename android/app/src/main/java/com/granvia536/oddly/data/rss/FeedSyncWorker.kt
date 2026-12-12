@@ -39,8 +39,16 @@ class FeedSyncWorker(
                     .getUnprocessedArticles(1)
                     .isNotEmpty()
 
-                if (processed == ARTICLES_PER_WORKER && hasMore) {
+                if (hasMore && processed > 0) {
+                    // Continue even after a partial batch; do not require a full batch.
                     enqueueCurationContinuation(applicationContext)
+                } else if (hasMore && processed == 0) {
+                    // Retry transient inference failures instead of silently abandoning the queue.
+                    return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) {
+                        Result.retry()
+                    } else {
+                        Result.failure()
+                    }
                 }
             }
             Result.success()
@@ -55,7 +63,8 @@ class FeedSyncWorker(
         private const val PERIODIC_WORK_NAME = "oddly_periodic_feed_sync"
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
-        private const val ARTICLES_PER_WORKER = 8
+        private const val ARTICLES_PER_WORKER = 16
+        private const val MAX_ZERO_PROGRESS_RETRIES = 3
 
         fun schedulePeriodic(context: Context, intervalHours: Long) {
             val safeHours = intervalHours.coerceIn(4L, 24L)
