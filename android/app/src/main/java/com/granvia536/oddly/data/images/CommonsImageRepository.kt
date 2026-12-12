@@ -7,6 +7,7 @@ import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URLEncoder
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -108,7 +109,7 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             val sourcePage = img.closest("a")?.absUrl("href")
                 ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
                 ?: searchUrl.toString()
-            val sourceCredit = runCatching { okhttp3.HttpUrl.get(sourcePage).host }.getOrNull()
+            val sourceCredit = sourcePage.toHttpUrlOrNull()?.host
                 ?.takeIf { it != "www.google.com" } ?: "Google Images result"
             found.putIfAbsent(
                 src,
