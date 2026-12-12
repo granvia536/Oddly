@@ -171,6 +171,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
                     onImportLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                    onLoadArticleText = viewModel::loadArticleText,
                     modifier = contentModifier
                 )
 
