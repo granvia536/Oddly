@@ -134,7 +134,8 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                             softWrap = false,
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
+                                letterSpacing = (-0.15).sp,
                                 fontWeight = if (currentTab == tab) FontWeight.Bold else FontWeight.Medium
                             ),
                             color = Color.White
