@@ -64,7 +64,6 @@ fun DiscoverScreen(
     onSyncFeeds: () -> Unit,
     onAnalyzeMore: () -> Unit,
     onReplaySeen: () -> Unit,
-    onNavigate: (String) -> Unit,
     onStartModelDownload: (url: String, token: String) -> Unit,
     onCancelModelDownload: () -> Unit,
     onImportLocalModel: () -> Unit,
@@ -135,7 +134,6 @@ fun DiscoverScreen(
                     headerStatus = headerStatus,
                     isSyncingFeeds = isSyncingFeeds,
                     onSyncFeeds = onSyncFeeds,
-                    onNavigate = onNavigate,
                     modifier = Modifier.weight(1f)
                 )
             }
