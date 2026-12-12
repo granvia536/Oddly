@@ -55,7 +55,7 @@ class FeedSyncWorker(
         private const val PERIODIC_WORK_NAME = "oddly_periodic_feed_sync"
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
-        private const val ARTICLES_PER_WORKER = 6
+        private const val ARTICLES_PER_WORKER = 8
 
         fun schedulePeriodic(context: Context, intervalHours: Long) {
             val safeHours = intervalHours.coerceIn(4L, 24L)
