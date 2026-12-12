@@ -99,7 +99,7 @@ fun SourcesScreen(
 
         items(sources, key = { it.id }) { source ->
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(1.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Row(
@@ -126,7 +126,7 @@ fun SourcesScreen(
                             )
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(6.dp)
+                                shape = RoundedCornerShape(1.dp)
                             ) {
                                 Text(
                                     text = source.language.uppercase(),
