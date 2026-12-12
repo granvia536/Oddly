@@ -3,6 +3,9 @@ package com.granvia536.oddly.data.images
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
+import android.content.Context
+import java.io.File
+import java.io.FileOutputStream
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,37 +22,43 @@ private data class CommonsImage(val imageUrl: String, val credit: String?, val l
 class CommonsImageRepository(context: Context, private val client: OkHttpClient, private val articleDao: ArticleDao) {
     private val imageDirectory = File(context.applicationContext.filesDir, "article_images").apply { mkdirs() }
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
-        // Keep a known species-specific candidate, but download it locally and
-        // fall back to the article page if the host blocks or removes the image.
-        val abeImageUrl = "https://fishbase.se/images/species/Ceabe_u0.jpg"
-        val abeArticles = articleDao.getAbeAngelfishArticlesNeedingImage(abeImageUrl)
-        for (article in abeArticles) {
-            articleDao.setPinnedArticleImage(
-                articleId = article.id,
-                imageUrl = abeImageUrl,
-                credit = "K. Stender / FishBase",
-                license = "FishBase photo; see source page",
-                pageUrl = "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei"
-            )
-        }
-
         val articles = articleDao.getArticlesNeedingImages(limit)
         var added = 0
+
         for (article in articles) {
-            val currentUrl = article.imageUrl?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
             val candidates = mutableListOf<CommonsImage>()
-            if (currentUrl != null) {
-                candidates.add(CommonsImage(currentUrl, article.imageCredit, article.imageLicense ?: "Feed image", article.imagePageUrl ?: article.url, 200))
+
+            // Specific fallback for the rare Abe's angelfish story.
+            if (article.title.contains("Centropyge abei", ignoreCase = true) ||
+                article.title.contains("Abe", ignoreCase = true) && article.title.contains("angelfish", ignoreCase = true)
+            ) {
+                candidates.add(
+                    CommonsImage(
+                        "https://fishbase.se/images/species/Ceabe_u0.jpg",
+                        "K. Stender / FishBase",
+                        "FishBase photo; see source page",
+                        "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei",
+                        1000
+                    )
+                )
             }
-            // First try the publisher's own article page: Open Graph, Twitter,
-            // JSON-LD and the first content image. This works across normal websites.
-            runCatching { findArticlePageImage(article.url, article.title) }.getOrNull()?.let(candidates::add)
+
             val terms = article.imageSearchTerms.ifBlank {
                 listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty())
                     .filter { it.isNotBlank() }.joinToString(" ")
-            }.take(140)
+            }.take(160)
+
+            // Search Google Images first for every article that has no saved image.
             if (terms.isNotBlank()) {
-                runCatching { findBestImage(terms, article.title) }.getOrNull()?.let(candidates::add)
+                runCatching { searchGoogleImages(terms, article.title) }.getOrNull()?.let(candidates::addAll)
+            }
+
+            // If Google is temporarily unavailable, use the image embedded in the publisher's article.
+            runCatching { findArticlePageImage(article.url) }.getOrNull()?.let(candidates::add)
+
+            // Last fallback: the existing independent image search.
+            if (terms.isNotBlank()) {
+                runCatching { searchDuckDuckGoImages(terms, article.title) }.getOrNull()?.let(candidates::add)
             }
 
             var saved = false
@@ -57,22 +66,81 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
                 val localUri = runCatching { downloadImageToAppStorage(article.id, candidate.imageUrl) }.getOrNull()
                     ?: continue
                 articleDao.updateArticleImage(
-                    article.id, localUri, candidate.credit,
-                    candidate.license.ifBlank { "Source image" }, candidate.pageUrl
+                    article.id,
+                    localUri,
+                    candidate.credit ?: "Image search result",
+                    candidate.license.ifBlank { "Image source; rights not verified" },
+                    candidate.pageUrl
                 )
                 added++
                 saved = true
                 break
             }
-            // If all candidates fail, leave the URL empty so a later sync can retry.
             if (!saved) continue
         }
         added
     }
 
-    private fun findArticlePageImage(articleUrl: String, articleTitle: String): CommonsImage? {
+    private fun searchGoogleImages(query: String, articleTitle: String): List<CommonsImage> {
+        val searchUrl = HttpUrl.Builder()
+            .scheme("https")
+            .host("www.google.com")
+            .addPathSegment("search")
+            .addQueryParameter("q", query)
+            .addQueryParameter("udm", "2")
+            .addQueryParameter("hl", "en")
+            .build()
+        val request = Request.Builder().url(searchUrl)
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        val html = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            response.body?.string()?.take(8_000_000) ?: return emptyList()
+        }
+
+        val found = linkedMapOf<String, CommonsImage>()
+        val document = Jsoup.parse(html, searchUrl.toString())
+
+        // Google sometimes supplies directly usable thumbnails in image elements.
+        document.select("img").forEach { img ->
+            val src = sequenceOf(img.attr("src"), img.attr("data-src"), img.attr("data-iurl"))
+                .firstOrNull { it.startsWith("https://") } ?: return@forEach
+            if (src.contains("googlelogo") || src.contains("gstatic.com/images/branding")) return@forEach
+            found.putIfAbsent(
+                src,
+                CommonsImage(src, "Google Images result", "Image source; rights not verified", searchUrl.toString(), 100)
+            )
+        }
+
+        // Other Google responses embed original image URLs in script data rather than <img> tags.
+        val decoded = html
+            .replace("\\u003d", "=").replace("\\u0026", "&")
+            .replace("\\u003a", ":").replace("\\u002f", "/")
+            .replace("\\u003D", "=").replace("\\u0026", "&")
+            .replace("\\/", "/").replace("&amp;", "&")
+        val urlPattern = Regex("""https?://[^\s"'<>\\]+?\.(?:jpg|jpeg|png|webp)(?:\?[^\s"'<>\\]*)?""", RegexOption.IGNORE_CASE)
+        for (match in urlPattern.findAll(decoded)) {
+            val imageUrl = match.value.trimEnd(')', ']', ',', ';')
+            if (imageUrl.contains("google.com/images") || imageUrl.contains("googlelogo")) continue
+            found.putIfAbsent(
+                imageUrl,
+                CommonsImage(imageUrl, "Google Images result", "Image source; rights not verified", searchUrl.toString(), 90)
+            )
+            if (found.size >= 12) break
+        }
+
+        val titleTokens = tokens(articleTitle)
+        return found.values.sortedByDescending { candidate ->
+            val candidateTokens = tokens(candidate.imageUrl)
+            titleTokens.intersect(candidateTokens).size
+        }.take(8)
+    }
+
+    private fun findArticlePageImage(articleUrl: String): CommonsImage? {
         val request = Request.Builder().url(articleUrl)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
             .header("Accept", "text/html,application/xhtml+xml")
             .build()
         val html = client.newCall(request).execute().use { response ->
@@ -88,21 +156,16 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             document.selectFirst("article img[src]")?.absUrl("src"),
             document.selectFirst("main img[src]")?.absUrl("src"),
             document.selectFirst("img[src]")?.absUrl("src")
-        ).filterNotNull().map(String::trim).firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
-            ?: return null
-        return CommonsImage(
-            imageUrl = image,
-            credit = document.selectFirst("meta[name=author]")?.attr("content")?.takeIf { it.isNotBlank() },
-            license = "Publisher page image; rights not verified",
-            pageUrl = articleUrl,
-            score = 250
-        )
+        ).filterNotNull().map(String::trim).firstOrNull {
+            it.startsWith("https://") || it.startsWith("http://")
+        } ?: return null
+        return CommonsImage(image, null, "Publisher page image; rights not verified", articleUrl, 200)
     }
 
     private fun downloadImageToAppStorage(articleId: String, imageUrl: String): String? {
         val request = Request.Builder().url(imageUrl)
-            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36")
-            .header("Accept", "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+            .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
             .build()
         val bytes = client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) return null
@@ -111,7 +174,7 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             body.bytes().takeIf { it.isNotEmpty() && it.size <= 15 * 1024 * 1024 } ?: return null
         }
         val isImage = bytes.size >= 12 && (
-            bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() ||
+            (bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) ||
             bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) ||
             String(bytes, 0, 4, Charsets.US_ASCII) in setOf("GIF8", "RIFF") ||
             String(bytes, 0, 4, Charsets.US_ASCII) == "<svg"
