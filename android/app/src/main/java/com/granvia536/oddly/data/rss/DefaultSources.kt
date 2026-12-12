@@ -11,7 +11,7 @@ object DefaultSources {
             feedUrl = "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml",
             language = "en",
             categoryHint = "Science & Nature",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "bbc_entertainment",
@@ -20,7 +20,7 @@ object DefaultSources {
             feedUrl = "https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml",
             language = "en",
             categoryHint = "Culture & Arts",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "guardian_science",
@@ -74,7 +74,7 @@ object DefaultSources {
             feedUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada",
             language = "es",
             categoryHint = "Ciencia y Descubrimientos",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "elpais_cultura",
@@ -83,7 +83,7 @@ object DefaultSources {
             feedUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada",
             language = "es",
             categoryHint = "Cultura e Historia",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "elpais_english",
@@ -92,7 +92,7 @@ object DefaultSources {
             feedUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/english.elpais.com/portada",
             language = "en",
             categoryHint = "Culture & Features",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "npr_science",
