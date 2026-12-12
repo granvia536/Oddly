@@ -3,9 +3,6 @@ package com.granvia536.oddly.data.images
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
-import android.content.Context
-import java.io.File
-import java.io.FileOutputStream
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
