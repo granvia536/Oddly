@@ -5,6 +5,105 @@ import com.granvia536.oddly.data.db.FeedSourceEntity
 object DefaultSources {
     val all: List<FeedSourceEntity> = listOf(
         FeedSourceEntity(
+            id = "padi_blog",
+            name = "PADI Blog",
+            publisher = "PADI",
+            feedUrl = "https://blog.padi.com/feed",
+            language = "en",
+            categoryHint = "Diving & Marine Life",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "reefbuilders",
+            name = "ReefBuilders",
+            publisher = "ReefBuilders",
+            feedUrl = "https://reefbuilders.com/feed/",
+            language = "en",
+            categoryHint = "Marine Life & Aquariums",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "aquarium_coop",
+            name = "Aquarium Co-Op",
+            publisher = "Aquarium Co-Op",
+            feedUrl = "https://www.aquariumcoop.com/blogs/aquarium.atom",
+            language = "en",
+            categoryHint = "Aquariums & Animals",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "reefs_com",
+            name = "Reefs.com",
+            publisher = "Reefs.com",
+            feedUrl = "https://reefs.com/feed/",
+            language = "en",
+            categoryHint = "Marine Life & Aquariums",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "engadget",
+            name = "Engadget",
+            publisher = "Engadget",
+            feedUrl = "https://www.engadget.com/rss.xml",
+            language = "en",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "the_verge",
+            name = "The Verge",
+            publisher = "The Verge",
+            feedUrl = "https://www.theverge.com/rss/index.xml",
+            language = "en",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "xataka",
+            name = "Xataka",
+            publisher = "Xataka",
+            feedUrl = "https://www.xataka.com/feedburner.xml",
+            language = "es",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "wired",
+            name = "Wired",
+            publisher = "WIRED",
+            feedUrl = "https://www.wired.com/feed/rss",
+            language = "en",
+            categoryHint = "Technology & Gadgets",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "xiaomi_time",
+            name = "XiaomiTime",
+            publisher = "XiaomiTime",
+            feedUrl = "https://ximitime.com/feed/",
+            language = "en",
+            categoryHint = "Xiaomi & HyperOS",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "xiaomi_today",
+            name = "XiaomiToday",
+            publisher = "XiaomiToday",
+            feedUrl = "https://www.xiaomitoday.com/feed/",
+            language = "en",
+            categoryHint = "Xiaomi & HyperOS",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "barcelona_ajuntament",
+            name = "Ajuntament de Barcelona",
+            publisher = "Ajuntament de Barcelona",
+            feedUrl = "https://ajuntament.barcelona.cat/premsa/feed/",
+            language = "ca",
+            categoryHint = "Barcelona",
+            enabled = true
+        ),
+        FeedSourceEntity(
             id = "serious_eats",
             name = "Serious Eats",
             publisher = "Serious Eats",
