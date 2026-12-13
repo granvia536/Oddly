@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.rss
 
 import android.content.Context
+import com.granvia536.oddly.data.debug.DeveloperMonitor
 import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceDao
@@ -38,7 +39,8 @@ class FeedCollector(
     private val okHttpClient: OkHttpClient,
     private val articleDao: ArticleDao,
     private val feedSourceDao: FeedSourceDao,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val monitor: DeveloperMonitor
 ) {
     private val feedCacheDirectory = File(context.applicationContext.cacheDir, "rss_feed_cache").apply { mkdirs() }
     private val feedCachePreferences = context.applicationContext.getSharedPreferences(
@@ -54,6 +56,10 @@ class FeedCollector(
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
         feedSourceDao.insertIgnore(DefaultSources.all)
+        listOf(
+            "padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator",
+            "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time"
+        ).forEach { feedSourceDao.setEnabled(it, false) }
     }
 
     suspend fun syncAllEnabledFeeds(
@@ -128,7 +134,10 @@ class FeedCollector(
                 val insertedIds = articleDao.insertIgnore(entities)
                 val actuallyInserted = insertedIds.count { it != -1L }
                 totalInserted += actuallyInserted
-                if (actuallyInserted > 0) onArticlesInserted(actuallyInserted)
+                if (actuallyInserted > 0) {
+                    monitor.articleAdded(actuallyInserted)
+                    onArticlesInserted(actuallyInserted)
+                }
             }
         }
 
@@ -148,6 +157,9 @@ class FeedCollector(
         val fetchJob = launch {
             enabledSources.map { source ->
                 launch(Dispatchers.IO) {
+                    val startedAt = System.currentTimeMillis()
+                    monitor.start("RSS publisher", source.name)
+                    monitor.publisher(source.name, "Downloading")
                     val snapshot = runCatching {
                         FeedSnapshot(
                             source,
@@ -160,6 +172,19 @@ class FeedCollector(
                             error = error.message?.take(120) ?: "Feed unavailable"
                         )
                     }
+                    val elapsed = System.currentTimeMillis() - startedAt
+                    monitor.finish(
+                        "RSS publisher",
+                        success = snapshot.error == null,
+                        durationMs = elapsed,
+                        detail = source.name,
+                        error = snapshot.error.orEmpty()
+                    )
+                    monitor.publisher(
+                        source.name,
+                        if (snapshot.error == null) "OK — ${snapshot.items.size} feed items, ${elapsed}ms"
+                        else "FAILED — ${snapshot.error} (${elapsed}ms)"
+                    )
                     channel.send(snapshot)
                 }
             }.joinAll()
