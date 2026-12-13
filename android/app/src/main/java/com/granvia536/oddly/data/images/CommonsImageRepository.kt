@@ -65,6 +65,17 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
         }
 
         val terms = article.imageSearchTerms.ifBlank { listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ") }.take(160)
+        val pageStarted = System.currentTimeMillis()
+        monitor.start("Publisher image lookup", article.title)
+        val pageCandidate = runCatching { findArticlePageImage(article.url) }.getOrNull()
+        val pageDuration = System.currentTimeMillis() - pageStarted
+        monitor.finish("Publisher image lookup", pageCandidate != null, pageDuration, if (pageCandidate != null) "Image found" else "No image", if (pageCandidate == null) "No usable publisher image" else "")
+        Log.i(TAG, "image_search source=publisher article=${article.id} found=${pageCandidate != null} durationMs=$pageDuration")
+        if (pageCandidate != null && tryCandidate(pageCandidate, "publisher")) {
+            monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
+            return 1
+        }
+
         if (terms.isNotBlank()) {
             val started = System.currentTimeMillis()
             monitor.start("Google image search", article.title)
@@ -76,17 +87,6 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
                 monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
                 return 1
             }
-        }
-
-        val pageStarted = System.currentTimeMillis()
-        monitor.start("Publisher image lookup", article.title)
-        val pageCandidate = runCatching { findArticlePageImage(article.url) }.getOrNull()
-        val pageDuration = System.currentTimeMillis() - pageStarted
-        monitor.finish("Publisher image lookup", pageCandidate != null, pageDuration, if (pageCandidate != null) "Image found" else "No image", if (pageCandidate == null) "No usable publisher image" else "")
-        Log.i(TAG, "image_search source=publisher article=${article.id} found=${pageCandidate != null} durationMs=$pageDuration")
-        if (pageCandidate != null && tryCandidate(pageCandidate, "publisher")) {
-            monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
-            return 1
         }
 
         if (terms.isNotBlank()) {
