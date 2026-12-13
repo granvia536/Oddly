@@ -12,6 +12,7 @@ import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.AnalysisProgress
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.ai.SelfTestResult
+import com.granvia536.oddly.data.debug.DeveloperSnapshot
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
@@ -60,6 +61,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val modelDownloadState: StateFlow<ModelDownloadState> = container.modelDownloadManager.state
     val aiEngineStatus: StateFlow<AiEngineStatus> = container.aiEngineManager.status
     val analysisProgress: StateFlow<AnalysisProgress> = container.articleAnalyzer.progress
+    val developerSnapshot: StateFlow<DeveloperSnapshot> = container.developerMonitor.snapshot
+
+    fun resetDeveloperMonitor() = container.developerMonitor.reset()
+    fun developerReport(): String = container.developerMonitor.report()
 
     val feedSources: StateFlow<List<FeedSourceEntity>> = feedSourceDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
