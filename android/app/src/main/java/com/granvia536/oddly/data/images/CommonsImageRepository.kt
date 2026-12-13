@@ -48,6 +48,10 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
                                 pageUrl = article.url
                             )
                             monitor.imageDownloaded()
+                        } else {
+                            // Do not expose a remote-only image in Discover; clear it so
+                            // the approved-article image pipeline can try the publisher page/search.
+                            articleDao.clearFailedPublisherImage(article.id, sourceUrl)
                         }
                         monitor.finish(
                             "RSS publisher image download",
