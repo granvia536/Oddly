@@ -73,7 +73,6 @@ fun TasteScreen(
     val pairWeights = remember(weights) {
         weights.filter { it.dimension == PreferenceWeightEntity.DIM_SUBJECT_TONE }
             .sortedByDescending { abs(it.weight) }
-            .take(8)
     }
 
     LazyColumn(
