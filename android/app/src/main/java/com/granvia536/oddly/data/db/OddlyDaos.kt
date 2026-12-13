@@ -101,7 +101,7 @@ interface ArticleDao {
     suspend fun getSwipedArticlesForBackup(): List<ArticleEntity>
 
     @Query("UPDATE articles SET swipeState = :swipeState, swipedAtEpochMs = :swipedAt WHERE canonicalUrl = :canonicalUrl")
-    suspend fun restoreSwipeByCanonicalUrl(canonicalUrl: String, swipeState: Int, swipedAt: Long?)
+    suspend fun restoreSwipeByCanonicalUrl(canonicalUrl: String, swipeState: Int, swipedAt: Long?): Int
 
     @Query(
         """
