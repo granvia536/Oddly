@@ -102,6 +102,13 @@ class OddlyApplication : Application() {
                 }
             }
 
+            // Run one initial validation pass against every enabled publisher.
+            // FeedCollector checks real article pages and disables sources that only expose snippets or blocked pages.
+            if (!migrationPrefs.getBoolean("full_article_source_validation_v1", false)) {
+                migrationPrefs.edit().putBoolean("full_article_source_validation_v1", true).apply()
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            }
+
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
