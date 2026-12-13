@@ -38,8 +38,8 @@ class FeedCollector(
     private val preferences: AppPreferences
 ) {
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 10
-        private const val TARGET_NEW_ARTICLES_PER_SYNC = 90
+        private const val MAX_ARTICLES_PER_FEED = 20
+        private const val TARGET_NEW_ARTICLES_PER_SYNC = 180
         private const val ARTICLES_PER_INSERT_BATCH = 8
     }
 
