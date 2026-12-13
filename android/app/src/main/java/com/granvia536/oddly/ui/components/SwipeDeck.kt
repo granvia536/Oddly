@@ -300,12 +300,13 @@ private fun ArticleFeedCard(
             Text(article.title, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp,
                 fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
             Text(article.publisherName, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
-            Text(
-                if (article.swipeState == ArticleEntity.SWIPE_LIKED) "ODDLY GOOD · STILL IN YOUR FEED"
-                else "Swipe right: really good     Swipe left: not for me",
-                color = if (article.swipeState == ArticleEntity.SWIPE_LIKED) LikeGreen else Color.White.copy(alpha = 0.8f),
-                fontSize = 10.sp
-            )
+            if (article.swipeState == ArticleEntity.SWIPE_LIKED) {
+                Text(
+                    "ODDLY GOOD",
+                    color = LikeGreen,
+                    fontSize = 10.sp
+                )
+            }
         }
         if (abs(x.value) > 28f) {
             val liked = x.value > 0f
