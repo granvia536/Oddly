@@ -29,6 +29,11 @@ private data class FeedSnapshot(
     val error: String? = null
 )
 
+private data class FeedCandidate(
+    val source: FeedSourceEntity,
+    val item: ParsedRssItem
+)
+
 class FeedCollector(
     private val okHttpClient: OkHttpClient,
     private val articleDao: ArticleDao,
@@ -67,8 +72,7 @@ class FeedCollector(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
 
-        // Download and parse all publisher feeds together instead of waiting for each
-        // publisher's network request to finish before starting the next one.
+        // Fetch every publisher's RSS feed concurrently.
         val snapshots = coroutineScope {
             enabledSources.map { source ->
                 async(Dispatchers.IO) {
@@ -85,71 +89,49 @@ class FeedCollector(
             }.awaitAll()
         }
 
-        // Do not re-open old articles merely to test a publisher. Only genuinely new
-        // URLs are checked, with at most two article pages initially requested per feed.
+        // Only inspect genuinely new stories. Old articles are no longer reopened
+        // just to test whether a publisher is still readable.
         val candidatesBySource = snapshots.associate { snapshot ->
             snapshot.source.id to snapshot.items
                 .filterNot { it.canonicalUrl in knownUrls }
                 .take(MAX_ARTICLES_PER_FEED)
         }
+        val sourceById = snapshots.associate { it.source.id to it.source }
         val allCandidates = snapshots.flatMap { snapshot ->
-            candidatesBySource[snapshot.source.id].orEmpty()
-        }.distinctBy { it.canonicalUrl }
+            candidatesBySource[snapshot.source.id].orEmpty().map { item ->
+                FeedCandidate(snapshot.source, item)
+            }
+        }.distinctBy { it.item.canonicalUrl }
 
-        // Full article pages are fetched concurrently across publishers, with a cap
-        // to avoid overwhelming the phone or publishers' websites.
         val pageSemaphore = Semaphore(MAX_CONCURRENT_ARTICLE_DOWNLOADS)
-        val readableByUrl = coroutineScope {
-            allCandidates.map { item ->
-                async(Dispatchers.IO) {
-                    pageSemaphore.withPermit {
-                        runCatching {
-                            item.canonicalUrl to articleReaderRepository.fetchArticleText(item.url)
-                        }.getOrNull()
-                    }
-                }
-            }.awaitAll().filterNotNull().toMap()
-        }
-
-        var succeeded = 0
-        var failed = 0
+        val readableCounts = mutableMapOf<String, Int>()
         var totalInserted = 0
 
-        for (snapshot in snapshots) {
-            val source = snapshot.source
-            if (snapshot.error != null) {
-                feedSourceDao.updateFetchStatus(
-                    sourceId = source.id,
-                    fetchedAt = now,
-                    status = "UNAVAILABLE",
-                    error = snapshot.error,
-                    articleCount = source.articleCount
-                )
-                failed++
-                continue
+        // Process small concurrent groups. Each group is inserted and handed to
+        // local AI before the next group finishes, so the first stories need not
+        // wait for the slowest publisher in the entire refresh.
+        for (batch in allCandidates.chunked(MAX_CONCURRENT_ARTICLE_DOWNLOADS)) {
+            val readableBatch = coroutineScope {
+                batch.map { candidate ->
+                    async(Dispatchers.IO) {
+                        pageSemaphore.withPermit {
+                            runCatching {
+                                candidate to articleReaderRepository.fetchArticleText(candidate.item.url)
+                            }.getOrNull()
+                        }
+                    }
+                }.awaitAll().filterNotNull()
             }
 
-            val candidates = candidatesBySource[source.id].orEmpty()
-            val readableItems = candidates.mapNotNull { item ->
-                readableByUrl[item.canonicalUrl]?.let { text -> item to text }
-            }
+            val entitiesBySource = mutableMapOf<String, MutableList<ArticleEntity>>()
+            for ((candidate, fullArticleText) in readableBatch) {
+                val source = candidate.source
+                val item = candidate.item
+                readableCounts[source.id] = (readableCounts[source.id] ?: 0) + 1
 
-            if (candidates.isNotEmpty() && readableItems.isEmpty()) {
-                feedSourceDao.setEnabled(source.id, false)
-                feedSourceDao.updateFetchStatus(
-                    sourceId = source.id,
-                    fetchedAt = now,
-                    status = "UNREADABLE",
-                    error = "Disabled: Oddly could not extract full article text from recent stories.",
-                    articleCount = snapshot.items.size
-                )
-                failed++
-                continue
-            }
-
-            val newEntities = mutableListOf<ArticleEntity>()
-            for ((item, fullArticleText) in readableItems) {
-                if (totalInserted + newEntities.size >= TARGET_NEW_ARTICLES_PER_SYNC) break
+                if (totalInserted + entitiesBySource.values.sumOf { it.size } >= TARGET_NEW_ARTICLES_PER_SYNC) {
+                    continue
+                }
                 if (!knownUrls.add(item.canonicalUrl)) continue
                 val isDupTitle = recentTitles.any { existing ->
                     RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
@@ -157,7 +139,7 @@ class FeedCollector(
                 if (isDupTitle) continue
                 recentTitles.add(item.normalizedTitle)
 
-                newEntities.add(
+                entitiesBySource.getOrPut(source.id) { mutableListOf() }.add(
                     ArticleEntity(
                         id = RssFeedParser.deterministicId(item.canonicalUrl),
                         url = item.url,
@@ -179,12 +161,41 @@ class FeedCollector(
                 )
             }
 
-            if (newEntities.isNotEmpty()) {
-                articleDao.insertIgnore(newEntities)
-                totalInserted += newEntities.size
-                // Start local AI curation as soon as a publisher contributes articles,
-                // rather than waiting for every publisher to finish.
-                onArticlesInserted(newEntities.size)
+            for ((sourceId, entities) in entitiesBySource) {
+                articleDao.insertIgnore(entities)
+                totalInserted += entities.size
+                onArticlesInserted(entities.size)
+            }
+        }
+
+        var succeeded = 0
+        var failed = 0
+        for (snapshot in snapshots) {
+            val source = snapshot.source
+            if (snapshot.error != null) {
+                feedSourceDao.updateFetchStatus(
+                    sourceId = source.id,
+                    fetchedAt = now,
+                    status = "UNAVAILABLE",
+                    error = snapshot.error,
+                    articleCount = source.articleCount
+                )
+                failed++
+                continue
+            }
+
+            val candidates = candidatesBySource[source.id].orEmpty()
+            if (candidates.isNotEmpty() && (readableCounts[source.id] ?: 0) == 0) {
+                feedSourceDao.setEnabled(source.id, false)
+                feedSourceDao.updateFetchStatus(
+                    sourceId = source.id,
+                    fetchedAt = now,
+                    status = "UNREADABLE",
+                    error = "Disabled: Oddly could not extract full article text from recent stories.",
+                    articleCount = snapshot.items.size
+                )
+                failed++
+                continue
             }
 
             feedSourceDao.updateFetchStatus(
