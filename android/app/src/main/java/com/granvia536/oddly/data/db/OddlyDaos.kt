@@ -35,6 +35,9 @@ interface ArticleDao {
     )
     suspend fun getUnprocessedArticles(limit: Int): List<ArticleEntity>
 
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
+    suspend fun countUnprocessedArticles(): Int
+
     @Query("""
         SELECT * FROM articles
         WHERE imageUrl IS NULL
