@@ -28,8 +28,12 @@ class FeedSyncWorker(
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
                 // Begin local curation as soon as the first publisher contributes
                 // readable stories; do not wait for the full feed collection.
+                var curationStarted = false
                 container.feedCollector.syncAllEnabledFeeds {
-                    enqueueCurationContinuation(applicationContext)
+                    if (!curationStarted) {
+                        curationStarted = true
+                        enqueueCurationContinuation(applicationContext)
+                    }
                 }
                 enqueueCurationContinuation(applicationContext)
                 return Result.success()
