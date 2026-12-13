@@ -23,6 +23,8 @@ data class DeveloperSnapshot(
     val articlesAdded: Int = 0,
     val gemmaProcessed: Int = 0,
     val imagesDownloaded: Int = 0,
+    val pendingAi: Int = 0,
+    val pendingImages: Int = 0,
     val lastUpdatedMs: Long = System.currentTimeMillis()
 )
 
@@ -33,6 +35,8 @@ class DeveloperMonitor {
     private var articlesAdded = 0
     private var gemmaProcessed = 0
     private var imagesDownloaded = 0
+    private var pendingAi = 0
+    private var pendingImages = 0
     private val _snapshot = MutableStateFlow(DeveloperSnapshot())
     val snapshot: StateFlow<DeveloperSnapshot> = _snapshot.asStateFlow()
 
@@ -88,6 +92,14 @@ class DeveloperMonitor {
         synchronized(lock) { imagesDownloaded++; publish() }
     }
 
+    fun updateQueues(ai: Int, images: Int) {
+        synchronized(lock) {
+            pendingAi = ai.coerceAtLeast(0)
+            pendingImages = images.coerceAtLeast(0)
+            publish()
+        }
+    }
+
     fun reset() {
         synchronized(lock) {
             stageMap.clear()
@@ -95,6 +107,8 @@ class DeveloperMonitor {
             articlesAdded = 0
             gemmaProcessed = 0
             imagesDownloaded = 0
+            pendingAi = 0
+            pendingImages = 0
             publish()
         }
     }
@@ -105,6 +119,8 @@ class DeveloperMonitor {
             appendLine("Articles added: $articlesAdded")
             appendLine("Gemma articles processed: $gemmaProcessed")
             appendLine("Images downloaded: $imagesDownloaded")
+            appendLine("Pending AI: $pendingAi")
+            appendLine("Pending images: $pendingImages")
             stageMap.values.forEach {
                 appendLine("${it.name}: started=${it.started}, completed=${it.completed}, failed=${it.failed}, active=${it.active}, avgMs=${it.averageDurationMs}, lastMs=${it.lastDurationMs}, detail=${it.currentDetail}, error=${it.lastError}")
             }
@@ -119,7 +135,9 @@ class DeveloperMonitor {
             publishers = publisherMap.toMap(),
             articlesAdded = articlesAdded,
             gemmaProcessed = gemmaProcessed,
-            imagesDownloaded = imagesDownloaded
+            imagesDownloaded = imagesDownloaded,
+            pendingAi = pendingAi,
+            pendingImages = pendingImages
         )
     }
 }
