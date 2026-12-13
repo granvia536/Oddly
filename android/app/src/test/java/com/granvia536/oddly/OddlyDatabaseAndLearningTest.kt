@@ -58,7 +58,7 @@ class OddlyDatabaseAndLearningTest {
         title = title,
         normalizedTitle = title.lowercase(),
         description = "Curiosity summary for $title",
-        imageUrl = "https://example.com/$id.jpg",
+        imageUrl = "test-images/$id.jpg",
         publisherId = "smithsonian",
         publisherName = "Smithsonian",
         language = "en",
