@@ -90,9 +90,9 @@ class LocalTasteBackup(
         }
 
         val uri = existing ?: resolver.insert(collection, ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, FILE_NAME)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, FILE_NAME)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-            put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, RELATIVE_PATH)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }) ?: error("Android could not create the backup file.")
 
