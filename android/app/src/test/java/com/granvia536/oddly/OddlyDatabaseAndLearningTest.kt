@@ -98,9 +98,15 @@ class OddlyDatabaseAndLearningTest {
             nowMs = 1_765_410_005_000L
         )
 
-        assertEquals(2, ranked.size)
-        assertEquals("a3", ranked.first().article.id)
-        assertTrue(ranked[0].score > ranked[1].score)
+        // Liked stories remain in Discover; only the explicitly disliked story is removed.
+        assertEquals(3, ranked.size)
+        val rankedIds = ranked.map { it.article.id }.toSet()
+        assertTrue(rankedIds.containsAll(setOf("a1", "a3", "a4")))
+        assertTrue("The disliked story must not return to Discover", "a2" !in rankedIds)
+
+        val funnyScore = ranked.first { it.article.id == "a3" }.score
+        val seriousScore = ranked.first { it.article.id == "a4" }.score
+        assertTrue("Funny animal stories should rank above serious animal stories", funnyScore > seriousScore)
     }
 
     @Test
