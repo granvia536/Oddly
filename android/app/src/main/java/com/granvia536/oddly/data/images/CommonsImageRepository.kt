@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
+import com.granvia536.oddly.data.debug.DeveloperMonitor
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -23,7 +24,7 @@ import java.util.Locale
 
 private data class CommonsImage(val imageUrl: String, val credit: String?, val license: String, val pageUrl: String, val score: Int)
 
-class CommonsImageRepository(context: Context, private val client: OkHttpClient, private val articleDao: ArticleDao) {
+class CommonsImageRepository(context: Context, private val client: OkHttpClient, private val articleDao: ArticleDao, private val monitor: DeveloperMonitor) {
     private val imageDirectory = File(context.applicationContext.filesDir, "article_images").apply { mkdirs() }
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
         val articles = articleDao.getArticlesNeedingImages(limit)
@@ -39,42 +40,70 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
 
     private suspend fun fillImageForArticle(article: com.granvia536.oddly.data.db.ArticleEntity): Int {
         val totalStarted = System.currentTimeMillis()
+        monitor.start("Image pipeline", article.title)
 
         suspend fun tryCandidate(candidate: CommonsImage, source: String): Boolean {
             val downloadStarted = System.currentTimeMillis()
+            monitor.start("Image download", "$source — ${article.title}")
             val localUri = runCatching { downloadImageToAppStorage(article.id, candidate.imageUrl) }.getOrNull()
-            Log.i(TAG, "image_download source=$source article=${article.id} success=${localUri != null} durationMs=${System.currentTimeMillis() - downloadStarted}")
+            val downloadDuration = System.currentTimeMillis() - downloadStarted
+            monitor.finish("Image download", localUri != null, downloadDuration, source, if (localUri == null) "Download failed or response was not a valid image" else "")
+            Log.i(TAG, "image_download source=$source article=${article.id} success=${localUri != null} durationMs=$downloadDuration")
             if (localUri == null) return false
             articleDao.updateArticleImage(article.id, localUri, candidate.credit ?: "Image search result", candidate.license.ifBlank { "Image source; rights not verified" }, candidate.pageUrl)
+            monitor.imageDownloaded()
             Log.i(TAG, "image_complete article=${article.id} totalMs=${System.currentTimeMillis() - totalStarted}")
             return true
         }
 
         if (article.title.contains("Centropyge abei", ignoreCase = true) || article.title.contains("Abe", ignoreCase = true) && article.title.contains("angelfish", ignoreCase = true)) {
             val known = CommonsImage("https://fishbase.se/images/species/Ceabe_u0.jpg", "K. Stender / FishBase", "FishBase photo; see source page", "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei", 1000)
-            if (tryCandidate(known, "fishbase")) return 1
+            if (tryCandidate(known, "fishbase")) {
+                monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
+                return 1
+            }
         }
 
         val terms = article.imageSearchTerms.ifBlank { listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ") }.take(160)
         if (terms.isNotBlank()) {
             val started = System.currentTimeMillis()
+            monitor.start("Google image search", article.title)
             val candidates = runCatching { searchGoogleImages(terms, article.title) }.getOrDefault(emptyList())
-            Log.i(TAG, "image_search source=google article=${article.id} candidates=${candidates.size} durationMs=${System.currentTimeMillis() - started}")
-            for (candidate in candidates) if (tryCandidate(candidate, "google")) return 1
+            val searchDuration = System.currentTimeMillis() - started
+            monitor.finish("Google image search", candidates.isNotEmpty(), searchDuration, "Candidates: ${candidates.size}", if (candidates.isEmpty()) "No candidates returned" else "")
+            Log.i(TAG, "image_search source=google article=${article.id} candidates=${candidates.size} durationMs=$searchDuration")
+            for (candidate in candidates) if (tryCandidate(candidate, "google")) {
+                monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
+                return 1
+            }
         }
 
         val pageStarted = System.currentTimeMillis()
+        monitor.start("Publisher image lookup", article.title)
         val pageCandidate = runCatching { findArticlePageImage(article.url) }.getOrNull()
-        Log.i(TAG, "image_search source=publisher article=${article.id} found=${pageCandidate != null} durationMs=${System.currentTimeMillis() - pageStarted}")
-        if (pageCandidate != null && tryCandidate(pageCandidate, "publisher")) return 1
+        val pageDuration = System.currentTimeMillis() - pageStarted
+        monitor.finish("Publisher image lookup", pageCandidate != null, pageDuration, if (pageCandidate != null) "Image found" else "No image", if (pageCandidate == null) "No usable publisher image" else "")
+        Log.i(TAG, "image_search source=publisher article=${article.id} found=${pageCandidate != null} durationMs=$pageDuration")
+        if (pageCandidate != null && tryCandidate(pageCandidate, "publisher")) {
+            monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
+            return 1
+        }
 
         if (terms.isNotBlank()) {
             val started = System.currentTimeMillis()
+            monitor.start("DuckDuckGo image search", article.title)
             val candidate = runCatching { searchDuckDuckGoImages(terms, article.title) }.getOrNull()
-            Log.i(TAG, "image_search source=duckduckgo article=${article.id} found=${candidate != null} durationMs=${System.currentTimeMillis() - started}")
-            if (candidate != null && tryCandidate(candidate, "duckduckgo")) return 1
+            val searchDuration = System.currentTimeMillis() - started
+            monitor.finish("DuckDuckGo image search", candidate != null, searchDuration, if (candidate != null) "Image found" else "No image", if (candidate == null) "No image candidate returned" else "")
+            Log.i(TAG, "image_search source=duckduckgo article=${article.id} found=${candidate != null} durationMs=$searchDuration")
+            if (candidate != null && tryCandidate(candidate, "duckduckgo")) {
+                monitor.finish("Image pipeline", true, System.currentTimeMillis() - totalStarted, article.title)
+                return 1
+            }
         }
-        Log.i(TAG, "image_unavailable article=${article.id} totalMs=${System.currentTimeMillis() - totalStarted}")
+        val totalDuration = System.currentTimeMillis() - totalStarted
+        monitor.finish("Image pipeline", false, totalDuration, article.title, "No image found after all search sources")
+        Log.i(TAG, "image_unavailable article=${article.id} totalMs=$totalDuration")
         return 0
     }
     private fun searchGoogleImages(query: String, articleTitle: String): List<CommonsImage> {
