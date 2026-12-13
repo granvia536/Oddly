@@ -96,7 +96,6 @@ class FeedCollector(
                 .filterNot { it.canonicalUrl in knownUrls }
                 .take(MAX_ARTICLES_PER_FEED)
         }
-        val sourceById = snapshots.associate { it.source.id to it.source }
         val allCandidates = snapshots.flatMap { snapshot ->
             candidatesBySource[snapshot.source.id].orEmpty().map { item ->
                 FeedCandidate(snapshot.source, item)
