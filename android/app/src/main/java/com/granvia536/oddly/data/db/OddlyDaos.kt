@@ -97,6 +97,12 @@ interface ArticleDao {
     )
     fun observeDiscoverCandidates(limit: Int = 300): Flow<List<ArticleEntity>>
 
+    @Query("SELECT * FROM articles WHERE swipeState != 0")
+    suspend fun getSwipedArticlesForBackup(): List<ArticleEntity>
+
+    @Query("UPDATE articles SET swipeState = :swipeState, swipedAtEpochMs = :swipedAt WHERE canonicalUrl = :canonicalUrl")
+    suspend fun restoreSwipeByCanonicalUrl(canonicalUrl: String, swipeState: Int, swipedAt: Long?)
+
     @Query(
         """
         SELECT * FROM articles
@@ -180,6 +186,15 @@ interface SwipeHistoryDao {
 
     @Query("DELETE FROM swipe_history")
     suspend fun clearAll()
+
+    @Query("SELECT * FROM swipe_history ORDER BY id ASC")
+    suspend fun getAllForBackup(): List<SwipeHistoryEntity>
+
+    @Query("DELETE FROM swipe_history")
+    suspend fun deleteAllForRestore()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllForRestore(entries: List<SwipeHistoryEntity>)
 }
 
 @Dao
