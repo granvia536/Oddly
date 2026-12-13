@@ -120,7 +120,7 @@ private fun mutedAnimatedGradient(): Brush {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24000, easing = LinearEasing),
+            animation = tween(durationMillis = 8000, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "mutedGradientProgress"
