@@ -33,7 +33,6 @@ class LocalTasteBackup(
     }
 
     private val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
-    }
 
     suspend fun save(): Result<Unit> = saveMutex.withLock { withContext(Dispatchers.IO) { runCatching {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
