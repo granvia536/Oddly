@@ -42,7 +42,7 @@ class FeedCollector(
     private val articleReaderRepository: ArticleReaderRepository
 ) {
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 2
+        private const val MAX_ARTICLES_PER_FEED = 5
         private const val TARGET_NEW_ARTICLES_PER_SYNC = 15
         private const val MAX_CONCURRENT_ARTICLE_DOWNLOADS = 8
     }
