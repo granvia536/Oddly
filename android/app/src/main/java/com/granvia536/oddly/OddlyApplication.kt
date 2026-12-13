@@ -149,12 +149,12 @@ class OddlyApplication : Application() {
                 migrationPrefs.edit().putBoolean("politics_free_general_sources_v2", true).apply()
             }
 
-            // One-time migration: sources previously disabled only because their
-            // article pages blocked full-text extraction can now be read from RSS.
-            if (!migrationPrefs.getBoolean("rss_headline_ingestion_v1", false)) {
-                container.database.feedSourceDao().reenableSourcesDisabledByFullTextGate()
-                migrationPrefs.edit().putBoolean("rss_headline_ingestion_v1", true).apply()
-                FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            // One-time cleanup: remove feeds that were disabled previously, plus
+            // feeds that had been re-enabled by the old full-text migration but remain
+            // marked UNREADABLE. These sources are no longer part of the app.
+            if (!migrationPrefs.getBoolean("remove_previously_disabled_sources_v1", false)) {
+                container.database.feedSourceDao().deletePreviouslyDisabledSources()
+                migrationPrefs.edit().putBoolean("remove_previously_disabled_sources_v1", true).apply()
             }
 
             // Reclassify existing stories with the expanded Spanish/Catalan politics filter.
