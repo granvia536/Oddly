@@ -56,6 +56,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -92,12 +93,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private fun interleavePublishers(deck: List<RankedArticle>): List<RankedArticle> {
+private fun interleavePublishers(
+    deck: List<RankedArticle>,
+    startingPublisher: String? = null
+): List<RankedArticle> {
     if (deck.size < 2) return deck
 
     val remaining = deck.toMutableList()
     val result = ArrayList<RankedArticle>(deck.size)
-    var previousPublisher: String? = null
+    var previousPublisher: String? = startingPublisher
 
     while (remaining.isNotEmpty()) {
         val nextIndex = remaining.indexOfFirst {
@@ -149,16 +153,35 @@ fun SwipeDeck(
     modifier: Modifier = Modifier
 ) {
     val sourceById = remember(sources) { sources.associateBy { it.id } }
-    val visibleDeck = remember(deck, sourceById) {
-        val eligibleArticles = deck.filter { item ->
+    val eligibleDeck = remember(deck, sourceById) {
+        deck.filter { item ->
             val source = sourceById[item.article.publisherId]
             val identity = source?.let { "${it.id} ${it.name} ${it.publisher} ${it.feedUrl}".lowercase() }.orEmpty()
             "reddit" !in identity
         }
-        val publisherCount = eligibleArticles.map { it.article.publisherName.trim().lowercase() }
-            .filter { it.isNotBlank() }.distinct().size
-        if (publisherCount >= 2) interleavePublishers(eligibleArticles) else emptyList()
     }
+    val publisherCount = eligibleDeck.map { it.article.publisherName.trim().lowercase() }
+        .filter { it.isNotBlank() }.distinct().size
+    val articleIdsInFeedOrder = remember { mutableStateListOf<String>() }
+
+    // Keep the existing reel in place. Newly curated stories are appended after
+    // the current last story instead of jumping to the top when Room re-sorts.
+    LaunchedEffect(eligibleDeck) {
+        val availableIds = eligibleDeck.map { it.article.id }.toSet()
+        articleIdsInFeedOrder.removeAll { it !in availableIds }
+
+        val alreadyOrdered = articleIdsInFeedOrder.toSet()
+        val additions = eligibleDeck.filter { it.article.id !in alreadyOrdered }
+        val previousPublisher = articleIdsInFeedOrder.lastOrNull()
+            ?.let { lastId -> eligibleDeck.firstOrNull { it.article.id == lastId }?.article?.publisherName }
+        articleIdsInFeedOrder.addAll(
+            interleavePublishers(additions, previousPublisher).map { it.article.id }
+        )
+    }
+
+    val eligibleById = remember(eligibleDeck) { eligibleDeck.associateBy { it.article.id } }
+    val orderedDeck = articleIdsInFeedOrder.mapNotNull { eligibleById[it] }
+    val visibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
     val listState = rememberLazyListState()
     var refreshRequestedAtEnd by remember { mutableStateOf(false) }
     var lastDeckSize by remember { mutableStateOf(visibleDeck.size) }
@@ -188,8 +211,10 @@ fun SwipeDeck(
             lastVisible to totalItems
         }.collect { (lastVisible, totalItems) ->
             if (totalItems > 0) {
-                // Start fetching with five stories still to go, not two.
-                val nearEnd = lastVisible >= (totalItems - 5).coerceAtLeast(0)
+                // For short reels, wait until the actual final card is reached.
+                // Once there are more than five cards, begin five cards from the end.
+                val refreshAtIndex = if (totalItems > 5) totalItems - 5 else totalItems - 1
+                val nearEnd = lastVisible >= refreshAtIndex
                 if (nearEnd && !refreshRequestedAtEnd) {
                     refreshRequestedAtEnd = true
                     onSyncFeeds()
