@@ -111,15 +111,11 @@ class OddlyApplication : Application() {
                     "xiaomi_today",
                     "xiaomi_corporation",
                     "barcelona_ajuntament",
-                    "elpuntavui_barcelona",
-                    "lavanguardia_catalunya",
                     "shbarcelona",
                     "barcelona_navigator",
-                    "eldiario",
                     "el_mundo_spain",
                     "elpais_main",
                     "el_confidencial_spain",
-                    "the_local_spain",
                     "efe_english",
                     "serious_eats",
                     "bon_appetit",
@@ -136,6 +132,21 @@ class OddlyApplication : Application() {
                 }
                 migrationPrefs.edit().putBoolean("complete_requested_source_list_v1", true).apply()
                 FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            }
+
+            // The complete-source migration previously re-enabled four general-news feeds
+            // that were intentionally disabled to keep political coverage out of Discover.
+            // Re-apply the user's politics-free source selection on existing installations.
+            if (!migrationPrefs.getBoolean("politics_free_general_sources_v2", false)) {
+                listOf(
+                    "elpuntavui_barcelona",
+                    "lavanguardia_catalunya",
+                    "eldiario",
+                    "the_local_spain"
+                ).forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, false)
+                }
+                migrationPrefs.edit().putBoolean("politics_free_general_sources_v2", true).apply()
             }
 
             // Reclassify existing stories with the expanded Spanish/Catalan politics filter.
