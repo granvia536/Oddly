@@ -8,7 +8,7 @@ import org.junit.Test
 class DefaultSourcesTest {
 
     @Test
-    fun requestedInterestFeedsArePresentAndEnabledByDefault() {
+    fun requestedInterestFeedsHaveTheExpectedDefaultState() {
         val sources = DefaultSources.all.associateBy { it.id }
         val requestedIds = setOf(
             "engadget",
@@ -27,10 +27,32 @@ class DefaultSourcesTest {
             "bon_appetit",
             "budget_bytes"
         )
+        val enabledIds = setOf(
+            "engadget",
+            "the_verge",
+            "xataka",
+            "wired",
+            "xiaomi_time",
+            "xiaomi_today",
+            "barcelona_ajuntament",
+            "serious_eats",
+            "skinnytaste",
+            "bon_appetit",
+            "budget_bytes"
+        )
+        val disabledNewsIds = setOf(
+            "elpuntavui_barcelona",
+            "lavanguardia_catalunya",
+            "eldiario",
+            "the_local_spain"
+        )
 
         assertTrue("Every requested feed must exist", sources.keys.containsAll(requestedIds))
-        requestedIds.forEach { id ->
+        enabledIds.forEach { id ->
             assertTrue("$id should be enabled for a fresh installation", sources.getValue(id).enabled)
+        }
+        disabledNewsIds.forEach { id ->
+            assertTrue("$id should be disabled by default", sources.getValue(id).enabled.not())
         }
     }
 
