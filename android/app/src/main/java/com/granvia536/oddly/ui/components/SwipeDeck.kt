@@ -87,6 +87,27 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private fun interleavePublishers(deck: List<RankedArticle>): List<RankedArticle> {
+    if (deck.size < 2) return deck
+
+    val remaining = deck.toMutableList()
+    val result = ArrayList<RankedArticle>(deck.size)
+    var previousPublisherId: String? = null
+
+    while (remaining.isNotEmpty()) {
+        val nextIndex = remaining.indexOfFirst {
+            it.article.publisherId != previousPublisherId
+        }.let { index ->
+            if (index >= 0) index else 0
+        }
+        val next = remaining.removeAt(nextIndex)
+        result += next
+        previousPublisherId = next.article.publisherId
+    }
+
+    return result
+}
+
 @Composable
 private fun mutedAnimatedGradient(): Brush {
     val transition = rememberInfiniteTransition(label = "mutedGradient")
@@ -133,7 +154,12 @@ fun SwipeDeck(
             else -> "RSS"
         }
     }
-    val filteredDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
+    // Keep publishers mixed in the visible deck. At each position, choose the
+    // highest-ranked remaining story whose publisher differs from the previous one.
+    // The order of stories from each individual publisher is preserved.
+    val filteredDeck = interleavePublishers(
+        deck.filter { sourceCategory(it.article) == selectedCategory }
+    )
     val categories = listOf("RSS", "Instagram")
     var displayedArticleId by remember(selectedCategory) { mutableStateOf<String?>(null) }
     val topItem = filteredDeck.firstOrNull { it.article.id == displayedArticleId }
