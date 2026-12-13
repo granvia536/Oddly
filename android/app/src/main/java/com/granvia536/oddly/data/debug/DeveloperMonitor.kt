@@ -23,6 +23,10 @@ data class DeveloperSnapshot(
     val articlesAdded: Int = 0,
     val gemmaProcessed: Int = 0,
     val imagesDownloaded: Int = 0,
+    val feedItemsReceived: Int = 0,
+    val duplicateArticlesSkipped: Int = 0,
+    val invalidFeedEntries: Int = 0,
+    val publisherImagesFound: Int = 0,
     val pendingAi: Int = 0,
     val pendingImages: Int = 0,
     val lastUpdatedMs: Long = System.currentTimeMillis()
@@ -35,6 +39,10 @@ class DeveloperMonitor {
     private var articlesAdded = 0
     private var gemmaProcessed = 0
     private var imagesDownloaded = 0
+    private var feedItemsReceived = 0
+    private var duplicateArticlesSkipped = 0
+    private var invalidFeedEntries = 0
+    private var publisherImagesFound = 0
     private var pendingAi = 0
     private var pendingImages = 0
     private val _snapshot = MutableStateFlow(DeveloperSnapshot())
@@ -92,6 +100,19 @@ class DeveloperMonitor {
         synchronized(lock) { imagesDownloaded++; publish() }
     }
 
+    fun recordFeedItems(received: Int, invalid: Int, publisherImages: Int) {
+        synchronized(lock) {
+            feedItemsReceived += received.coerceAtLeast(0)
+            invalidFeedEntries += invalid.coerceAtLeast(0)
+            publisherImagesFound += publisherImages.coerceAtLeast(0)
+            publish()
+        }
+    }
+
+    fun duplicateArticlesSkipped(count: Int) {
+        synchronized(lock) { duplicateArticlesSkipped += count.coerceAtLeast(0); publish() }
+    }
+
     fun updateQueues(ai: Int, images: Int) {
         synchronized(lock) {
             pendingAi = ai.coerceAtLeast(0)
@@ -107,6 +128,10 @@ class DeveloperMonitor {
             articlesAdded = 0
             gemmaProcessed = 0
             imagesDownloaded = 0
+            feedItemsReceived = 0
+            duplicateArticlesSkipped = 0
+            invalidFeedEntries = 0
+            publisherImagesFound = 0
             pendingAi = 0
             pendingImages = 0
             publish()
@@ -118,7 +143,11 @@ class DeveloperMonitor {
             appendLine("ODDLY DEVELOPER REPORT")
             appendLine("Articles added: $articlesAdded")
             appendLine("Gemma articles processed: $gemmaProcessed")
-            appendLine("Images downloaded: $imagesDownloaded")
+            appendLine("Publisher image URLs found: $publisherImagesFound")
+            appendLine("Images downloaded locally: $imagesDownloaded")
+            appendLine("Feed items received: $feedItemsReceived")
+            appendLine("Duplicate articles skipped: $duplicateArticlesSkipped")
+            appendLine("Invalid feed entries skipped: $invalidFeedEntries")
             appendLine("Pending AI: $pendingAi")
             appendLine("Pending images: $pendingImages")
             stageMap.values.forEach {
@@ -136,6 +165,10 @@ class DeveloperMonitor {
             articlesAdded = articlesAdded,
             gemmaProcessed = gemmaProcessed,
             imagesDownloaded = imagesDownloaded,
+            feedItemsReceived = feedItemsReceived,
+            duplicateArticlesSkipped = duplicateArticlesSkipped,
+            invalidFeedEntries = invalidFeedEntries,
+            publisherImagesFound = publisherImagesFound,
             pendingAi = pendingAi,
             pendingImages = pendingImages
         )
