@@ -43,9 +43,10 @@ class FeedSyncWorker(
             // Curate first. Image search uses AI-generated subject keywords and must
             // not delay classification or the availability of already-curated stories.
             val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
-            val hasPendingBeforeAnalysis = container.database.articleDao()
-                .getUnprocessedArticles(1)
-                .isNotEmpty()
+            val pendingAiBeforeAnalysis = container.database.articleDao().countUnprocessedArticles()
+            val pendingImagesBeforeAnalysis = container.database.articleDao().countArticlesNeedingImages()
+            container.developerMonitor.updateQueues(pendingAiBeforeAnalysis, pendingImagesBeforeAnalysis)
+            val hasPendingBeforeAnalysis = pendingAiBeforeAnalysis > 0
 
             if (!modelReady && hasPendingBeforeAnalysis &&
                 container.modelDownloadManager.isModelFilePresent()
@@ -61,9 +62,12 @@ class FeedSyncWorker(
                 val analysisStarted = System.currentTimeMillis()
                 val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
                 Log.i(TAG, "curation_batch processed=$processed max=$ARTICLES_PER_WORKER durationMs=${System.currentTimeMillis() - analysisStarted}")
-                val hasMore = container.database.articleDao()
-                    .getUnprocessedArticles(1)
-                    .isNotEmpty()
+                val pendingAiAfterAnalysis = container.database.articleDao().countUnprocessedArticles()
+                val hasMore = pendingAiAfterAnalysis > 0
+                container.developerMonitor.updateQueues(
+                    pendingAiAfterAnalysis,
+                    container.database.articleDao().countArticlesNeedingImages()
+                )
 
                 if (hasMore && processed > 0) {
                     enqueueCurationContinuation(applicationContext)
@@ -82,6 +86,10 @@ class FeedSyncWorker(
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
             Log.i(TAG, "image_batch downloaded=$imagesAdded limit=$IMAGES_PER_WORKER durationMs=${System.currentTimeMillis() - imageBatchStarted}")
             val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
+            container.developerMonitor.updateQueues(
+                container.database.articleDao().countUnprocessedArticles(),
+                imagesStillMissing
+            )
             if (imagesAdded > 0 && imagesStillMissing > 0) {
                 enqueueCurationContinuation(applicationContext)
             }
