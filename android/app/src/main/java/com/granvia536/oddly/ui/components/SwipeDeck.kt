@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -149,352 +151,173 @@ fun SwipeDeck(
         val source = sourceById[article.publisherId] ?: return "RSS"
         val identity = "${source.id} ${source.name} ${source.publisher} ${source.feedUrl}".lowercase()
         return when {
-            "reddit.com" in identity || "reddit" in identity -> "Removed"
-            "instagram.com" in identity || "instagram" in identity -> "Instagram"
+            "reddit" in identity -> "Removed"
+            "instagram" in identity -> "Instagram"
             else -> "RSS"
         }
     }
-    // Keep publishers mixed in the visible deck. Treat different feeds from the
-    // same publisher as one publisher, using the name shown on the article card.
     val categoryDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
-    val distinctPublisherCount = categoryDeck
-        .map { it.article.publisherName.trim().lowercase() }
-        .filter { it.isNotBlank() }
-        .distinct()
-        .size
-
-    // Articles remain in the database with swipeState = 0 while we wait for
-    // another publisher. They become eligible automatically when one arrives.
-    val filteredDeck = if (distinctPublisherCount >= 2) {
+    val publisherCount = categoryDeck.map { it.article.publisherName.trim().lowercase() }
+        .filter { it.isNotBlank() }.distinct().size
+    val visibleDeck = if (selectedCategory == "Instagram" || publisherCount >= 2) {
         interleavePublishers(categoryDeck)
-    } else {
-        emptyList()
-    }
+    } else emptyList()
     val categories = listOf("RSS", "Instagram")
-    var displayedArticleId by remember(selectedCategory) { mutableStateOf<String?>(null) }
-    val topItem = filteredDeck.firstOrNull { it.article.id == displayedArticleId }
-        ?: filteredDeck.firstOrNull()
-    if (topItem == null) {
-        Box(
-            modifier = modifier.fillMaxSize().background(
-                mutedAnimatedGradient()
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    categories.forEach { category ->
-                        Column(
-                            modifier = Modifier.weight(1f).clickable { selectedCategory = category }
-                                .padding(horizontal = 2.dp, vertical = 9.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                category,
-                                color = Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                            )
-                            Spacer(Modifier.size(6.dp))
-                            if (selectedCategory == category) {
-                                Box(Modifier.width(30.dp).height(2.dp).background(Color.White, CircleShape))
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "No $selectedCategory stories available",
-                    color = Color.White,
-                    fontSize = 16.sp
-                )
-                Text(
-                    if (selectedCategory == "Instagram") {
-                        "Instagram posts need an Instagram-compatible feed to be connected in Sources"
-                    } else {
-                        "Stories will appear when at least two different publishers have articles. Your existing stories are being kept."
-                    },
-                    color = Color.White.copy(alpha = 0.75f),
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
-                Spacer(Modifier.weight(1f))
 
-            }
-        }
-        return
-    }
-    LaunchedEffect(topItem.article.id) {
-        displayedArticleId = topItem.article.id
-    }
-    val context = LocalContext.current
-
-    // Fetch the next three card images into Coil's cache before the user swipes to them.
-    LaunchedEffect(topItem.article.id, filteredDeck) {
-        filteredDeck.drop(1).take(3)
-            .mapNotNull { it.article.imageUrl?.takeIf(String::isNotBlank) }
-            .distinct()
-            .forEach { url ->
-                context.imageLoader.enqueue(
-                    ImageRequest.Builder(context)
-                        .data(url)
-                        .build()
-                )
-            }
-    }
-
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val screenWidthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
-    val swipeThresholdPx = screenWidthPx * 0.28f
-    val offsetX = remember(topItem.article.id) { Animatable(0f) }
-    var isAnimatingOut by remember(topItem.article.id) { mutableStateOf(false) }
-    var isInfoPanelOpen by remember { mutableStateOf(false) }
-
-    LaunchedEffect(topItem.article.id) {
-        offsetX.snapTo(0f)
-        isAnimatingOut = false
-    }
-
-    fun triggerSwipe(liked: Boolean) {
-        if (isAnimatingOut) return
-        isAnimatingOut = true
-        scope.launch {
-            offsetX.animateTo(
-                targetValue = if (liked) -screenWidthPx * 1.35f else screenWidthPx * 1.35f,
-                animationSpec = tween(230)
-            )
-            onSwipe(topItem.article, liked)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-            .rotate((offsetX.value / screenWidthPx) * 5f)
-            .pointerInput(topItem.article.id) {
-                detectHorizontalDragGestures(
-                    onDragEnd = {
-                        if (isAnimatingOut) return@detectHorizontalDragGestures
-                        when {
-                            offsetX.value > swipeThresholdPx -> triggerSwipe(false)
-                            offsetX.value < -swipeThresholdPx -> triggerSwipe(true)
-                            else -> scope.launch {
-                                offsetX.animateTo(
-                                    0f,
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                                        stiffness = Spring.StiffnessMedium
-                                    )
-                                )
-                            }
-                        }
-                    },
-                    onDragCancel = {
-                        if (!isAnimatingOut) scope.launch { offsetX.animateTo(0f) }
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        if (!isAnimatingOut) {
-                            change.consume()
-                            scope.launch { offsetX.snapTo(offsetX.value + dragAmount) }
-                        }
-                    }
-                )
-            }
-    ) {
-        FullScreenArticleArtwork(ranked = topItem, onClick = { onOpenDetails(topItem) })
-
-        // Contrast gradients preserve legibility over both bright and dark photographs.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.48f),
-                        0.16f to Color.Transparent,
-                        0.58f to Color.Transparent,
-                        0.76f to Color.Black.copy(alpha = 0.48f),
-                        1f to Color.Black.copy(alpha = 0.94f)
-                    )
-                )
-        )
-
-        AnimatedVisibility(
-            visible = isInfoPanelOpen,
-            enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(240)),
-            exit = slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(200)),
-            modifier = Modifier.align(Alignment.CenterStart)
-        ) {
-            Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(1.dp),
-                modifier = Modifier
-                    .fillMaxWidth(0.78f)
-                    .fillMaxHeight(0.34f)
-                    .clip(RoundedCornerShape(1.dp))
-            ) {
-                Box {
-                    if (!topItem.article.imageUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = topItem.article.imageUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize().blur(26.dp)
-                        )
-                    } else {
-                        Box(
-                            Modifier.fillMaxSize().background(
-                                Brush.verticalGradient(
-                                    0.0f to Color(0xFF5D7079),
-                                    0.48f to Color(0xFF55534A),
-                                    1.0f to Color(0xFF342F27)
-                                )
-                            ).blur(26.dp)
-                        )
-                    }
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(
-                                if (headerStatus.startsWith("Curating with Gemma")) {
-                                    Color.Black.copy(alpha = 0.50f)
-                                } else {
-                                    Color.Transparent
-                                }
-                            )
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("Oddly: Gives me News that I want to read", color = Color.White, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
-                        Text(headerStatus, color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp)
-                        if (isSyncingFeeds) LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(), color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.20f)
-                        )
-                        Text("Refresh stories  ↻", color = Color.White, fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.clickable { onSyncFeeds(); isInfoPanelOpen = false }
-                                .padding(top = 3.dp))
-                    }
-                }
-            }
-        }
-
+    Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
         Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
             categories.forEach { category ->
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { selectedCategory = category }
-                        .padding(horizontal = 2.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f).clickable { selectedCategory = category }
+                        .padding(vertical = 5.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(
-                        text = category,
-                        color = Color.White.copy(alpha = if (selectedCategory == category) 1f else 0.82f),
-                        fontSize = 11.sp,
+                    Text(category, color = Color.White,
                         fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        fontSize = 12.sp)
+                    Spacer(Modifier.size(5.dp))
+                    if (selectedCategory == category) Box(
+                        Modifier.width(30.dp).height(2.dp).background(Color.White, CircleShape)
                     )
-                    Spacer(Modifier.size(7.dp))
-                    if (selectedCategory == category) {
-                        Box(
-                            Modifier
-                                .width(30.dp)
-                                .height(2.dp)
-                                .background(Color.White, CircleShape)
-                        )
-                    }
                 }
             }
         }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 9.dp)
-                .padding(top = 34.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            RailAction(
-                icon = Icons.Outlined.Menu,
-                contentDescription = "Load stories",
-                onClick = { isInfoPanelOpen = !isInfoPanelOpen }
-            )
-            RailAction(
-                icon = if (topItem.article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                contentDescription = if (topItem.article.isSaved) "Remove bookmark" else "Bookmark article",
-                onClick = { onToggleSave(topItem.article) }
-            )
+            Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories · scroll to browse",
+                color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+            Text("↻ Refresh", color = Color.White, fontSize = 12.sp,
+                modifier = Modifier.clickable { onSyncFeeds() })
         }
+        if (visibleDeck.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    if (selectedCategory == "Instagram") "Connect an Instagram-compatible feed in Sources"
+                    else "Stories appear when at least two different publishers have articles. Your stored stories are kept.",
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(28.dp)
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
+            ) {
+                items(visibleDeck, key = { it.article.id }) { item ->
+                    ArticleFeedCard(
+                        ranked = item,
+                        onSwipe = onSwipe,
+                        onOpen = { onOpenDetails(item) },
+                        onToggleSave = onToggleSave
+                    )
+                }
+            }
+        }
+    }
+}
 
+@Composable
+private fun ArticleFeedCard(
+    ranked: RankedArticle,
+    onSwipe: (ArticleEntity, Boolean) -> Unit,
+    onOpen: () -> Unit,
+    onToggleSave: (ArticleEntity) -> Unit
+) {
+    val article = ranked.article
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val widthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val threshold = widthPx * 0.28f
+    val x = remember(article.id) { Animatable(0f) }
+    var swiping by remember(article.id) { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().height(620.dp)
+            .offset { IntOffset(x.value.roundToInt(), 0) }
+            .rotate((x.value / widthPx) * 5f)
+            .clip(RoundedCornerShape(2.dp))
+            .pointerInput(article.id, article.swipeState) {
+                if (article.swipeState != ArticleEntity.SWIPE_LIKED) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (swiping) return@detectHorizontalDragGestures
+                            when {
+                                x.value > threshold -> {
+                                    swiping = true
+                                    scope.launch {
+                                        x.animateTo(widthPx * 1.3f, tween(220))
+                                        onSwipe(article, false)
+                                    }
+                                }
+                                x.value < -threshold -> {
+                                    swiping = true
+                                    scope.launch {
+                                        x.animateTo(-widthPx * 1.3f, tween(220))
+                                        onSwipe(article, true)
+                                        x.snapTo(0f)
+                                        swiping = false
+                                    }
+                                }
+                                else -> scope.launch { x.animateTo(0f, spring()) }
+                            }
+                        },
+                        onDragCancel = { if (!swiping) scope.launch { x.animateTo(0f) } },
+                        onHorizontalDrag = { change, amount ->
+                            if (!swiping) {
+                                change.consume()
+                                scope.launch { x.snapTo(x.value + amount) }
+                            }
+                        }
+                    )
+                }
+            }
+    ) {
+        FullScreenArticleArtwork(ranked, onOpen)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Color.Black.copy(alpha = 0.35f),
+            0.55f to Color.Transparent,
+            1f to Color.Black.copy(alpha = 0.92f)
+        )))
+        RailAction(
+            icon = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+            contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
+            onClick = { onToggleSave(article) },
+            tint = Color.White
+        )
         Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth(0.84f)
-                .clickable { onOpenDetails(topItem) }
-                .padding(start = 18.dp, end = 8.dp, bottom = 82.dp),
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().clickable(onClick = onOpen)
+                .padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            Text(article.title, color = Color.White, fontSize = 22.sp, lineHeight = 27.sp,
+                fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            Text(article.publisherName, color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
             Text(
-                text = topItem.article.title,
-                color = Color.White,
-                fontSize = 23.sp,
-                lineHeight = 28.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = topItem.article.publisherName,
-                color = Color.White.copy(alpha = 0.88f),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                if (article.swipeState == ArticleEntity.SWIPE_LIKED) "ODDLY GOOD · STILL IN YOUR FEED"
+                else "Swipe right: really good     Swipe left: not for me",
+                color = if (article.swipeState == ArticleEntity.SWIPE_LIKED) LikeGreen else Color.White.copy(alpha = 0.8f),
+                fontSize = 10.sp
             )
         }
-
-
-
-        if (abs(offsetX.value) > 28f) {
-            val isRight = offsetX.value < 0f
+        if (abs(x.value) > 28f) {
+            val liked = x.value < 0f
             Surface(
-                modifier = Modifier
-                    .align(if (isRight) Alignment.TopStart else Alignment.TopEnd)
-                    .padding(28.dp)
-                    .rotate(if (isRight) -12f else 12f)
-                    .alpha((abs(offsetX.value) / (swipeThresholdPx * 0.8f)).coerceIn(0f, 1f)),
-                color = (if (isRight) LikeGreen else DislikeCrimson).copy(alpha = 0.18f),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(1.dp),
-                border = BorderStroke(2.dp, if (isRight) LikeGreen else DislikeCrimson)
+                Modifier.align(if (liked) Alignment.TopStart else Alignment.TopEnd)
+                    .padding(22.dp).rotate(if (liked) -12f else 12f)
+                    .alpha((abs(x.value) / (threshold * 0.8f)).coerceIn(0f, 1f)),
+                color = (if (liked) LikeGreen else DislikeCrimson).copy(alpha = 0.18f),
+                shape = RoundedCornerShape(1.dp),
+                border = BorderStroke(2.dp, if (liked) LikeGreen else DislikeCrimson)
             ) {
-                Text(
-                    if (isRight) "ODDLY GOOD" else "NOT FOR ME",
-                    color = if (isRight) LikeGreen else DislikeCrimson,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                )
+                Text(if (liked) "ODDLY GOOD" else "NOT FOR ME",
+                    color = if (liked) LikeGreen else DislikeCrimson,
+                    fontWeight = FontWeight.Black, modifier = Modifier.padding(12.dp))
             }
         }
     }
