@@ -59,7 +59,7 @@ private fun LivingGradientBackground(): Brush {
         initialValue = 0f,
         targetValue = 4f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 20000, easing = LinearEasing),
+            animation = tween(durationMillis = 6667, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "gradientCycle"
