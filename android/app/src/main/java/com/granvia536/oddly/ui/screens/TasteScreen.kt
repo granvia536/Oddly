@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AlertDialog
@@ -25,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -52,9 +54,11 @@ fun TasteScreen(
     weights: List<PreferenceWeightEntity>,
     history: List<SwipeHistoryEntity>,
     onResetPreferences: () -> Unit,
+    onDeletePreference: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
+    var preferencePendingDeletion by remember { mutableStateOf<PreferenceWeightEntity?>(null) }
 
     val subjectWeights = remember(weights) {
         weights.filter { it.dimension == PreferenceWeightEntity.DIM_SUBJECT }
@@ -130,7 +134,8 @@ fun TasteScreen(
                 TasteDimensionCard(
                     title = "Subjects & Curiosities",
                     subtitle = "One dislike never permanently bans a topic",
-                    items = subjectWeights.take(10)
+                    items = subjectWeights,
+                    onDeletePreference = { preferencePendingDeletion = it }
                 )
             }
 
@@ -138,7 +143,8 @@ fun TasteScreen(
                 TasteDimensionCard(
                     title = "Editorial Tone & Humour",
                     subtitle = "How you like your stories told",
-                    items = toneAndHumourWeights.take(10)
+                    items = toneAndHumourWeights,
+                    onDeletePreference = { preferencePendingDeletion = it }
                 )
             }
 
@@ -147,7 +153,8 @@ fun TasteScreen(
                     TasteDimensionCard(
                         title = "Subject × Tone Nuance",
                         subtitle = "Distinguishes witty vs serious takes on the same subject",
-                        items = pairWeights
+                        items = pairWeights,
+                        onDeletePreference = { preferencePendingDeletion = it }
                     )
                 }
             }
@@ -203,6 +210,24 @@ fun TasteScreen(
         }
     }
 
+    if (preferencePendingDeletion != null) {
+        val pending = preferencePendingDeletion!!
+        AlertDialog(
+            onDismissRequest = { preferencePendingDeletion = null },
+            title = { Text("Remove this taste?") },
+            text = { Text("Remove ‘${pending.label}’ from your learned taste profile? This deletes only this preference, not your swipe history or saved stories.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeletePreference(pending.key)
+                    preferencePendingDeletion = null
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { preferencePendingDeletion = null }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
@@ -233,7 +258,8 @@ fun TasteScreen(
 private fun TasteDimensionCard(
     title: String,
     subtitle: String,
-    items: List<PreferenceWeightEntity>
+    items: List<PreferenceWeightEntity>,
+    onDeletePreference: (PreferenceWeightEntity) -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(1.dp),
@@ -268,10 +294,12 @@ private fun TasteDimensionCard(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = pref.label,
+                                modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
@@ -280,6 +308,17 @@ private fun TasteDimensionCard(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = barColor
                             )
+                            IconButton(
+                                onClick = { onDeletePreference(pref) },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Remove ${pref.label} from learned tastes",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                         Box(
                             modifier = Modifier
