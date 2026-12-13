@@ -100,6 +100,8 @@ interface ArticleDao {
         license: String,
         pageUrl: String
     )
+    @Query("UPDATE articles SET imageUrl = NULL WHERE id = :articleId AND imageUrl = :sourceImageUrl")
+    suspend fun clearFailedPublisherImage(articleId: String, sourceImageUrl: String)
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     fun observePendingAiCount(): Flow<Int>
@@ -116,6 +118,7 @@ interface ArticleDao {
         WHERE imageUrl IS NOT NULL
           AND aiProcessed = 1
           AND aiExcluded = 0
+          AND imageUrl NOT LIKE 'http%'
           AND swipeState != -1
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
