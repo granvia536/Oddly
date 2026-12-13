@@ -90,6 +90,7 @@ import com.granvia536.oddly.domain.learning.RankedArticle
 import com.granvia536.oddly.ui.theme.DislikeCrimson
 import com.granvia536.oddly.ui.theme.LikeGreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -157,6 +158,7 @@ fun SwipeDeck(
     modifier: Modifier = Modifier
 ) {
     val sourceById = remember(sources) { sources.associateBy { it.id } }
+    val context = LocalContext.current
     val eligibleDeck = remember(deck, sourceById) {
         deck.filter { item ->
             val source = sourceById[item.article.publisherId]
@@ -185,6 +187,26 @@ fun SwipeDeck(
 
     val eligibleById = remember(eligibleDeck) { eligibleDeck.associateBy { it.article.id } }
     val orderedDeck = articleIdsInFeedOrder.mapNotNull { eligibleById[it] }
+
+    // Warm Coil's memory/disk cache for the next three cards while the current
+    // story is on screen, reducing the delay when the user scrolls.
+    LaunchedEffect(listState, eligibleDeck, articleIdsInFeedOrder.size) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .distinctUntilChanged()
+            .collect { firstVisibleIndex ->
+                orderedDeck.drop(firstVisibleIndex + 1).take(3).forEach { nextStory ->
+                    val imageUrl = nextStory.article.imageUrl
+                    if (!imageUrl.isNullOrBlank()) {
+                        context.imageLoader.enqueue(
+                            ImageRequest.Builder(context)
+                                .data(imageUrl)
+                                .size(720, 1280)
+                                .build()
+                        )
+                    }
+                }
+            }
+    }
     val visibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
     val listState = rememberLazyListState()
     var refreshRequestedAtEnd by remember { mutableStateOf(false) }
