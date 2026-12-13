@@ -92,17 +92,17 @@ private fun interleavePublishers(deck: List<RankedArticle>): List<RankedArticle>
 
     val remaining = deck.toMutableList()
     val result = ArrayList<RankedArticle>(deck.size)
-    var previousPublisherId: String? = null
+    var previousPublisher: String? = null
 
     while (remaining.isNotEmpty()) {
         val nextIndex = remaining.indexOfFirst {
-            it.article.publisherId != previousPublisherId
+            it.article.publisherName != previousPublisher
         }.let { index ->
             if (index >= 0) index else 0
         }
         val next = remaining.removeAt(nextIndex)
         result += next
-        previousPublisherId = next.article.publisherId
+        previousPublisher = next.article.publisherName
     }
 
     return result
@@ -154,12 +154,22 @@ fun SwipeDeck(
             else -> "RSS"
         }
     }
-    // Keep publishers mixed in the visible deck. At each position, choose the
-    // highest-ranked remaining story whose publisher differs from the previous one.
-    // The order of stories from each individual publisher is preserved.
-    val filteredDeck = interleavePublishers(
-        deck.filter { sourceCategory(it.article) == selectedCategory }
-    )
+    // Keep publishers mixed in the visible deck. Treat different feeds from the
+    // same publisher as one publisher, using the name shown on the article card.
+    val categoryDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
+    val distinctPublisherCount = categoryDeck
+        .map { it.article.publisherName.trim().lowercase() }
+        .filter { it.isNotBlank() }
+        .distinct()
+        .size
+
+    // Articles remain in the database with swipeState = 0 while we wait for
+    // another publisher. They become eligible automatically when one arrives.
+    val filteredDeck = if (distinctPublisherCount >= 2) {
+        interleavePublishers(categoryDeck)
+    } else {
+        emptyList()
+    }
     val categories = listOf("RSS", "Instagram")
     var displayedArticleId by remember(selectedCategory) { mutableStateOf<String?>(null) }
     val topItem = filteredDeck.firstOrNull { it.article.id == displayedArticleId }
@@ -208,7 +218,11 @@ fun SwipeDeck(
                     fontSize = 16.sp
                 )
                 Text(
-                    if (selectedCategory == "Instagram") "Instagram posts need an Instagram-compatible feed to be connected in Sources" else "Add or enable $selectedCategory sources in Sources",
+                    if (selectedCategory == "Instagram") {
+                        "Instagram posts need an Instagram-compatible feed to be connected in Sources"
+                    } else {
+                        "Stories will appear when at least two different publishers have articles. Your existing stories are being kept."
+                    },
                     color = Color.White.copy(alpha = 0.75f),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(top = 8.dp)
