@@ -83,10 +83,10 @@ class ArticleAnalyzer(
 
                     // Classify from the headline alone. The feed summary and full article
                     // are not needed to identify the subject or create image-search keywords.
-                    val lowerText = article.title.lowercase()
-                    val matchedCustom = customKeywords.firstOrNull { lowerText.contains(it) }
+                    val filterText = "${article.title} ${article.description}".lowercase()
+                    val matchedCustom = customKeywords.firstOrNull { filterText.contains(it) }
                     val politicalMatch = if (settings.excludePoliticsAndElections) {
-                        POLITICAL_BLOCK_PATTERN.find(lowerText)?.value
+                        POLITICAL_BLOCK_PATTERN.find(filterText)?.value
                     } else null
 
                     if (politicalMatch != null) {
