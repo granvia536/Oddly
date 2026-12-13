@@ -13,6 +13,8 @@ import com.granvia536.oddly.data.db.SwipeHistoryDao
 import com.granvia536.oddly.data.db.SwipeHistoryEntity
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class LocalTasteBackup(
     private val context: Context,
@@ -25,7 +27,7 @@ class LocalTasteBackup(
         private const val RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
     }
 
-    fun save(): Result<Unit> = runCatching {
+    suspend fun save(): Result<Unit> = withContext(Dispatchers.IO) { runCatching {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "Automatic local backup requires Android 10 or later."
         }
@@ -101,7 +103,7 @@ class LocalTasteBackup(
         }
     }
 
-    suspend fun restore(uri: Uri): Result<Int> = runCatching {
+    suspend fun restore(uri: Uri): Result<Int> = withContext(Dispatchers.IO) { runCatching {
         val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
             it.readText()
         } ?: error("Could not open the selected backup.")
@@ -160,5 +162,5 @@ class LocalTasteBackup(
             matchedStories++
         }
         restoredWeights.size + matchedStories
-    }
+    } }
 }
