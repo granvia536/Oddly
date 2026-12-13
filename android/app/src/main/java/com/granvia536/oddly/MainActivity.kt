@@ -159,6 +159,14 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
         }
     }
 
+    val tasteBackupPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.loadTasteBackup(uri)
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.snackbarMessages.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -273,6 +281,11 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onImportLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
                     onDeleteModel = viewModel::deleteModel,
                     onRunSelfTest = viewModel::runAiSelfTest,
+                    onSetSaveTasteBackupLocally = viewModel::setSaveTasteBackupLocally,
+                    onSaveTasteBackup = viewModel::saveTasteBackupNow,
+                    onLoadTasteBackup = {
+                        tasteBackupPickerLauncher.launch(arrayOf("application/json", "text/*"))
+                    },
                     modifier = contentModifier
                 )
             }
