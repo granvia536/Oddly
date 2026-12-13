@@ -5,6 +5,11 @@ import java.io.File
 import java.io.FileOutputStream
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -21,62 +26,62 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
     private val imageDirectory = File(context.applicationContext.filesDir, "article_images").apply { mkdirs() }
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
         val articles = articleDao.getArticlesNeedingImages(limit)
-        var added = 0
-
-        for (article in articles) {
-            val candidates = mutableListOf<CommonsImage>()
-
-            // Specific fallback for the rare Abe's angelfish story.
-            if (article.title.contains("Centropyge abei", ignoreCase = true) ||
-                article.title.contains("Abe", ignoreCase = true) && article.title.contains("angelfish", ignoreCase = true)
-            ) {
-                candidates.add(
-                    CommonsImage(
-                        "https://fishbase.se/images/species/Ceabe_u0.jpg",
-                        "K. Stender / FishBase",
-                        "FishBase photo; see source page",
-                        "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei",
-                        1000
-                    )
-                )
-            }
-
-            val terms = article.imageSearchTerms.ifBlank {
-                listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty())
-                    .filter { it.isNotBlank() }.joinToString(" ")
-            }.take(160)
-
-            // Search Google Images first for every article that has no saved image.
-            if (terms.isNotBlank()) {
-                runCatching { searchGoogleImages(terms, article.title) }.getOrNull()?.let(candidates::addAll)
-            }
-
-            // If Google is temporarily unavailable, use the image embedded in the publisher's article.
-            runCatching { findArticlePageImage(article.url) }.getOrNull()?.let(candidates::add)
-
-            // Last fallback: the existing independent image search.
-            if (terms.isNotBlank()) {
-                runCatching { searchDuckDuckGoImages(terms, article.title) }.getOrNull()?.let(candidates::add)
-            }
-
-            var saved = false
-            for (candidate in candidates.distinctBy { it.imageUrl }) {
-                val localUri = runCatching { downloadImageToAppStorage(article.id, candidate.imageUrl) }.getOrNull()
-                    ?: continue
-                articleDao.updateArticleImage(
-                    article.id,
-                    localUri,
-                    candidate.credit ?: "Image search result",
-                    candidate.license.ifBlank { "Image source; rights not verified" },
-                    candidate.pageUrl
-                )
-                added++
-                saved = true
-                break
-            }
-            if (!saved) continue
+        val semaphore = Semaphore(3)
+        coroutineScope {
+            articles.map { article ->
+                async {
+                    semaphore.withPermit { fillImageForArticle(article) }
+                }
+            }.awaitAll().sum()
         }
-        added
+    }
+
+    private suspend fun fillImageForArticle(article: com.granvia536.oddly.data.db.ArticleEntity): Int {
+        val candidates = mutableListOf<CommonsImage>()
+
+        // Specific fallback for the rare Abe's angelfish story.
+        if (article.title.contains("Centropyge abei", ignoreCase = true) ||
+            article.title.contains("Abe", ignoreCase = true) && article.title.contains("angelfish", ignoreCase = true)
+        ) {
+            candidates.add(
+                CommonsImage(
+                    "https://fishbase.se/images/species/Ceabe_u0.jpg",
+                    "K. Stender / FishBase",
+                    "FishBase photo; see source page",
+                    "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei",
+                    1000
+                )
+            )
+        }
+
+        val terms = article.imageSearchTerms.ifBlank {
+            listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty())
+                .filter { it.isNotBlank() }.joinToString(" ")
+        }.take(160)
+
+        // Search and download independently for a small number of articles at once.
+        if (terms.isNotBlank()) {
+            runCatching { searchGoogleImages(terms, article.title) }.getOrNull()?.let(candidates::addAll)
+        }
+        runCatching { findArticlePageImage(article.url) }.getOrNull()?.let(candidates::add)
+        if (terms.isNotBlank()) {
+            runCatching { searchDuckDuckGoImages(terms, article.title) }.getOrNull()?.let(candidates::add)
+        }
+
+        for (candidate in candidates.distinctBy { it.imageUrl }) {
+            val localUri = runCatching {
+                downloadImageToAppStorage(article.id, candidate.imageUrl)
+            }.getOrNull() ?: continue
+            articleDao.updateArticleImage(
+                article.id,
+                localUri,
+                candidate.credit ?: "Image search result",
+                candidate.license.ifBlank { "Image source; rights not verified" },
+                candidate.pageUrl
+            )
+            return 1
+        }
+        return 0
     }
 
     private fun searchGoogleImages(query: String, articleTitle: String): List<CommonsImage> {
