@@ -62,17 +62,20 @@ class FeedCollector(
                 val parsedItems = RssFeedParser.parse(xml, now)
                 val candidateItems = parsedItems.take(MAX_ARTICLES_PER_FEED)
                     .filterNot { it.canonicalUrl in knownUrls }
+                // Validate at least one current article even when the feed contains no new URLs,
+                // so a source that has become unreadable is still removed.
+                val validationItems = candidateItems.ifEmpty { parsedItems.take(1) }
 
                 // Only store stories whose complete article body Oddly can actually extract.
                 // This prevents headline-only, preview-only and blocked publisher pages entering Discover.
-                val readableItems = candidateItems.mapNotNull { item ->
+                val readableValidationItems = validationItems.mapNotNull { item ->
                     runCatching {
                         articleReaderRepository.fetchArticleText(item.url)
                         item
                     }.getOrNull()
                 }
 
-                if (candidateItems.isNotEmpty() && readableItems.isEmpty()) {
+                if (validationItems.isNotEmpty() && readableValidationItems.isEmpty()) {
                     feedSourceDao.setEnabled(source.id, false)
                     feedSourceDao.updateFetchStatus(
                         sourceId = source.id,
@@ -84,6 +87,11 @@ class FeedCollector(
                     continue
                 }
 
+                val readableItems = if (candidateItems.isEmpty()) {
+                    emptyList()
+                } else {
+                    readableValidationItems
+                }
                 val newEntities = mutableListOf<ArticleEntity>()
 
                 for (item in readableItems) {
