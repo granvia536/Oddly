@@ -220,8 +220,8 @@ interface FeedSourceDao {
     @Query("UPDATE feed_sources SET enabled = :enabled WHERE id = :sourceId")
     suspend fun setEnabled(sourceId: String, enabled: Boolean)
 
-    @Query("UPDATE feed_sources SET enabled = 1 WHERE enabled = 0 AND lastStatus = 'UNREADABLE'")
-    suspend fun reenableSourcesDisabledByFullTextGate()
+    @Query("DELETE FROM feed_sources WHERE enabled = 0 OR lastStatus = 'UNREADABLE'")
+    suspend fun deletePreviouslyDisabledSources()
 
     @Query("""
         UPDATE feed_sources SET enabled = 0
