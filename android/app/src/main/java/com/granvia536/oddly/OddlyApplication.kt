@@ -149,6 +149,14 @@ class OddlyApplication : Application() {
                 migrationPrefs.edit().putBoolean("politics_free_general_sources_v2", true).apply()
             }
 
+            // One-time migration: sources previously disabled only because their
+            // article pages blocked full-text extraction can now be read from RSS.
+            if (!migrationPrefs.getBoolean("rss_headline_ingestion_v1", false)) {
+                container.database.feedSourceDao().reenableSourcesDisabledByFullTextGate()
+                migrationPrefs.edit().putBoolean("rss_headline_ingestion_v1", true).apply()
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            }
+
             // Reclassify existing stories with the expanded Spanish/Catalan politics filter.
             if (!migrationPrefs.getBoolean("politics_filter_reanalysis_v2", false)) {
                 container.database.articleDao().markAllForReanalysis()
