@@ -144,6 +144,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        viewModelScope.launch {
+            container.feedCollector.ensureDefaultSourcesSeeded()
+        }
         WorkManager.getInstance(app)
             .getWorkInfosForUniqueWorkLiveData("oddly_immediate_feed_sync")
             .observeForever(immediateWorkObserver)
