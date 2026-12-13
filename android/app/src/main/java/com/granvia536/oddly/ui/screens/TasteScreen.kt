@@ -54,11 +54,11 @@ fun TasteScreen(
     weights: List<PreferenceWeightEntity>,
     history: List<SwipeHistoryEntity>,
     onResetPreferences: () -> Unit,
-    onDeletePreference: (String) -> Unit,
+    onDeleteSwipe: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
-    var preferencePendingDeletion by remember { mutableStateOf<PreferenceWeightEntity?>(null) }
+    var swipePendingDeletion by remember { mutableStateOf<SwipeHistoryEntity?>(null) }
 
     val subjectWeights = remember(weights) {
         weights.filter { it.dimension == PreferenceWeightEntity.DIM_SUBJECT }
@@ -133,8 +133,7 @@ fun TasteScreen(
                 TasteDimensionCard(
                     title = "Subjects & Curiosities",
                     subtitle = "One dislike never permanently bans a topic",
-                    items = subjectWeights,
-                    onDeletePreference = { preferencePendingDeletion = it }
+                    items = subjectWeights
                 )
             }
 
@@ -142,8 +141,7 @@ fun TasteScreen(
                 TasteDimensionCard(
                     title = "Editorial Tone & Humour",
                     subtitle = "How you like your stories told",
-                    items = toneAndHumourWeights,
-                    onDeletePreference = { preferencePendingDeletion = it }
+                    items = toneAndHumourWeights
                 )
             }
 
@@ -152,8 +150,7 @@ fun TasteScreen(
                     TasteDimensionCard(
                         title = "Subject × Tone Nuance",
                         subtitle = "Distinguishes witty vs serious takes on the same subject",
-                        items = pairWeights,
-                        onDeletePreference = { preferencePendingDeletion = it }
+                        items = pairWeights
                     )
                 }
             }
@@ -202,6 +199,17 @@ fun TasteScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            IconButton(
+                                onClick = { swipePendingDeletion = entry },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Delete,
+                                    contentDescription = "Remove this individual swipe",
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -209,20 +217,22 @@ fun TasteScreen(
         }
     }
 
-    if (preferencePendingDeletion != null) {
-        val pending = preferencePendingDeletion!!
+    if (swipePendingDeletion != null) {
+        val pending = swipePendingDeletion!!
         AlertDialog(
-            onDismissRequest = { preferencePendingDeletion = null },
-            title = { Text("Remove this taste?") },
-            text = { Text("Remove ‘${pending.label}’ from your learned taste profile? This deletes only this preference, not your swipe history or saved stories.") },
+            onDismissRequest = { swipePendingDeletion = null },
+            title = { Text("Remove this individual swipe?") },
+            text = {
+                Text("This removes only ‘${pending.articleTitle}’ from your swipe history and recalculates your learned tastes without it. Your other Quirky likes and other swipe ratings are kept.")
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    onDeletePreference(pending.key)
-                    preferencePendingDeletion = null
+                    onDeleteSwipe(pending.id)
+                    swipePendingDeletion = null
                 }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { preferencePendingDeletion = null }) { Text("Cancel") }
+                TextButton(onClick = { swipePendingDeletion = null }) { Text("Cancel") }
             }
         )
     }
@@ -257,8 +267,7 @@ fun TasteScreen(
 private fun TasteDimensionCard(
     title: String,
     subtitle: String,
-    items: List<PreferenceWeightEntity>,
-    onDeletePreference: (PreferenceWeightEntity) -> Unit
+    items: List<PreferenceWeightEntity>
 ) {
     Card(
         shape = RoundedCornerShape(1.dp),
@@ -307,17 +316,6 @@ private fun TasteDimensionCard(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = barColor
                             )
-                            IconButton(
-                                onClick = { onDeletePreference(pref) },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = "Remove ${pref.label} from learned tastes",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                         Box(
                             modifier = Modifier
