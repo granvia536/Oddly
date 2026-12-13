@@ -335,7 +335,7 @@ fun SwipeDeck(
                             .padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Oddly", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text("Oddly: Gives me News that I want to read", color = Color.White, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold)
                         Text(headerStatus, color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp)
                         if (isSyncingFeeds) LinearProgressIndicator(
                             modifier = Modifier.fillMaxWidth(), color = Color.White,
