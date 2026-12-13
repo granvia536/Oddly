@@ -58,6 +58,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -168,7 +170,12 @@ fun SwipeDeck(
     }
     val publisherCount = eligibleDeck.map { it.article.publisherName.trim().lowercase() }
         .filter { it.isNotBlank() }.distinct().size
-    val articleIdsInFeedOrder = remember { mutableStateListOf<String>() }
+    val articleIdsInFeedOrder = rememberSaveable(
+        saver = listSaver(
+            save = { state -> state.toList() },
+            restore = { restored -> mutableStateListOf<String>().apply { addAll(restored) } }
+        )
+    ) { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
 
     // Keep the existing reel in place. Newly curated stories are appended after
@@ -209,8 +216,8 @@ fun SwipeDeck(
             }
     }
     val visibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
-    var refreshRequestedAtEnd by remember { mutableStateOf(false) }
-    var lastDeckSize by remember { mutableStateOf(visibleDeck.size) }
+    var refreshRequestedAtEnd by rememberSaveable { mutableStateOf(false) }
+    var lastDeckSize by rememberSaveable { mutableStateOf(visibleDeck.size) }
     val refreshTransition = rememberInfiniteTransition(label = "refreshIcon")
     val refreshRotation by refreshTransition.animateFloat(
         initialValue = 0f,

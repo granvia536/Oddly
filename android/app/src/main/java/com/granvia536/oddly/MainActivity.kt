@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.clickable
@@ -160,6 +161,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(OddlyTab.DISCOVER) }
+    val tabStateHolder = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
 
     val modelPickerLauncher = rememberLauncherForActivityResult(
@@ -224,6 +226,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             }
         ) { innerPadding ->
             val contentModifier = Modifier.padding(innerPadding)
+            tabStateHolder.SaveableStateProvider(currentTab.name) {
             when (currentTab) {
                 OddlyTab.DISCOVER -> DiscoverScreen(
                     deck = deck,
@@ -300,6 +303,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     },
                     modifier = contentModifier
                 )
+            }
             }
         }
         }
