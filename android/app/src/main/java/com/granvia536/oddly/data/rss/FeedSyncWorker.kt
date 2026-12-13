@@ -37,11 +37,7 @@ class FeedSyncWorker(
                     }
                 }
                 // Download publisher-supplied RSS images independently of Gemma.
-                repeat(4) {
-                    if (container.commonsImageRepository.downloadPublisherRssImages(limit = 8) == 0) {
-                        return@repeat
-                    }
-                }
+                container.commonsImageRepository.downloadPublisherRssImages(limit = 32)
                 enqueueCurationContinuation(applicationContext)
                 return Result.success()
             }
