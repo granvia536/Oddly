@@ -57,8 +57,7 @@ class ArticleAnalyzer(
             if (pending.isEmpty()) return@withContext 0
 
             val weights = preferenceWeightDao.getAll()
-            val recentSwipes = articleDao.getRecentSwipedArticles(10)
-            val tasteSummary = buildTasteContextSummary(weights, recentSwipes)
+            val tasteSummary = buildTasteContextSummary(weights)
             val settings = preferences.settings.value
             val exclusionsText = settings.activeExclusionTopics.joinToString("; ")
             val customKeywords = settings.customBlockedKeywords
@@ -190,10 +189,9 @@ class ArticleAnalyzer(
     }
 
     private fun buildTasteContextSummary(
-        weights: List<PreferenceWeightEntity>,
-        recentSwipes: List<ArticleEntity>
+        weights: List<PreferenceWeightEntity>
     ): String {
-        if (weights.isEmpty() && recentSwipes.isEmpty()) {
+        if (weights.isEmpty()) {
             return "No prior user swipes yet."
         }
         val topLikes = weights.filter { it.weight > 0.25f }
