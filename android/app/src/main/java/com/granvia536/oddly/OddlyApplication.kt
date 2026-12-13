@@ -93,6 +93,51 @@ class OddlyApplication : Application() {
                 migrationPrefs.edit().putBoolean("spanish_general_news_sources_disabled_v1", true).apply()
             }
 
+            // Enable every source from the requested gadgets, Xiaomi, Barcelona, Spain and cooking shortlist.
+            // A subsequent full-article validation pass disables any publisher whose articles Oddly cannot extract.
+            if (!migrationPrefs.getBoolean("complete_requested_source_list_v1", false)) {
+                listOf(
+                    "engadget",
+                    "the_verge",
+                    "gizmodo",
+                    "techcrunch",
+                    "wired",
+                    "cnet",
+                    "digital_trends",
+                    "techradar",
+                    "the_gadgeteer",
+                    "xataka",
+                    "xiaomi_time",
+                    "xiaomi_today",
+                    "xiaomi_corporation",
+                    "barcelona_ajuntament",
+                    "elpuntavui_barcelona",
+                    "lavanguardia_catalunya",
+                    "shbarcelona",
+                    "barcelona_navigator",
+                    "eldiario",
+                    "el_mundo_spain",
+                    "elpais_main",
+                    "el_confidencial_spain",
+                    "the_local_spain",
+                    "efe_english",
+                    "serious_eats",
+                    "bon_appetit",
+                    "the_kitchn",
+                    "budget_bytes",
+                    "skinnytaste",
+                    "love_and_lemons",
+                    "cafe_delites",
+                    "epicurious",
+                    "eater",
+                    "tasting_table"
+                ).forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, true)
+                }
+                migrationPrefs.edit().putBoolean("complete_requested_source_list_v1", true).apply()
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            }
+
             // Reclassify existing stories with the expanded Spanish/Catalan politics filter.
             if (!migrationPrefs.getBoolean("politics_filter_reanalysis_v2", false)) {
                 container.database.articleDao().markAllForReanalysis()
