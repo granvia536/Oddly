@@ -39,7 +39,7 @@ class FeedCollector(
 ) {
     companion object {
         private const val MAX_ARTICLES_PER_FEED = 5
-        private const val TARGET_NEW_ARTICLES_PER_SYNC = 15
+        private const val TARGET_NEW_ARTICLES_PER_SYNC = 45
         private const val ARTICLES_PER_INSERT_BATCH = 8
     }
 
