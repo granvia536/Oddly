@@ -198,7 +198,7 @@ fun SwipeDeck(
         }
     }
 
-    Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    Column(modifier = modifier.fillMaxSize().background(mutedAnimatedGradient())) {
         Row(
             Modifier.fillMaxWidth()
                 .background(Color.Black.copy(alpha = 0.28f))
