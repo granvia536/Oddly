@@ -4,15 +4,7 @@ import com.granvia536.oddly.data.db.FeedSourceEntity
 
 object DefaultSources {
     val all: List<FeedSourceEntity> = listOf(
-        FeedSourceEntity(
-            id = "padi_blog",
-            name = "PADI Blog",
-            publisher = "PADI",
-            feedUrl = "https://blog.padi.com/feed",
-            language = "en",
-            categoryHint = "Diving & Marine Life",
-            enabled = true
-        ),
+
         FeedSourceEntity(
             id = "reefbuilders",
             name = "ReefBuilders",
@@ -31,15 +23,7 @@ object DefaultSources {
             categoryHint = "Aquariums & Animals",
             enabled = true
         ),
-        FeedSourceEntity(
-            id = "reefs_com",
-            name = "Reefs.com",
-            publisher = "Reefs.com",
-            feedUrl = "https://reefs.com/feed/",
-            language = "en",
-            categoryHint = "Marine Life & Aquariums",
-            enabled = true
-        ),
+
         FeedSourceEntity(
             id = "engadget",
             name = "Engadget",
@@ -76,15 +60,7 @@ object DefaultSources {
             categoryHint = "Technology & Gadgets",
             enabled = true
         ),
-        FeedSourceEntity(
-            id = "xiaomi_time",
-            name = "XiaomiTime",
-            publisher = "XiaomiTime",
-            feedUrl = "https://ximitime.com/feed/",
-            language = "en",
-            categoryHint = "Xiaomi & HyperOS",
-            enabled = true
-        ),
+
         FeedSourceEntity(
             id = "xiaomi_today",
             name = "XiaomiToday",
@@ -94,15 +70,7 @@ object DefaultSources {
             categoryHint = "Xiaomi & HyperOS",
             enabled = true
         ),
-        FeedSourceEntity(
-            id = "barcelona_ajuntament",
-            name = "Ajuntament de Barcelona",
-            publisher = "Ajuntament de Barcelona",
-            feedUrl = "https://ajuntament.barcelona.cat/premsa/feed/",
-            language = "ca",
-            categoryHint = "Barcelona",
-            enabled = true
-        ),
+
         FeedSourceEntity(
             id = "serious_eats",
             name = "Serious Eats",
@@ -166,28 +134,12 @@ object DefaultSources {
             feedUrl = "https://www.techradar.com/feeds.xml", language = "en",
             categoryHint = "Technology & Gadgets", enabled = true
         ),
-        FeedSourceEntity(
-            id = "the_gadgeteer", name = "The Gadgeteer", publisher = "The Gadgeteer",
-            feedUrl = "https://the-gadgeteer.com/feed/", language = "en",
-            categoryHint = "Technology & Gadgets", enabled = true
-        ),
-        FeedSourceEntity(
-            id = "xiaomi_corporation", name = "Xiaomi Corporation", publisher = "Xiaomi",
-            feedUrl = "https://ir.mi.com/rss-feeds", language = "en",
-            categoryHint = "Xiaomi & Company News", enabled = true
-        ),
+
+
 
         // Additional Barcelona and Spain publishers. Political stories are filtered by article analysis.
-        FeedSourceEntity(
-            id = "shbarcelona", name = "ShBarcelona", publisher = "ShBarcelona",
-            feedUrl = "https://www.shbarcelona.com/blog/en/feed", language = "en",
-            categoryHint = "Barcelona", enabled = true
-        ),
-        FeedSourceEntity(
-            id = "barcelona_navigator", name = "Barcelona Navigator", publisher = "Barcelona Navigator",
-            feedUrl = "https://barcelonanavigator.com/feed", language = "en",
-            categoryHint = "Barcelona", enabled = true
-        ),
+
+
         FeedSourceEntity(
             id = "el_mundo_spain", name = "El Mundo — Spain", publisher = "El Mundo",
             feedUrl = "https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml", language = "es",
@@ -203,11 +155,7 @@ object DefaultSources {
             feedUrl = "https://rss.elconfidencial.com/espana/", language = "es",
             categoryHint = "Spain", enabled = true
         ),
-        FeedSourceEntity(
-            id = "efe_english", name = "EFE — English", publisher = "EFE",
-            feedUrl = "https://www.efe.com/efe/english/4/rss", language = "en",
-            categoryHint = "Spain", enabled = true
-        ),
+
 
         // Spanish and Catalan newspapers remain enabled; politics is filtered per article.
         FeedSourceEntity(
@@ -287,5 +235,15 @@ object DefaultSources {
             feedUrl = "https://www.tastingtable.com/category/news/feed/", language = "en",
             categoryHint = "Cooking & Food", enabled = true
         ),
-    )
+
+        FeedSourceEntity(
+            id = "cracked",
+            name = "Cracked",
+            publisher = "Cracked",
+            feedUrl = "https://www.cracked.com/feeds/articles?limit=35&content_type%5b%5d=article&content_type%5b%5d=blog&content_type%5b%5d=personalexperience&content_type%5b%5d=photoshop&content_type%5b%5d=video&content_type%5b%5d=imageset&content_type%5b%5d=quickfix&full=false",
+            language = "en",
+            categoryHint = "Comedy & Curiosities",
+            enabled = true
+        ),
+    ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time") }
 }
