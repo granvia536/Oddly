@@ -253,6 +253,8 @@ private fun ArticleFeedCard(
                                     scope.launch {
                                         x.animateTo(widthPx * 1.3f, tween(220))
                                         onSwipe(article, true)
+                                        x.snapTo(0f)
+                                        swiping = false
                                     }
                                 }
                                 x.value < -threshold -> {
