@@ -252,14 +252,14 @@ private fun ArticleFeedCard(
                                     swiping = true
                                     scope.launch {
                                         x.animateTo(widthPx * 1.3f, tween(220))
-                                        onSwipe(article, false)
+                                        onSwipe(article, true)
                                     }
                                 }
                                 x.value < -threshold -> {
                                     swiping = true
                                     scope.launch {
                                         x.animateTo(-widthPx * 1.3f, tween(220))
-                                        onSwipe(article, true)
+                                        onSwipe(article, false)
                                         x.snapTo(0f)
                                         swiping = false
                                     }
@@ -306,7 +306,7 @@ private fun ArticleFeedCard(
             )
         }
         if (abs(x.value) > 28f) {
-            val liked = x.value < 0f
+            val liked = x.value > 0f
             Surface(
                 Modifier.align(if (liked) Alignment.TopStart else Alignment.TopEnd)
                     .padding(22.dp).rotate(if (liked) -12f else 12f)
