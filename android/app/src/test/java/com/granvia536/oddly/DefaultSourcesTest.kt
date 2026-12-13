@@ -66,7 +66,9 @@ class DefaultSourcesTest {
     }
 
     @Test
-    fun paywalledDiveMagazineRemainsDisabledByDefault() {
-        assertTrue(DefaultSources.all.first { it.id == "dive_magazine" }.enabled.not())
+    fun previouslyDisabledSourcesAreRemovedFromTheDefaultCatalogue() {
+        val ids = DefaultSources.all.map { it.id }.toSet()
+        assertTrue("DIVE Magazine must not be in the default catalogue", "dive_magazine" !in ids)
+        assertTrue("All remaining default sources must be enabled", DefaultSources.all.all { it.enabled })
     }
 }
