@@ -95,7 +95,7 @@ interface ArticleDao {
         LIMIT :limit
         """
     )
-    fun observeDiscoverCandidates(limit: Int = 120): Flow<List<ArticleEntity>>
+    fun observeDiscoverCandidates(limit: Int = 300): Flow<List<ArticleEntity>>
 
     @Query(
         """
