@@ -75,7 +75,7 @@ interface ArticleDao {
     """)
     suspend fun setPinnedArticleImage(articleId: String, imageUrl: String, credit: String?, license: String, pageUrl: String)
 
-    @Query("SELECT COUNT(*) FROM articles WHERE imageUrl IS NULL AND aiProcessed = 1 AND aiExcluded = 0")
+    @Query("SELECT COUNT(*) FROM articles WHERE (imageUrl IS NULL AND aiProcessed = 1 AND aiExcluded = 0) OR (imageUrl LIKE 'http%' AND imageCredit IS NULL)")
     suspend fun countArticlesNeedingImages(): Int
     @Query("""
         SELECT * FROM articles
