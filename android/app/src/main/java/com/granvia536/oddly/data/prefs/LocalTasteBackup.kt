@@ -1,5 +1,6 @@
 package com.granvia536.oddly.data.prefs
 
+import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -34,6 +35,7 @@ class LocalTasteBackup(
 
     private val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
 
+    @SuppressLint("NewApi")
     suspend fun save(): Result<Unit> = saveMutex.withLock { withContext(Dispatchers.IO) { runCatching {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "Automatic local backup requires Android 10 or later."
