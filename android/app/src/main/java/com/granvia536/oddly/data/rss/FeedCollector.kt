@@ -5,6 +5,7 @@ import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceDao
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
+import com.granvia536.oddly.data.reader.ArticleReaderRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -21,10 +22,11 @@ class FeedCollector(
     private val okHttpClient: OkHttpClient,
     private val articleDao: ArticleDao,
     private val feedSourceDao: FeedSourceDao,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val articleReaderRepository: ArticleReaderRepository
 ) {
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 50
+        private const val MAX_ARTICLES_PER_FEED = 6
     }
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
@@ -58,9 +60,33 @@ class FeedCollector(
             try {
                 val xml = fetchFeedXml(source.feedUrl)
                 val parsedItems = RssFeedParser.parse(xml, now)
+                val candidateItems = parsedItems.take(MAX_ARTICLES_PER_FEED)
+                    .filterNot { it.canonicalUrl in knownUrls }
+
+                // Only store stories whose complete article body Oddly can actually extract.
+                // This prevents headline-only, preview-only and blocked publisher pages entering Discover.
+                val readableItems = candidateItems.mapNotNull { item ->
+                    runCatching {
+                        articleReaderRepository.fetchArticleText(item.url)
+                        item
+                    }.getOrNull()
+                }
+
+                if (candidateItems.isNotEmpty() && readableItems.isEmpty()) {
+                    feedSourceDao.setEnabled(source.id, false)
+                    feedSourceDao.updateFetchStatus(
+                        sourceId = source.id,
+                        fetchedAt = now,
+                        status = "UNREADABLE",
+                        error = "Disabled: Oddly could not extract full article text from recent stories.",
+                        articleCount = parsedItems.size
+                    )
+                    continue
+                }
+
                 val newEntities = mutableListOf<ArticleEntity>()
 
-                for (item in parsedItems.take(MAX_ARTICLES_PER_FEED)) {
+                for (item in readableItems) {
                     if (!knownUrls.add(item.canonicalUrl)) continue
                     val isDupTitle = recentTitles.any { existing ->
                         RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
