@@ -65,39 +65,39 @@ private fun LivingGradientBackground(): Brush {
         label = "gradientCycle"
     )
 
-    // Six closely related palettes, each with seven colour stops.
-    // The extra slate, sage, stone, taupe and warm-brown shades give
-    // the gradient more depth without introducing bright or harsh colours.
+    // Six high-contrast palettes with much brighter highlights and deep,
+    // near-black shadows. Slate, teal, olive and amber tones stay related
+    // while the larger tonal range makes the movement more noticeable.
     val palettes = listOf(
         listOf(
-            Color(0xFF5D7079), Color(0xFF65777A), Color(0xFF68736F),
-            Color(0xFF62665D), Color(0xFF62584D), Color(0xFF51463B),
-            Color(0xFF342F27)
+            Color(0xFF9ABBC8), Color(0xFF83B5AE), Color(0xFFA8B978),
+            Color(0xFF77845C), Color(0xFF514C3D), Color(0xFF29251F),
+            Color(0xFF090D12)
         ),
         listOf(
-            Color(0xFF667783), Color(0xFF6D777A), Color(0xFF70766D),
-            Color(0xFF68685D), Color(0xFF66594F), Color(0xFF55483D),
-            Color(0xFF40372F)
+            Color(0xFFB1C6D8), Color(0xFF8CBCC8), Color(0xFF9FC58D),
+            Color(0xFF7C9368), Color(0xFF554B3C), Color(0xFF30271F),
+            Color(0xFF0B0B0D)
         ),
         listOf(
-            Color(0xFF626B78), Color(0xFF69727A), Color(0xFF6C706B),
-            Color(0xFF625F55), Color(0xFF5D5148), Color(0xFF4D433A),
-            Color(0xFF39332D)
+            Color(0xFF9DB6D0), Color(0xFF85AFC0), Color(0xFFB2C58A),
+            Color(0xFF858D68), Color(0xFF55483B), Color(0xFF28221D),
+            Color(0xFF080B10)
         ),
         listOf(
-            Color(0xFF6B7478), Color(0xFF717A75), Color(0xFF73766B),
-            Color(0xFF69665A), Color(0xFF65574B), Color(0xFF55463A),
-            Color(0xFF3D342D)
+            Color(0xFFA9C5C1), Color(0xFF91C0A5), Color(0xFFB8C78A),
+            Color(0xFF92956A), Color(0xFF62503B), Color(0xFF30251C),
+            Color(0xFF0B0A09)
         ),
         listOf(
-            Color(0xFF5F707D), Color(0xFF687782), Color(0xFF6D756F),
-            Color(0xFF68685E), Color(0xFF695B50), Color(0xFF574A40),
-            Color(0xFF3B342F)
+            Color(0xFF9BBEDB), Color(0xFF83B9C9), Color(0xFFAAC49A),
+            Color(0xFF788B70), Color(0xFF51483F), Color(0xFF292522),
+            Color(0xFF080B0F)
         ),
         listOf(
-            Color(0xFF68757B), Color(0xFF707A78), Color(0xFF74766E),
-            Color(0xFF6B665B), Color(0xFF66564B), Color(0xFF51453C),
-            Color(0xFF38312C)
+            Color(0xFFB6C7CF), Color(0xFF94BBAF), Color(0xFFB8C18B),
+            Color(0xFF8A8B69), Color(0xFF62503F), Color(0xFF30251F),
+            Color(0xFF090908)
         )
     )
     val segment = phase.toInt().coerceIn(0, palettes.lastIndex)
