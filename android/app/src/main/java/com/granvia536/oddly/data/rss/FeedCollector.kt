@@ -26,6 +26,7 @@ data class FeedSyncSummary(
 private data class FeedSnapshot(
     val source: FeedSourceEntity,
     val items: List<ParsedRssItem>,
+    val rawItemCount: Int = items.size,
     val error: String? = null
 )
 
@@ -103,13 +104,22 @@ class FeedCollector(
                 if (totalInserted + entities.size >= targetNewArticles) break
                 val source = candidate.source
                 val item = candidate.item
-                if (!knownUrls.add(item.canonicalUrl)) continue
+                if (!knownUrls.add(item.canonicalUrl)) {
+                    monitor.duplicateArticlesSkipped(1)
+                    continue
+                }
 
-                if (!knownTitles.add(item.normalizedTitle)) continue
+                if (!knownTitles.add(item.normalizedTitle)) {
+                    monitor.duplicateArticlesSkipped(1)
+                    continue
+                }
                 val isDuplicateTitle = recentTitles.any { existing ->
                     RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
                 }
-                if (isDuplicateTitle) continue
+                if (isDuplicateTitle) {
+                    monitor.duplicateArticlesSkipped(1)
+                    continue
+                }
                 recentTitles.add(item.normalizedTitle)
 
                 entities += ArticleEntity(
@@ -135,6 +145,7 @@ class FeedCollector(
             if (entities.isNotEmpty()) {
                 val insertedIds = articleDao.insertIgnore(entities)
                 val actuallyInserted = insertedIds.count { it != -1L }
+                monitor.duplicateArticlesSkipped(entities.size - actuallyInserted)
                 totalInserted += actuallyInserted
                 if (actuallyInserted > 0) {
                     monitor.articleAdded(actuallyInserted)
@@ -160,28 +171,36 @@ class FeedCollector(
             enabledSources.map { source ->
                 launch(Dispatchers.IO) {
                     val startedAt = System.currentTimeMillis()
-                    monitor.start("RSS publisher", source.name)
+                    monitor.start("Publisher fetch", source.name)
                     monitor.publisher(source.name, "Downloading")
                     val snapshot = runCatching {
-                        FeedSnapshot(
-                            source,
-                            RssFeedParser.parse(fetchFeedXml(source.feedUrl, source.id), now)
-                        )
+                        val xml = fetchFeedXml(source.feedUrl, source.id)
+                        val parsedItems = RssFeedParser.parse(xml, now)
+                        val rawItemCount = Regex("(?i)<(?:item|entry)\\b").findAll(xml).count()
+                        FeedSnapshot(source, parsedItems, rawItemCount = rawItemCount)
                     }.getOrElse { error ->
                         FeedSnapshot(
                             source = source,
                             items = emptyList(),
+                            rawItemCount = 0,
                             error = error.message?.take(120) ?: "Feed unavailable"
                         )
                     }
                     val elapsed = System.currentTimeMillis() - startedAt
                     monitor.finish(
-                        "RSS publisher",
+                        "Publisher fetch",
                         success = snapshot.error == null,
                         durationMs = elapsed,
                         detail = source.name,
                         error = snapshot.error.orEmpty()
                     )
+                    if (snapshot.error == null) {
+                        monitor.recordFeedItems(
+                            received = snapshot.items.size,
+                            invalid = (snapshot.rawItemCount - snapshot.items.size).coerceAtLeast(0),
+                            publisherImages = snapshot.items.count { !it.imageUrl.isNullOrBlank() }
+                        )
+                    }
                     monitor.publisher(
                         source.name,
                         if (snapshot.error == null) "OK — ${snapshot.items.size} feed items, ${elapsed}ms"
@@ -219,11 +238,9 @@ class FeedCollector(
 
                 // Keep a small first wave from every publisher ready immediately.
                 // Later waves are drained round-robin as more publishers respond.
-                val freshItems = snapshot.items
-                    .asSequence()
-                    .filterNot { it.canonicalUrl in knownUrls }
-                    .take(MAX_ARTICLES_PER_FEED)
-                    .toList()
+                val urlFreshItems = snapshot.items.filterNot { it.canonicalUrl in knownUrls }
+                monitor.duplicateArticlesSkipped(snapshot.items.size - urlFreshItems.size)
+                val freshItems = urlFreshItems.take(MAX_ARTICLES_PER_FEED)
                 pendingBySource[source.id] = ArrayDeque(freshItems)
 
                 val firstWave = buildList {
