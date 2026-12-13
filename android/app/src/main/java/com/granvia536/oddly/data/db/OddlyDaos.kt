@@ -38,7 +38,8 @@ interface ArticleDao {
     @Query("""
         SELECT * FROM articles
         WHERE imageUrl IS NULL
-          AND (aiProcessed = 0 OR aiExcluded = 0)
+          AND aiProcessed = 1
+          AND aiExcluded = 0
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
     """)
@@ -71,7 +72,7 @@ interface ArticleDao {
     """)
     suspend fun setPinnedArticleImage(articleId: String, imageUrl: String, credit: String?, license: String, pageUrl: String)
 
-    @Query("SELECT COUNT(*) FROM articles WHERE imageUrl IS NULL AND (aiProcessed = 0 OR aiExcluded = 0)")
+    @Query("SELECT COUNT(*) FROM articles WHERE imageUrl IS NULL AND aiProcessed = 1 AND aiExcluded = 0")
     suspend fun countArticlesNeedingImages(): Int
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
