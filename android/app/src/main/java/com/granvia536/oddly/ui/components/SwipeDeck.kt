@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
@@ -217,8 +218,14 @@ fun SwipeDeck(
         ) {
             Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories · scroll to browse",
                 color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
-            Text("↻ Refresh", color = Color.White, fontSize = 12.sp,
-                modifier = Modifier.clickable { onSyncFeeds() })
+            IconButton(onClick = onSyncFeeds) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = "Refresh feeds",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
         }
         if (visibleDeck.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
