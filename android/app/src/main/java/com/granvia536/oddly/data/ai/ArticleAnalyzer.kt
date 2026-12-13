@@ -274,7 +274,9 @@ Return concise JSON only. Use cautious broad labels; do not invent facts. Give 2
                 if (unusualness >= 0.75f) "unusual" else "fascinating"
             ).distinct().take(3)
             val violates = obj.optBoolean("violatesExclusions", false)
-            val reason = if (violates) "Excluded by content rules" else null
+            val reason = obj.optString("exclusionReason").trim().takeIf {
+                it.isNotEmpty() && !it.equals("null", ignoreCase = true)
+            } ?: if (violates) "Excluded by content rules" else null
             val similarity = "Fresh topic for your discovery feed"
             val confidence = 0.8f
             val imageSearchTerms = obj.optString("imageSearchTerms").trim().take(100)
