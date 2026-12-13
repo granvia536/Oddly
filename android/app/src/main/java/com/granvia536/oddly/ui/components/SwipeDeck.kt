@@ -161,6 +161,7 @@ fun SwipeDeck(
     }
     val listState = rememberLazyListState()
     var refreshRequestedAtEnd by remember { mutableStateOf(false) }
+    var lastDeckSize by remember { mutableStateOf(visibleDeck.size) }
     val refreshTransition = rememberInfiniteTransition(label = "refreshIcon")
     val refreshRotation by refreshTransition.animateFloat(
         initialValue = 0f,
@@ -173,19 +174,23 @@ fun SwipeDeck(
     )
 
     LaunchedEffect(listState, visibleDeck.size) {
+        // A larger deck means the previous refresh produced new stories.
+        // Allow another refresh once the user approaches the end of this new batch.
+        if (visibleDeck.size > lastDeckSize) {
+            refreshRequestedAtEnd = false
+        }
+        lastDeckSize = visibleDeck.size
+
         snapshotFlow {
             val layout = listState.layoutInfo
             val totalItems = layout.totalItemsCount
             val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
             lastVisible to totalItems
         }.collect { (lastVisible, totalItems) ->
-            if (totalItems == 0) {
-                refreshRequestedAtEnd = false
-            } else {
-                val nearEnd = lastVisible >= (totalItems - 2).coerceAtLeast(0)
-                if (!nearEnd) {
-                    refreshRequestedAtEnd = false
-                } else if (!refreshRequestedAtEnd) {
+            if (totalItems > 0) {
+                // Start fetching with five stories still to go, not two.
+                val nearEnd = lastVisible >= (totalItems - 5).coerceAtLeast(0)
+                if (nearEnd && !refreshRequestedAtEnd) {
                     refreshRequestedAtEnd = true
                     onSyncFeeds()
                 }
@@ -232,10 +237,12 @@ fun SwipeDeck(
                         ranked = item,
                         onSwipe = { article, liked ->
                             onSwipe(article, liked)
-                            if (item.article.id == visibleDeck.lastOrNull()?.article?.id) {
-                                // A final-card vote is the user's signal that they have reached the end.
-                                // Queue another fetch even when the previous batch is still running.
-                                refreshRequestedAtEnd = false
+                            if (
+                                item.article.id == visibleDeck.lastOrNull()?.article?.id &&
+                                !refreshRequestedAtEnd
+                            ) {
+                                // Safety net if the final card is voted before the scroll observer fires.
+                                refreshRequestedAtEnd = true
                                 onSyncFeeds()
                             }
                         },
