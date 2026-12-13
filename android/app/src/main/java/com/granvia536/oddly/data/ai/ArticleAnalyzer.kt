@@ -103,6 +103,20 @@ class ArticleAnalyzer(
                         continue
                     }
 
+                    if (matchedCustom != null) {
+                        articleDao.update(
+                            article.copy(
+                                aiProcessed = true,
+                                aiProcessedAtEpochMs = System.currentTimeMillis(),
+                                aiExcluded = true,
+                                aiExclusionReason = "Blocked keyword: $matchedCustom"
+                            )
+                        )
+                        analyzedCount++
+                        yield()
+                        continue
+                    }
+
                     val prompt = buildArticlePrompt(article, exclusionsText, tasteSummary)
                     val aiCall = engineManager.generateStructuredJson(
                         systemInstruction = SYSTEM_INSTRUCTION,
@@ -116,12 +130,10 @@ class ArticleAnalyzer(
                     }
 
                     val parsed = parseAnalysisJson(aiCall.getOrThrow())
-                    val isExcluded = parsed.violatesExclusions || (matchedCustom != null)
-                    val exclusionReason = when {
-                        matchedCustom != null -> "Blocked keyword: $matchedCustom"
-                        parsed.violatesExclusions -> parsed.exclusionReason ?: "Excluded topic"
-                        else -> null
-                    }
+                    val isExcluded = parsed.violatesExclusions
+                    val exclusionReason = if (parsed.violatesExclusions) {
+                        parsed.exclusionReason ?: "Excluded topic"
+                    } else null
 
                     val updated = article.copy(
                         aiProcessed = true,

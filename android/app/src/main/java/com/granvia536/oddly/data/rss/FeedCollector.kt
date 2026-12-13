@@ -48,7 +48,6 @@ class FeedCollector(
 
     companion object {
         private const val MAX_ARTICLES_PER_FEED = 50
-        private const val TARGET_NEW_ARTICLES_PER_SYNC = 300
         private const val ARTICLES_PER_INSERT_BATCH = 8
         private const val FIRST_WAVE_PER_SOURCE = 5
     }
@@ -77,6 +76,10 @@ class FeedCollector(
         val recentTitles = articleDao.getRecentNormalizedTitles(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
+        val knownTitles = recentTitles.toHashSet()
+        // Match the collection ceiling to the per-feed cap: each enabled feed can
+        // contribute up to 50 fresh stories rather than sharing a 300-story global cap.
+        val targetNewArticles = MAX_ARTICLES_PER_FEED * enabledSources.size
         val sourceById = enabledSources.associateBy { it.id }
         val pendingBySource = linkedMapOf<String, ArrayDeque<ParsedRssItem>>()
         val channel = Channel<FeedSnapshot>(Channel.UNLIMITED)
@@ -85,15 +88,16 @@ class FeedCollector(
         var totalInserted = 0
 
         suspend fun insertCandidates(candidates: List<FeedCandidate>) {
-            if (candidates.isEmpty() || totalInserted >= TARGET_NEW_ARTICLES_PER_SYNC) return
+            if (candidates.isEmpty() || totalInserted >= targetNewArticles) return
             val entities = mutableListOf<ArticleEntity>()
 
             for (candidate in candidates) {
-                if (totalInserted + entities.size >= TARGET_NEW_ARTICLES_PER_SYNC) break
+                if (totalInserted + entities.size >= targetNewArticles) break
                 val source = candidate.source
                 val item = candidate.item
                 if (!knownUrls.add(item.canonicalUrl)) continue
 
+                if (!knownTitles.add(item.normalizedTitle)) continue
                 val isDuplicateTitle = recentTitles.any { existing ->
                     RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
                 }
@@ -197,7 +201,7 @@ class FeedCollector(
 
                 val firstWave = buildList {
                     repeat(FIRST_WAVE_PER_SOURCE) {
-                        if (totalInserted < TARGET_NEW_ARTICLES_PER_SYNC) {
+                        if (totalInserted < targetNewArticles) {
                             addAll(takeFairRound())
                         }
                     }
@@ -207,7 +211,7 @@ class FeedCollector(
 
             // Once all feeds have responded, finish the remaining pool in balanced
             // publisher rounds, up to the 300-new-story ceiling.
-            while (totalInserted < TARGET_NEW_ARTICLES_PER_SYNC) {
+            while (totalInserted < targetNewArticles) {
                 val round = takeFairRound()
                 if (round.isEmpty()) break
                 insertCandidates(round.chunked(ARTICLES_PER_INSERT_BATCH).flatten())

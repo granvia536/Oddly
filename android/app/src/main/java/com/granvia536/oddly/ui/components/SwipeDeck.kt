@@ -169,6 +169,7 @@ fun SwipeDeck(
     val publisherCount = eligibleDeck.map { it.article.publisherName.trim().lowercase() }
         .filter { it.isNotBlank() }.distinct().size
     val articleIdsInFeedOrder = remember { mutableStateListOf<String>() }
+    val listState = rememberLazyListState()
 
     // Keep the existing reel in place. Newly curated stories are appended after
     // the current last story instead of jumping to the top when Room re-sorts.
@@ -208,7 +209,6 @@ fun SwipeDeck(
             }
     }
     val visibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
-    val listState = rememberLazyListState()
     var refreshRequestedAtEnd by remember { mutableStateOf(false) }
     var lastDeckSize by remember { mutableStateOf(visibleDeck.size) }
     val refreshTransition = rememberInfiniteTransition(label = "refreshIcon")

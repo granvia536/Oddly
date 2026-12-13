@@ -100,7 +100,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             .filter { it.publisherId in enabledSourceIds }
             .groupBy { it.publisherId }
             .values
-            .flatMap { publisherArticles -> publisherArticles.take(40) }
+            .flatMap { publisherArticles -> publisherArticles.take(50) }
 
         val ranked = container.preferenceEngine.rankCandidates(
             candidates = balancedCandidates,
