@@ -146,24 +146,15 @@ fun SourcesScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
-                        val isPaywalledDiveSource = source.id == "dive_magazine"
-                        val statusText = if (isPaywalledDiveSource) {
-                            "Disabled — subscription content"
-                        } else {
-                            when (source.lastStatus) {
-                                "OK" -> "OK · ${source.articleCount} items"
-                                "UNAVAILABLE" -> "Feed unavailable (${source.lastError ?: "offline"})"
-                                else -> "Ready to sync"
-                            }
+                        val statusText = when (source.lastStatus) {
+                            "OK" -> "OK · ${source.articleCount} items"
+                            "UNAVAILABLE" -> "Feed unavailable (${source.lastError ?: "offline"})"
+                            else -> "Ready to sync"
                         }
-                        val statusColor = if (isPaywalledDiveSource) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            when (source.lastStatus) {
-                                "OK" -> LikeGreen
-                                "UNAVAILABLE" -> DislikeCrimson
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            }
+                        val statusColor = when (source.lastStatus) {
+                            "OK" -> LikeGreen
+                            "UNAVAILABLE" -> DislikeCrimson
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
                         }
                         Text(
                             text = statusText,
@@ -184,9 +175,8 @@ fun SourcesScreen(
                     }
 
                     Switch(
-                        checked = source.enabled && source.id != "dive_magazine",
-                        onCheckedChange = { onToggleSource(source.id, it) },
-                        enabled = source.id != "dive_magazine"
+                        checked = source.enabled,
+                        onCheckedChange = { onToggleSource(source.id, it) }
                     )
                 }
             }
