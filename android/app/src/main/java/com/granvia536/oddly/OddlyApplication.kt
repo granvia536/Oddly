@@ -166,6 +166,26 @@ class OddlyApplication : Application() {
                 }
             }
 
+            // Restore Spanish and Catalan newspaper feeds. Keep the publishers enabled;
+            // the article-level classifier removes political stories before Discover.
+            if (!migrationPrefs.getBoolean("restore_spanish_newspapers_v3", false)) {
+                listOf(
+                    "elpais_ciencia",
+                    "elpais_cultura",
+                    "elpuntavui_barcelona",
+                    "lavanguardia_catalunya",
+                    "eldiario"
+                ).forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, true)
+                }
+                migrationPrefs.edit().putBoolean("restore_spanish_newspapers_v3", true).apply()
+                container.database.articleDao().markAllForReanalysis()
+                if (container.modelDownloadManager.isModelFilePresent()) {
+                    FeedSyncWorker.enqueueCurationOnly(this@OddlyApplication)
+                }
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            }
+
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
