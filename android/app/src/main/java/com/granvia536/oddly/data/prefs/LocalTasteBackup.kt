@@ -25,6 +25,7 @@ class LocalTasteBackup(
     private val preferenceWeightDao: PreferenceWeightDao
 ) {
     private val saveMutex = Mutex()
+    private val pendingPrefs = context.applicationContext.getSharedPreferences("oddly_prefs", Context.MODE_PRIVATE)
 
     companion object {
         const val FILE_NAME = "oddly-taste-backup.json"
@@ -81,7 +82,7 @@ class LocalTasteBackup(
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         val existing = resolver.query(
             collection,
-            arrayOf(MediaStore.Downloads._ID),
+            arrayOf(MediaStore.MediaColumns._ID),
             "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
             arrayOf(FILE_NAME, RELATIVE_PATH),
             null
@@ -156,14 +157,33 @@ class LocalTasteBackup(
         swipeHistoryDao.deleteAllForRestore()
         if (restoredHistory.isNotEmpty()) swipeHistoryDao.insertAllForRestore(restoredHistory)
 
-        var matchedStories = 0
-        for (i in 0 until swipes.length()) {
-            val item = swipes.getJSONObject(i)
-            val canonicalUrl = item.getString("canonicalUrl")
-            val state = item.getInt("swipeState")
-            val swipedAt = if (item.isNull("swipedAtEpochMs")) null else item.getLong("swipedAtEpochMs")
-            matchedStories += articleDao.restoreSwipeByCanonicalUrl(canonicalUrl, state, swipedAt)
-        }
+        pendingPrefs.edit().putString(PENDING_SWIPES_KEY, swipes.toString()).apply()
+        val matchedStories = applyPendingSwipeStates()
         restoredWeights.size + matchedStories
     } }
+
+    suspend fun applyPendingSwipeStates(): Int = withContext(Dispatchers.IO) {
+        val pendingText = pendingPrefs.getString(PENDING_SWIPES_KEY, null) ?: return@withContext 0
+        val pending = JSONArray(pendingText)
+        val remaining = JSONArray()
+        var restored = 0
+        for (i in 0 until pending.length()) {
+            val item = pending.getJSONObject(i)
+            val count = articleDao.restoreSwipeByCanonicalUrl(
+                item.getString("canonicalUrl"),
+                item.getInt("swipeState"),
+                if (item.isNull("swipedAtEpochMs")) null else item.getLong("swipedAtEpochMs")
+            )
+            if (count > 0) restored += count else remaining.put(item)
+        }
+        pendingPrefs.edit().apply {
+            if (remaining.length() == 0) remove(PENDING_SWIPES_KEY)
+            else putString(PENDING_SWIPES_KEY, remaining.toString())
+        }.apply()
+        restored
+    }
+
+    private companion object {
+        const val PENDING_SWIPES_KEY = "pending_taste_backup_swipes"
+    }
 }
