@@ -3,7 +3,6 @@ package com.granvia536.oddly.data.rss
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -27,21 +26,17 @@ class FeedSyncWorker(
 
         return try {
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
-                // Keep network work separate from local AI so existing stories can be
-                // curated while RSS feeds are still downloading and being extracted.
-                container.feedCollector.syncAllEnabledFeeds()
+                // Begin local curation as soon as the first publisher contributes
+                // readable stories; do not wait for the full feed collection.
+                container.feedCollector.syncAllEnabledFeeds {
+                    enqueueCurationContinuation(applicationContext)
+                }
                 enqueueCurationContinuation(applicationContext)
                 return Result.success()
             }
 
-            // This worker is now dedicated to local artwork and AI curation.
-            val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
-            val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
-            if (imagesAdded > 0 && imagesStillMissing > 0) {
-                enqueueCurationContinuation(applicationContext)
-            }
-
-            // Local AI classification runs independently in the background.
+            // Curate first. Image search uses AI-generated subject keywords and must
+            // not delay classification or the availability of already-curated stories.
             val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
             val hasPendingBeforeAnalysis = container.database.articleDao()
                 .getUnprocessedArticles(1)
@@ -50,7 +45,6 @@ class FeedSyncWorker(
             if (!modelReady && hasPendingBeforeAnalysis &&
                 container.modelDownloadManager.isModelFilePresent()
             ) {
-                // A present but uninitialised model is a temporary engine failure, not an empty queue.
                 return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) {
                     Result.retry()
                 } else {
@@ -65,16 +59,22 @@ class FeedSyncWorker(
                     .isNotEmpty()
 
                 if (hasMore && processed > 0) {
-                    // Continue even after a partial batch; do not require a full batch.
                     enqueueCurationContinuation(applicationContext)
                 } else if (hasMore && processed == 0) {
-                    // Retry transient inference failures instead of silently abandoning the queue.
                     return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) {
                         Result.retry()
                     } else {
                         Result.failure()
                     }
                 }
+            }
+
+            // Only search images for articles already approved by local AI.
+            // Articles without an image remain out of Discover until an image is found.
+            val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
+            val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
+            if (imagesAdded > 0 && imagesStillMissing > 0) {
+                enqueueCurationContinuation(applicationContext)
             }
 
             Result.success()
@@ -115,30 +115,27 @@ class FeedSyncWorker(
             )
         }
 
-        /** Fetch feeds, then begin local curation in the background. */
+        /** Start feed collection immediately when the network is available. */
         fun enqueueNow(context: Context) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
-                .setRequiresBatteryNotLow(true)
                 .build()
             val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
-                // Queue a follow-up refresh if the user reaches the end while a sync is running.
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request
             )
-            // Do not make existing articles wait for the network refresh to finish.
             enqueueCurationOnly(context)
         }
 
         /** Continue local curation without downloading the feeds again. */
         fun enqueueCurationOnly(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiresBatteryNotLow(true)
-                .build()
+            // Do not impose a battery-not-low restriction on work requested while
+            // the user is actively waiting for stories to appear.
+            val constraints = Constraints.Builder().build()
             val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
                 .setInputData(workDataOf(INPUT_SKIP_FEED_SYNC to true))
                 .setConstraints(constraints)
