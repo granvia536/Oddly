@@ -48,12 +48,11 @@ class DefaultSourcesTest {
             assertTrue("$id should be enabled before full-article validation", sources.getValue(id).enabled)
         }
 
-        // These general-news feeds were deliberately disabled because they repeatedly
-        // surfaced political stories, contrary to the user's politics-free feed.
-        listOf("elpuntavui_barcelona", "lavanguardia_catalunya", "eldiario", "the_local_spain")
-            .forEach { id ->
-                assertTrue("$id must remain disabled by default", sources.getValue(id).enabled.not())
-            }
+        // Disabled sources are removed from the default catalogue entirely.
+        assertTrue(
+            "Every source remaining in the default catalogue must be enabled",
+            sources.values.all { it.enabled }
+        )
     }
 
     @Test
@@ -63,7 +62,6 @@ class DefaultSourcesTest {
         assertEquals("Xiaomi & HyperOS", sources.getValue("xiaomi_time").categoryHint)
         assertEquals("Xiaomi & HyperOS", sources.getValue("xiaomi_today").categoryHint)
         assertEquals("Barcelona", sources.getValue("barcelona_ajuntament").categoryHint)
-        assertEquals("Spain", sources.getValue("eldiario").categoryHint)
         assertEquals("Cooking & Food", sources.getValue("serious_eats").categoryHint)
     }
 
