@@ -47,6 +47,7 @@ class AppContainer(context: Context) {
     )
 
     val feedCollector: FeedCollector = FeedCollector(
+        context = appContext,
         okHttpClient = okHttpClient,
         articleDao = database.articleDao(),
         feedSourceDao = database.feedSourceDao(),
