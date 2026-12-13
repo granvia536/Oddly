@@ -161,6 +161,16 @@ fun SwipeDeck(
     }
     val listState = rememberLazyListState()
     var refreshRequestedAtEnd by remember { mutableStateOf(false) }
+    val refreshTransition = rememberInfiniteTransition(label = "refreshIcon")
+    val refreshRotation by refreshTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "refreshRotation"
+    )
 
     LaunchedEffect(listState, visibleDeck.size) {
         snapshotFlow {
@@ -198,7 +208,7 @@ fun SwipeDeck(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = "Refresh feeds",
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp).rotate(if (isSyncingFeeds) refreshRotation else 0f)
                 )
             }
         }
