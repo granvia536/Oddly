@@ -132,8 +132,12 @@ private fun mutedAnimatedGradient(): Brush {
     val top = lerp(Color(0xFF5D7079), Color(0xFF68736F), progress)
     val middle = lerp(Color(0xFF55534A), Color(0xFF62584D), progress)
     val bottom = lerp(Color(0xFF342F27), Color(0xFF40372F), progress)
+    val darkening = progress * 0.58f
+    val darkTop = lerp(top, Color.Black, darkening)
+    val darkMiddle = lerp(middle, Color.Black, darkening)
+    val darkBottom = lerp(bottom, Color.Black, darkening)
     return Brush.verticalGradient(
-        colorStops = arrayOf(0.0f to top, 0.48f to middle, 1.0f to bottom)
+        colorStops = arrayOf(0.0f to darkTop, 0.48f to darkMiddle, 1.0f to darkBottom)
     )
 }
 
