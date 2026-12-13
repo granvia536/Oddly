@@ -239,7 +239,15 @@ fun SwipeDeck(
                 items(visibleDeck, key = { it.article.id }) { item ->
                     ArticleFeedCard(
                         ranked = item,
-                        onSwipe = onSwipe,
+                        onSwipe = { article, liked ->
+                            onSwipe(article, liked)
+                            if (item.article.id == visibleDeck.lastOrNull()?.article?.id) {
+                                // A final-card vote is the user's signal that they have reached the end.
+                                // Queue another fetch even when the previous batch is still running.
+                                refreshRequestedAtEnd = false
+                                onSyncFeeds()
+                            }
+                        },
                         onOpen = { onOpenDetails(item) },
                         onToggleSave = onToggleSave
                     )
