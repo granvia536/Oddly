@@ -75,8 +75,7 @@ class FeedCollector(
                     validationItems.map { item ->
                         async(Dispatchers.IO) {
                             runCatching {
-                                articleReaderRepository.fetchArticleText(item.url)
-                                item
+                                item to articleReaderRepository.fetchArticleText(item.url)
                             }.getOrNull()
                         }
                     }.awaitAll().filterNotNull()
@@ -102,7 +101,7 @@ class FeedCollector(
                 }
                 val newEntities = mutableListOf<ArticleEntity>()
 
-                for (item in readableItems) {
+                for ((item, fullArticleText) in readableItems) {
                     if (!knownUrls.add(item.canonicalUrl)) continue
                     val isDupTitle = recentTitles.any { existing ->
                         RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
@@ -117,7 +116,7 @@ class FeedCollector(
                             canonicalUrl = item.canonicalUrl,
                             title = item.title,
                             normalizedTitle = item.normalizedTitle,
-                            description = item.description,
+                            description = fullArticleText.take(600).ifBlank { item.description },
                             imageUrl = item.imageUrl,
                             publisherId = source.id,
                             publisherName = source.publisher,
