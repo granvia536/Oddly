@@ -56,10 +56,12 @@ class FeedCollector(
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
         feedSourceDao.insertIgnore(DefaultSources.all)
-        listOf(
-            "padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator",
-            "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time"
-        ).forEach { feedSourceDao.setEnabled(it, false) }
+        feedSourceDao.deleteRemovedDefaultSources(
+            listOf(
+                "padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator",
+                "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time"
+            )
+        )
     }
 
     suspend fun syncAllEnabledFeeds(
