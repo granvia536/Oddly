@@ -220,6 +220,9 @@ interface FeedSourceDao {
     @Query("UPDATE feed_sources SET enabled = :enabled WHERE id = :sourceId")
     suspend fun setEnabled(sourceId: String, enabled: Boolean)
 
+    @Query("UPDATE feed_sources SET enabled = 1 WHERE enabled = 0 AND lastStatus = 'UNREADABLE'")
+    suspend fun reenableSourcesDisabledByFullTextGate()
+
     @Query("""
         UPDATE feed_sources SET enabled = 0
         WHERE id NOT IN ('reefbuilders', 'aquarium_coop', 'reefs_com')
