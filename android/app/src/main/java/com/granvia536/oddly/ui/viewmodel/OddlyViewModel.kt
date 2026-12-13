@@ -19,6 +19,7 @@ import com.granvia536.oddly.data.db.SwipeHistoryEntity
 import com.granvia536.oddly.data.prefs.AiBackendPreference
 import com.granvia536.oddly.data.prefs.LanguageFilter
 import com.granvia536.oddly.data.prefs.OddlySettings
+import com.granvia536.oddly.data.prefs.LocalTasteBackup
 import com.granvia536.oddly.data.prefs.ThemeMode
 import com.granvia536.oddly.data.rss.FeedSyncSummary
 import com.granvia536.oddly.data.rss.FeedSyncWorker
@@ -48,6 +49,12 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val swipeHistoryDao = container.database.swipeHistoryDao()
     private val preferenceWeightDao = container.database.preferenceWeightDao()
     private val feedSourceDao = container.database.feedSourceDao()
+    private val localTasteBackup = LocalTasteBackup(
+        application,
+        articleDao,
+        swipeHistoryDao,
+        preferenceWeightDao
+    )
 
     val settings: StateFlow<OddlySettings> = container.preferences.settings
     val modelDownloadState: StateFlow<ModelDownloadState> = container.modelDownloadManager.state
@@ -176,6 +183,36 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
         viewModelScope.launch {
             container.preferenceEngine.recordSwipe(article, liked)
+            if (settings.value.saveTasteBackupLocally) {
+                localTasteBackup.save().onFailure {
+                    _snackbarMessages.tryEmit("Local taste backup failed: ${it.message ?: "storage unavailable"}")
+                }
+            }
+        }
+    }
+
+    fun setSaveTasteBackupLocally(enabled: Boolean) {
+        container.preferences.update { it.copy(saveTasteBackupLocally = enabled) }
+        if (enabled) saveTasteBackupNow()
+    }
+
+    fun saveTasteBackupNow() {
+        viewModelScope.launch {
+            localTasteBackup.save()
+                .onSuccess { _snackbarMessages.tryEmit("Taste backup saved to Downloads/Oddly.") }
+                .onFailure { _snackbarMessages.tryEmit("Could not save taste backup: ${it.message ?: "storage unavailable"}") }
+        }
+    }
+
+    fun loadTasteBackup(uri: Uri) {
+        viewModelScope.launch {
+            localTasteBackup.restore(uri)
+                .onSuccess {
+                    _snackbarMessages.tryEmit("Taste preferences restored. Sync your feeds and load the backup again to restore ratings for stories not yet on this phone.")
+                }
+                .onFailure {
+                    _snackbarMessages.tryEmit("Could not load taste backup: ${it.message ?: "invalid backup"}")
+                }
         }
     }
 
