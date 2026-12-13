@@ -25,15 +25,11 @@ class DefaultSourcesTest {
             "xiaomi_today",
             "xiaomi_corporation",
             "barcelona_ajuntament",
-            "elpuntavui_barcelona",
-            "lavanguardia_catalunya",
             "shbarcelona",
             "barcelona_navigator",
-            "eldiario",
             "el_mundo_spain",
             "elpais_main",
             "el_confidencial_spain",
-            "the_local_spain",
             "efe_english",
             "serious_eats",
             "skinnytaste",
@@ -51,6 +47,13 @@ class DefaultSourcesTest {
         requestedIds.forEach { id ->
             assertTrue("$id should be enabled before full-article validation", sources.getValue(id).enabled)
         }
+
+        // These general-news feeds were deliberately disabled because they repeatedly
+        // surfaced political stories, contrary to the user's politics-free feed.
+        listOf("elpuntavui_barcelona", "lavanguardia_catalunya", "eldiario", "the_local_spain")
+            .forEach { id ->
+                assertTrue("$id must remain disabled by default", sources.getValue(id).enabled.not())
+            }
     }
 
     @Test
