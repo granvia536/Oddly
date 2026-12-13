@@ -57,7 +57,7 @@ private fun LivingGradientBackground(): Brush {
     val transition = rememberInfiniteTransition(label = "livingBackground")
     val phase by transition.animateFloat(
         initialValue = 0f,
-        targetValue = 4f,
+        targetValue = 6f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 6667, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
@@ -65,22 +65,50 @@ private fun LivingGradientBackground(): Brush {
         label = "gradientCycle"
     )
 
+    // Six closely related palettes, each with seven colour stops.
+    // The extra slate, sage, stone, taupe and warm-brown shades give
+    // the gradient more depth without introducing bright or harsh colours.
     val palettes = listOf(
-        listOf(Color(0xFF5D7079), Color(0xFF55534A), Color(0xFF342F27)),
-        listOf(Color(0xFF66736F), Color(0xFF62584D), Color(0xFF40372F)),
-        listOf(Color(0xFF626B78), Color(0xFF59574F), Color(0xFF39332D)),
-        listOf(Color(0xFF6B706B), Color(0xFF5D5148), Color(0xFF3D342D))
+        listOf(
+            Color(0xFF5D7079), Color(0xFF65777A), Color(0xFF68736F),
+            Color(0xFF62665D), Color(0xFF62584D), Color(0xFF51463B),
+            Color(0xFF342F27)
+        ),
+        listOf(
+            Color(0xFF667783), Color(0xFF6D777A), Color(0xFF70766D),
+            Color(0xFF68685D), Color(0xFF66594F), Color(0xFF55483D),
+            Color(0xFF40372F)
+        ),
+        listOf(
+            Color(0xFF626B78), Color(0xFF69727A), Color(0xFF6C706B),
+            Color(0xFF625F55), Color(0xFF5D5148), Color(0xFF4D433A),
+            Color(0xFF39332D)
+        ),
+        listOf(
+            Color(0xFF6B7478), Color(0xFF717A75), Color(0xFF73766B),
+            Color(0xFF69665A), Color(0xFF65574B), Color(0xFF55463A),
+            Color(0xFF3D342D)
+        ),
+        listOf(
+            Color(0xFF5F707D), Color(0xFF687782), Color(0xFF6D756F),
+            Color(0xFF68685E), Color(0xFF695B50), Color(0xFF574A40),
+            Color(0xFF3B342F)
+        ),
+        listOf(
+            Color(0xFF68757B), Color(0xFF707A78), Color(0xFF74766E),
+            Color(0xFF6B665B), Color(0xFF66564B), Color(0xFF51453C),
+            Color(0xFF38312C)
+        )
     )
-    val segment = phase.toInt().coerceIn(0, 3)
+    val segment = phase.toInt().coerceIn(0, palettes.lastIndex)
     val fraction = phase - segment
     val next = (segment + 1) % palettes.size
-    val top = lerp(palettes[segment][0], palettes[next][0], fraction)
-    val middle = lerp(palettes[segment][1], palettes[next][1], fraction)
-    val bottom = lerp(palettes[segment][2], palettes[next][2], fraction)
+    val stops = listOf(0.0f, 0.16f, 0.32f, 0.5f, 0.68f, 0.84f, 1.0f)
+    val colorStops = stops.mapIndexed { index, position ->
+        position to lerp(palettes[segment][index], palettes[next][index], fraction)
+    }.toTypedArray()
 
-    return Brush.verticalGradient(
-        colorStops = arrayOf(0.0f to top, 0.48f to middle, 1.0f to bottom)
-    )
+    return Brush.verticalGradient(colorStops = colorStops)
 }
 
 private enum class OddlyTab(val label: String) {
