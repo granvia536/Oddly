@@ -1,5 +1,6 @@
 package com.granvia536.oddly.data.ai
 
+import com.granvia536.oddly.data.debug.DeveloperMonitor
 import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.PreferenceWeightDao
@@ -41,7 +42,8 @@ class ArticleAnalyzer(
     private val engineManager: LocalAiEngineManager,
     private val articleDao: ArticleDao,
     private val preferenceWeightDao: PreferenceWeightDao,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val monitor: DeveloperMonitor
 ) {
     private val batchMutex = Mutex()
     private val _progress = MutableStateFlow(AnalysisProgress())
@@ -74,6 +76,8 @@ class ArticleAnalyzer(
 
             try {
                 for ((index, article) in pending.withIndex()) {
+                    val itemStartedAt = System.currentTimeMillis()
+                    monitor.start("Gemma classification", article.title)
                     _progress.value = AnalysisProgress(
                         isRunning = true,
                         processedInBatch = index,
@@ -99,6 +103,8 @@ class ArticleAnalyzer(
                             )
                         )
                         analyzedCount++
+                        monitor.gemmaProcessed()
+                        monitor.finish("Gemma classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
                         yield()
                         continue
                     }
@@ -113,6 +119,8 @@ class ArticleAnalyzer(
                             )
                         )
                         analyzedCount++
+                        monitor.gemmaProcessed()
+                        monitor.finish("Gemma classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
                         yield()
                         continue
                     }
@@ -126,6 +134,13 @@ class ArticleAnalyzer(
 
                     if (aiCall.isFailure) {
                         // Leave aiProcessed = false if engine failed so it can retry once engine recovers
+                        monitor.finish(
+                            "Gemma classification",
+                            false,
+                            System.currentTimeMillis() - itemStartedAt,
+                            article.title,
+                            aiCall.exceptionOrNull()?.message ?: "Gemma returned no result"
+                        )
                         break
                     }
 
@@ -163,6 +178,8 @@ class ArticleAnalyzer(
                     )
                     articleDao.update(updated)
                     analyzedCount++
+                    monitor.gemmaProcessed()
+                    monitor.finish("Gemma classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
                     yield()
                 }
             } finally {
