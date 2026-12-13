@@ -335,7 +335,7 @@ object DefaultSources {
             feedUrl = "https://www.elpuntavui.cat/barcelona.feed?type=rss",
             language = "ca",
             categoryHint = "Barcelona",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "lavanguardia_catalunya",
@@ -344,7 +344,7 @@ object DefaultSources {
             feedUrl = "https://www.lavanguardia.com/rss/local/catalunya.xml",
             language = "es",
             categoryHint = "Barcelona & Catalonia",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "eldiario",
@@ -353,7 +353,7 @@ object DefaultSources {
             feedUrl = "https://www.eldiario.es/rss/",
             language = "es",
             categoryHint = "Spain",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "the_local_spain",
@@ -362,7 +362,7 @@ object DefaultSources {
             feedUrl = "https://feeds.thelocal.com/rss/es",
             language = "en",
             categoryHint = "Spain",
-            enabled = true
+            enabled = false
         ),
         FeedSourceEntity(
             id = "serious_eats",
