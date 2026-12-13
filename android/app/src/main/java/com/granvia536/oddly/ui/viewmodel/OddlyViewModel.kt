@@ -3,7 +3,10 @@ package com.granvia536.oddly.ui.viewmodel
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Observer
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.granvia536.oddly.OddlyApplication
 import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.AnalysisProgress
@@ -120,6 +123,27 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSyncingFeeds = MutableStateFlow(false)
     val isSyncingFeeds: StateFlow<Boolean> = _isSyncingFeeds.asStateFlow()
 
+    private val immediateWorkObserver = Observer<List<WorkInfo>> { workInfos ->
+        _isSyncingFeeds.value = workInfos.orEmpty().any { workInfo ->
+            workInfo.state == WorkInfo.State.ENQUEUED ||
+                workInfo.state == WorkInfo.State.RUNNING ||
+                workInfo.state == WorkInfo.State.BLOCKED
+        }
+    }
+
+    init {
+        WorkManager.getInstance(app)
+            .getWorkInfosForUniqueWorkLiveData("oddly_immediate_feed_sync")
+            .observeForever(immediateWorkObserver)
+    }
+
+    override fun onCleared() {
+        WorkManager.getInstance(app)
+            .getWorkInfosForUniqueWorkLiveData("oddly_immediate_feed_sync")
+            .removeObserver(immediateWorkObserver)
+        super.onCleared()
+    }
+
     private val _lastSyncSummary = MutableStateFlow<FeedSyncSummary?>(null)
     val lastSyncSummary: StateFlow<FeedSyncSummary?> = _lastSyncSummary.asStateFlow()
 
@@ -138,13 +162,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun syncFeedsAndAnalyze(analyzeBatchLimit: Int = 10) {
         // Retained parameter for existing UI call sites; WorkManager owns batch sizing.
         FeedSyncWorker.enqueueNow(app)
-        _snackbarMessages.tryEmit(
-            if (container.modelDownloadManager.isModelFilePresent()) {
-                "Feed refresh and local curation queued in the background."
-            } else {
-                "Feed refresh queued. Import Gemma 3 1B to enable local curation."
-            }
-        )
     }
 
     fun analyzeMorePending(batchLimit: Int = 12) {
