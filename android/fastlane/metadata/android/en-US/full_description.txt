@@ -1,0 +1,8 @@
+Oddly is a personal discovery magazine for funny, bizarre, fascinating, and delightfully unusual stories from legitimate publishers — with zero conventional news clutter.
+
+Key Features:
+• On-Device AI Curation: Powered locally by Gemma 3 1B via Google LiteRT-LM. Classifies subjects, humour style, editorial tone, and unusualness completely on your device.
+• Strict Exclusions: Filters out politics, elections, wars, tragedies, serious crime, and routine market updates.
+• Swipe & Learn: Swipe right to like, left to pass, undo anytime, and watch your Taste profile evolve across separate subject and tone dimensions.
+• Complete Privacy: No accounts, no cloud AI, no analytics SDKs, and no reading data ever leaves your phone.
+• Legitimate Publishers: Direct RSS & Atom feeds from BBC, The Guardian, Smithsonian, El País, NPR, Atlas Obscura, Quanta Magazine, and Live Science with direct links to original articles.
