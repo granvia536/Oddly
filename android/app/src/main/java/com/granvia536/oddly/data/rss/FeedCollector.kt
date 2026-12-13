@@ -38,8 +38,8 @@ class FeedCollector(
     private val preferences: AppPreferences
 ) {
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 5
-        private const val TARGET_NEW_ARTICLES_PER_SYNC = 45
+        private const val MAX_ARTICLES_PER_FEED = 10
+        private const val TARGET_NEW_ARTICLES_PER_SYNC = 90
         private const val ARTICLES_PER_INSERT_BATCH = 8
     }
 
@@ -93,7 +93,7 @@ class FeedCollector(
                 .take(MAX_ARTICLES_PER_FEED)
         }
         // Round-robin across publishers so the first few feeds cannot consume
-        // the entire 15-story allowance. This gives food, Spain and other topics
+        // the entire story allowance. This gives food, Spain and other topics
         // a chance in every sync instead of taking five from each early source.
         val allCandidates = buildList {
             for (storyIndex in 0 until MAX_ARTICLES_PER_FEED) {
