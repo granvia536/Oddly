@@ -195,11 +195,14 @@ class FeedCollector(
                     .toList()
                 pendingBySource[source.id] = ArrayDeque(freshItems)
 
-                repeat(FIRST_WAVE_PER_SOURCE) {
-                    if (totalInserted < TARGET_NEW_ARTICLES_PER_SYNC) {
-                        insertCandidates(takeFairRound())
+                val firstWave = buildList {
+                    repeat(FIRST_WAVE_PER_SOURCE) {
+                        if (totalInserted < TARGET_NEW_ARTICLES_PER_SYNC) {
+                            addAll(takeFairRound())
+                        }
                     }
                 }
+                insertCandidates(firstWave)
             }
 
             // Once all feeds have responded, finish the remaining pool in balanced
