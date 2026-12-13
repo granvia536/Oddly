@@ -86,7 +86,7 @@ class ArticleAnalyzer(
                     val lowerText = "${article.title} $shortSummary".lowercase()
                     val matchedCustom = customKeywords.firstOrNull { lowerText.contains(it) }
                     val politicalMatch = if (settings.excludePoliticsAndElections) {
-                        POLITICAL_BLOCK_TERMS.firstOrNull { lowerText.contains(it) }
+                        POLITICAL_BLOCK_PATTERN.find(lowerText)?.value
                     } else null
 
                     if (politicalMatch != null) {
@@ -221,19 +221,11 @@ Return valid JSON matching the schema. Keep every text value very short. Also pr
     }
 
     companion object {
-        private val POLITICAL_BLOCK_TERMS = listOf(
-            "puigdemont", "junts per", "junts+", "junts", "erc party",
-            "independence movement", "catalan independence", "independentista",
-            "independentisme", "procés", "generalitat", "parlament de catalunya",
-            "parlament de catalunya", "vox party", "psoe", "political party",
-            "political parties", "politician", "politicians", "politics",
-            "political", "election", "elections", "electoral", "elecciones",
-            "referendum", "referéndum", "prime minister", "parliamentary",
-            "parliament", "coalition government", "government reshuffle",
-            "campaign trail", "campaigning", "legislation", "bill passes",
-            "opposition leader", "presidential election", "general election",
-            "congreso de los diputados", "senado español", "partido popular",
-            "partido socialista", "independentismo", "separatismo"
+        // Word-boundary matching avoids accidental matches inside unrelated words.
+        // Includes Spanish and Catalan parties, institutions, political offices and common political reporting terms.
+        private val POLITICAL_BLOCK_PATTERN = Regex(
+            """(?<![\\p{L}\\p{N}])(?:puigdemont|junts per catalunya|junts per|junts|erc|psc|cup|comuns|vox|psoe|pp|salvador illa|pedro sánchez|pedro sanchez|feijóo|feijoo|isabel díaz ayuso|ayuso|partido popular|partido socialista|partidos políticos|política|político|política catalana|gobierno de españa|gobierno español|gobierno catalán|gobierno de cataluña|gobierno central|gobierno|ministerio|ministro|ministra|conselleria|conseller|congreso de los diputados|senado español|senado|diputados|diputadas|diputado|diputada|elecciones|electoral|referéndum|referendum|independencia de cataluña|independentismo|independentista|independentisme|procés|generalitat|parlament de catalunya|parlament|parlamento|moción de censura|presupuestos generales|investidura|moncloa|consejo de ministros|alcalde|alcaldesa|concejal|concejala|ayuntamiento|pactos de gobierno|oposición política|portavoz parlamentario|portavoz del gobierno|reforma constitucional|ley orgánica|ley de amnistía|amnistía|campaña electoral|candidatura|partido político|partido político|legislatura|coalición de gobierno|gobierno municipal)(?![\\p{L}\\p{N}])""",
+            RegexOption.IGNORE_CASE
         )
 
         private const val SYSTEM_INSTRUCTION =
