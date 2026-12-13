@@ -8,6 +8,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -32,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +51,37 @@ import com.granvia536.oddly.ui.screens.SourcesScreen
 import com.granvia536.oddly.ui.screens.TasteScreen
 import com.granvia536.oddly.ui.theme.OddlyTheme
 import com.granvia536.oddly.ui.viewmodel.OddlyViewModel
+
+@Composable
+private fun LivingGradientBackground(): Brush {
+    val transition = rememberInfiniteTransition(label = "livingBackground")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 20000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "gradientCycle"
+    )
+
+    val palettes = listOf(
+        listOf(Color(0xFF5D7079), Color(0xFF55534A), Color(0xFF342F27)),
+        listOf(Color(0xFF66736F), Color(0xFF62584D), Color(0xFF40372F)),
+        listOf(Color(0xFF626B78), Color(0xFF59574F), Color(0xFF39332D)),
+        listOf(Color(0xFF6B706B), Color(0xFF5D5148), Color(0xFF3D342D))
+    )
+    val segment = phase.toInt().coerceIn(0, 3)
+    val fraction = phase - segment
+    val next = (segment + 1) % palettes.size
+    val top = lerp(palettes[segment][0], palettes[next][0], fraction)
+    val middle = lerp(palettes[segment][1], palettes[next][1], fraction)
+    val bottom = lerp(palettes[segment][2], palettes[next][2], fraction)
+
+    return Brush.verticalGradient(
+        colorStops = arrayOf(0.0f to top, 0.48f to middle, 1.0f to bottom)
+    )
+}
 
 private enum class OddlyTab(val label: String) {
     DISCOVER("Discover"),
@@ -101,13 +139,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
 
     OddlyTheme(themeMode = settings.themeMode) {
         Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0.0f to Color(0xFF5D7079),
-                    0.48f to Color(0xFF55534A),
-                    1.0f to Color(0xFF342F27)
-                )
-            )
+            modifier = Modifier.fillMaxSize().background(LivingGradientBackground())
         ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
