@@ -77,7 +77,7 @@ class ArticleAnalyzer(
             try {
                 for ((index, article) in pending.withIndex()) {
                     val itemStartedAt = System.currentTimeMillis()
-                    monitor.start("Gemma classification", article.title)
+                    monitor.start("Article classification", article.title)
                     _progress.value = AnalysisProgress(
                         isRunning = true,
                         processedInBatch = index,
@@ -103,8 +103,8 @@ class ArticleAnalyzer(
                             )
                         )
                         analyzedCount++
-                        monitor.gemmaProcessed()
-                        monitor.finish("Gemma classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
+                        
+                        monitor.finish("Article classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
                         yield()
                         continue
                     }
@@ -119,8 +119,8 @@ class ArticleAnalyzer(
                             )
                         )
                         analyzedCount++
-                        monitor.gemmaProcessed()
-                        monitor.finish("Gemma classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
+                        
+                        monitor.finish("Article classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
                         yield()
                         continue
                     }
@@ -135,7 +135,7 @@ class ArticleAnalyzer(
                     if (aiCall.isFailure) {
                         // Leave aiProcessed = false if engine failed so it can retry once engine recovers
                         monitor.finish(
-                            "Gemma classification",
+                            "Article classification",
                             false,
                             System.currentTimeMillis() - itemStartedAt,
                             article.title,
@@ -179,7 +179,7 @@ class ArticleAnalyzer(
                     articleDao.update(updated)
                     analyzedCount++
                     monitor.gemmaProcessed()
-                    monitor.finish("Gemma classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
+                    monitor.finish("Article classification", true, System.currentTimeMillis() - itemStartedAt, article.title)
                     yield()
                 }
             } finally {
