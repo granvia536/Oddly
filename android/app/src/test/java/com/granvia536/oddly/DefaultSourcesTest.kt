@@ -13,46 +13,43 @@ class DefaultSourcesTest {
         val requestedIds = setOf(
             "engadget",
             "the_verge",
-            "xataka",
+            "gizmodo",
+            "techcrunch",
             "wired",
+            "cnet",
+            "digital_trends",
+            "techradar",
+            "the_gadgeteer",
+            "xataka",
             "xiaomi_time",
             "xiaomi_today",
+            "xiaomi_corporation",
             "barcelona_ajuntament",
             "elpuntavui_barcelona",
             "lavanguardia_catalunya",
+            "shbarcelona",
+            "barcelona_navigator",
             "eldiario",
+            "el_mundo_spain",
+            "elpais_main",
+            "el_confidencial_spain",
             "the_local_spain",
+            "efe_english",
             "serious_eats",
             "skinnytaste",
             "bon_appetit",
-            "budget_bytes"
-        )
-        val enabledIds = setOf(
-            "engadget",
-            "the_verge",
-            "xataka",
-            "wired",
-            "xiaomi_time",
-            "xiaomi_today",
-            "barcelona_ajuntament",
-            "serious_eats",
-            "skinnytaste",
-            "bon_appetit",
-            "budget_bytes"
-        )
-        val disabledNewsIds = setOf(
-            "elpuntavui_barcelona",
-            "lavanguardia_catalunya",
-            "eldiario",
-            "the_local_spain"
+            "budget_bytes",
+            "the_kitchn",
+            "love_and_lemons",
+            "cafe_delites",
+            "epicurious",
+            "eater",
+            "tasting_table"
         )
 
         assertTrue("Every requested feed must exist", sources.keys.containsAll(requestedIds))
-        enabledIds.forEach { id ->
-            assertTrue("$id should be enabled for a fresh installation", sources.getValue(id).enabled)
-        }
-        disabledNewsIds.forEach { id ->
-            assertTrue("$id should be disabled by default", sources.getValue(id).enabled.not())
+        requestedIds.forEach { id ->
+            assertTrue("$id should be enabled before full-article validation", sources.getValue(id).enabled)
         }
     }
 
