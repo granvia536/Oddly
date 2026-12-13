@@ -62,11 +62,13 @@ class ArticleReaderRepository(
         val articleRoot = document.selectFirst("[itemprop=articleBody]")
             ?: document.select("article")
                 .maxByOrNull { it.text().length }
-                ?.takeIf { it.text().length >= 200 }
+                ?.takeIf { it.text().length >= 400 }
             ?: document.select("main")
                 .maxByOrNull { it.text().length }
-                ?.takeIf { it.text().length >= 200 }
-            ?: document.body()
+                ?.takeIf { it.text().length >= 400 }
+            ?: throw IllegalStateException(
+                "The publisher does not expose a readable article body to Oddly."
+            )
 
         articleRoot.select("a").unwrap()
 
@@ -76,7 +78,7 @@ class ArticleReaderRepository(
             .distinct()
 
         val result = paragraphs.joinToString("\n\n").trim()
-        if (result.length < 200) {
+        if (result.length < 400 || paragraphs.size < 2) {
             throw IllegalStateException(
                 "The publisher does not make the full article text available to Oddly."
             )
