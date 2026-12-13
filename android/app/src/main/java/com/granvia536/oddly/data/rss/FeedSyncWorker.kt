@@ -121,7 +121,8 @@ class FeedSyncWorker(
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 IMMEDIATE_WORK_NAME,
-                ExistingWorkPolicy.KEEP,
+                // Queue a follow-up refresh if the user reaches the end while a sync is running.
+                ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request
             )
         }
