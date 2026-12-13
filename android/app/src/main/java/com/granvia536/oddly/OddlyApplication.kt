@@ -68,10 +68,6 @@ class OddlyApplication : Application() {
                     "xiaomi_time",
                     "xiaomi_today",
                     "barcelona_ajuntament",
-                    "elpuntavui_barcelona",
-                    "lavanguardia_catalunya",
-                    "eldiario",
-                    "the_local_spain",
                     "serious_eats",
                     "skinnytaste",
                     "bon_appetit",
@@ -80,6 +76,30 @@ class OddlyApplication : Application() {
                     container.database.feedSourceDao().setEnabled(sourceId, true)
                 }
                 migrationPrefs.edit().putBoolean("new_interest_sources_enabled_v1", true).apply()
+            }
+
+            // Remove Spanish general-news sources that frequently publish politics or restrict article access.
+            // Xataka remains enabled for Spanish-language technology coverage; Barcelona press releases are
+            // retained only when Oddly can extract their full text.
+            if (!migrationPrefs.getBoolean("spanish_general_news_sources_disabled_v1", false)) {
+                listOf(
+                    "elpuntavui_barcelona",
+                    "lavanguardia_catalunya",
+                    "eldiario",
+                    "the_local_spain"
+                ).forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, false)
+                }
+                migrationPrefs.edit().putBoolean("spanish_general_news_sources_disabled_v1", true).apply()
+            }
+
+            // Reclassify existing stories with the expanded Spanish/Catalan politics filter.
+            if (!migrationPrefs.getBoolean("politics_filter_reanalysis_v2", false)) {
+                container.database.articleDao().markAllForReanalysis()
+                migrationPrefs.edit().putBoolean("politics_filter_reanalysis_v2", true).apply()
+                if (container.modelDownloadManager.isModelFilePresent()) {
+                    FeedSyncWorker.enqueueCurationOnly(this@OddlyApplication)
+                }
             }
 
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
