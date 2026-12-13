@@ -1,6 +1,9 @@
 package com.granvia536.oddly
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -15,6 +18,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,12 +37,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
@@ -156,11 +167,15 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val downloadState by viewModel.modelDownloadState.collectAsStateWithLifecycle()
     val engineStatus by viewModel.aiEngineStatus.collectAsStateWithLifecycle()
     val analysisProgress by viewModel.analysisProgress.collectAsStateWithLifecycle()
+    val developerSnapshot by viewModel.developerSnapshot.collectAsStateWithLifecycle()
     val isSyncingFeeds by viewModel.isSyncingFeeds.collectAsStateWithLifecycle()
     val selfTestResult by viewModel.selfTestResult.collectAsStateWithLifecycle()
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(OddlyTab.DISCOVER) }
+    var developerOpen by rememberSaveable { mutableStateOf(false) }
+    var developerClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val context = LocalContext.current
     val tabStateHolder = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -177,6 +192,13 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     ) { uri ->
         if (uri != null) {
             viewModel.loadTasteBackup(uri)
+        }
+    }
+
+    LaunchedEffect(developerOpen) {
+        while (developerOpen) {
+            delay(1000)
+            developerClock = System.currentTimeMillis()
         }
     }
 
@@ -304,6 +326,62 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     modifier = contentModifier
                 )
             }
+            }
+        }
+        Text(
+            text = if (developerOpen) "CLOSE DEV" else "DEV",
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 8.dp)
+                .background(Color(0xE6222528)).clickable { developerOpen = !developerOpen }
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+        if (developerOpen) {
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 78.dp, start = 10.dp, end = 10.dp, bottom = 90.dp)
+                    .fillMaxWidth().heightIn(max = 620.dp)
+                    .background(Color(0xF20B0D10)).verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("ODDLY — DEVELOPER MONITOR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("This app session · updates live", color = Color.LightGray, fontSize = 10.sp)
+                Text("RSS articles added: ${developerSnapshot.articlesAdded}", color = Color.White, fontSize = 12.sp)
+                Text("Gemma articles processed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
+                Text("Images downloaded: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 12.sp)
+                Text("PROCESS COUNTS & TIMINGS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                developerSnapshot.stages.forEach { stage ->
+                    val activeFor = if (stage.active > 0 && stage.activeSinceMs > 0) developerClock - stage.activeSinceMs else 0L
+                    val stalled = activeFor >= 30000
+                    Text(
+                        text = "${stage.name}: ${stage.completed} done · ${stage.failed} failed · ${stage.active} active",
+                        color = if (stalled) Color(0xFFFFB36B) else Color.White,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = "Avg ${stage.averageDurationMs}ms · last ${stage.lastDurationMs}ms" +
+                            (if (activeFor > 0) " · running ${activeFor / 1000}s" else "") +
+                            (if (stage.currentDetail.isNotBlank()) " · ${stage.currentDetail.take(90)}" else "") +
+                            (if (stage.lastError.isNotBlank()) " · Error: ${stage.lastError}" else ""),
+                        color = Color.LightGray,
+                        fontSize = 10.sp
+                    )
+                }
+                Text("PUBLISHERS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                developerSnapshot.publishers.forEach { (name, status) ->
+                    Text("$name — $status", color = Color.White, fontSize = 10.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text("COPY REPORT", modifier = Modifier.clickable {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Oddly developer report", viewModel.developerReport()))
+                    }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("RESET COUNTERS", modifier = Modifier.clickable {
+                        viewModel.resetDeveloperMonitor()
+                    }, color = Color(0xFFFFC58A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("CLOSE", modifier = Modifier.clickable { developerOpen = false }, color = Color.White, fontSize = 11.sp)
+                }
+                Text("An operation running for 30 seconds or more is highlighted. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 9.sp)
             }
         }
         }
