@@ -5,13 +5,10 @@ import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceDao
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
-import com.granvia536.oddly.data.reader.ArticleReaderRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -38,13 +35,12 @@ class FeedCollector(
     private val okHttpClient: OkHttpClient,
     private val articleDao: ArticleDao,
     private val feedSourceDao: FeedSourceDao,
-    private val preferences: AppPreferences,
-    private val articleReaderRepository: ArticleReaderRepository
+    private val preferences: AppPreferences
 ) {
     companion object {
         private const val MAX_ARTICLES_PER_FEED = 5
         private const val TARGET_NEW_ARTICLES_PER_SYNC = 15
-        private const val MAX_CONCURRENT_ARTICLE_DOWNLOADS = 8
+        private const val ARTICLES_PER_INSERT_BATCH = 8
     }
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
@@ -102,31 +98,16 @@ class FeedCollector(
             }
         }.distinctBy { it.item.canonicalUrl }
 
-        val pageSemaphore = Semaphore(MAX_CONCURRENT_ARTICLE_DOWNLOADS)
-        val readableCounts = mutableMapOf<String, Int>()
         var totalInserted = 0
 
-        // Process small concurrent groups. Each group is inserted and handed to
-        // local AI before the next group finishes, so the first stories need not
-        // wait for the slowest publisher in the entire refresh.
-        for (batch in allCandidates.chunked(MAX_CONCURRENT_ARTICLE_DOWNLOADS)) {
-            val readableBatch = coroutineScope {
-                batch.map { candidate ->
-                    async(Dispatchers.IO) {
-                        pageSemaphore.withPermit {
-                            runCatching {
-                                candidate to articleReaderRepository.fetchArticleText(candidate.item.url)
-                            }.getOrNull()
-                        }
-                    }
-                }.awaitAll().filterNotNull()
-            }
-
+        // RSS headlines and summaries are enough for local AI to classify a story
+        // and create image-search keywords. Do not fetch every publisher page here:
+        // full article text is loaded only when the user opens a story.
+        for (batch in allCandidates.chunked(ARTICLES_PER_INSERT_BATCH)) {
             val entitiesBySource = mutableMapOf<String, MutableList<ArticleEntity>>()
-            for ((candidate, fullArticleText) in readableBatch) {
+            for (candidate in batch) {
                 val source = candidate.source
                 val item = candidate.item
-                readableCounts[source.id] = (readableCounts[source.id] ?: 0) + 1
 
                 if (totalInserted + entitiesBySource.values.sumOf { it.size } >= TARGET_NEW_ARTICLES_PER_SYNC) {
                     continue
@@ -145,7 +126,7 @@ class FeedCollector(
                         canonicalUrl = item.canonicalUrl,
                         title = item.title,
                         normalizedTitle = item.normalizedTitle,
-                        description = fullArticleText.take(600).ifBlank { item.description },
+                        description = item.description.ifBlank { item.title }.take(600),
                         imageUrl = item.imageUrl,
                         publisherId = source.id,
                         publisherName = source.publisher,
@@ -160,7 +141,7 @@ class FeedCollector(
                 )
             }
 
-            for ((sourceId, entities) in entitiesBySource) {
+            for ((_, entities) in entitiesBySource) {
                 articleDao.insertIgnore(entities)
                 totalInserted += entities.size
                 onArticlesInserted(entities.size)
@@ -178,20 +159,6 @@ class FeedCollector(
                     status = "UNAVAILABLE",
                     error = snapshot.error,
                     articleCount = source.articleCount
-                )
-                failed++
-                continue
-            }
-
-            val candidates = candidatesBySource[source.id].orEmpty()
-            if (candidates.isNotEmpty() && (readableCounts[source.id] ?: 0) == 0) {
-                feedSourceDao.setEnabled(source.id, false)
-                feedSourceDao.updateFetchStatus(
-                    sourceId = source.id,
-                    fetchedAt = now,
-                    status = "UNREADABLE",
-                    error = "Disabled: Oddly could not extract full article text from recent stories.",
-                    articleCount = snapshot.items.size
                 )
                 failed++
                 continue
