@@ -92,9 +92,16 @@ class FeedCollector(
                 .filterNot { it.canonicalUrl in knownUrls }
                 .take(MAX_ARTICLES_PER_FEED)
         }
-        val allCandidates = snapshots.flatMap { snapshot ->
-            candidatesBySource[snapshot.source.id].orEmpty().map { item ->
-                FeedCandidate(snapshot.source, item)
+        // Round-robin across publishers so the first few feeds cannot consume
+        // the entire 15-story allowance. This gives food, Spain and other topics
+        // a chance in every sync instead of taking five from each early source.
+        val allCandidates = buildList {
+            for (storyIndex in 0 until MAX_ARTICLES_PER_FEED) {
+                for (snapshot in snapshots) {
+                    val item = candidatesBySource[snapshot.source.id].orEmpty()
+                        .getOrNull(storyIndex) ?: continue
+                    add(FeedCandidate(snapshot.source, item))
+                }
             }
         }.distinctBy { it.item.canonicalUrl }
 
