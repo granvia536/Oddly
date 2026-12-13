@@ -1,17 +1,19 @@
 package com.granvia536.oddly.data.rss
 
+import android.content.Context
 import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceDao
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.util.concurrent.TimeUnit
 
 data class FeedSyncSummary(
@@ -32,15 +34,23 @@ private data class FeedCandidate(
 )
 
 class FeedCollector(
+    context: Context,
     private val okHttpClient: OkHttpClient,
     private val articleDao: ArticleDao,
     private val feedSourceDao: FeedSourceDao,
     private val preferences: AppPreferences
 ) {
+    private val feedCacheDirectory = File(context.applicationContext.cacheDir, "rss_feed_cache").apply { mkdirs() }
+    private val feedCachePreferences = context.applicationContext.getSharedPreferences(
+        "oddly_rss_http_cache",
+        Context.MODE_PRIVATE
+    )
+
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 20
-        private const val TARGET_NEW_ARTICLES_PER_SYNC = 180
+        private const val MAX_ARTICLES_PER_FEED = 50
+        private const val TARGET_NEW_ARTICLES_PER_SYNC = 300
         private const val ARTICLES_PER_INSERT_BATCH = 8
+        private const val FIRST_WAVE_PER_SOURCE = 5
     }
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
@@ -67,13 +77,78 @@ class FeedCollector(
         val recentTitles = articleDao.getRecentNormalizedTitles(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
+        val sourceById = enabledSources.associateBy { it.id }
+        val pendingBySource = linkedMapOf<String, ArrayDeque<ParsedRssItem>>()
+        val channel = Channel<FeedSnapshot>(Channel.UNLIMITED)
+        var succeeded = 0
+        var failed = 0
+        var totalInserted = 0
 
-        // Fetch every publisher's RSS feed concurrently.
-        val snapshots = coroutineScope {
+        suspend fun insertCandidates(candidates: List<FeedCandidate>) {
+            if (candidates.isEmpty() || totalInserted >= TARGET_NEW_ARTICLES_PER_SYNC) return
+            val entities = mutableListOf<ArticleEntity>()
+
+            for (candidate in candidates) {
+                if (totalInserted + entities.size >= TARGET_NEW_ARTICLES_PER_SYNC) break
+                val source = candidate.source
+                val item = candidate.item
+                if (!knownUrls.add(item.canonicalUrl)) continue
+
+                val isDuplicateTitle = recentTitles.any { existing ->
+                    RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
+                }
+                if (isDuplicateTitle) continue
+                recentTitles.add(item.normalizedTitle)
+
+                entities += ArticleEntity(
+                    id = RssFeedParser.deterministicId(item.canonicalUrl),
+                    url = item.url,
+                    canonicalUrl = item.canonicalUrl,
+                    title = item.title,
+                    normalizedTitle = item.normalizedTitle,
+                    description = item.description.ifBlank { item.title }.take(600),
+                    imageUrl = item.imageUrl,
+                    publisherId = source.id,
+                    publisherName = source.publisher,
+                    language = source.language,
+                    publishedAtEpochMs = item.publishedAtEpochMs,
+                    fetchedAtEpochMs = now,
+                    aiMainSubject = if (
+                        source.name.contains("science", ignoreCase = true) ||
+                        source.name.contains("ciencia", ignoreCase = true)
+                    ) "Science" else null
+                )
+            }
+
+            if (entities.isNotEmpty()) {
+                val insertedIds = articleDao.insertIgnore(entities)
+                val actuallyInserted = insertedIds.count { it != -1L }
+                totalInserted += actuallyInserted
+                if (actuallyInserted > 0) onArticlesInserted(actuallyInserted)
+            }
+        }
+
+        suspend fun takeFairRound(): List<FeedCandidate> {
+            val round = mutableListOf<FeedCandidate>()
+            for ((sourceId, queue) in pendingBySource) {
+                if (queue.isNotEmpty()) {
+                    val item = queue.removeFirst()
+                    sourceById[sourceId]?.let { round += FeedCandidate(it, item) }
+                }
+            }
+            return round
+        }
+
+        // Each publisher downloads independently. The first completed feed is inserted
+        // immediately, so curation can start without waiting for the slowest publisher.
+        val fetchJob = launch {
             enabledSources.map { source ->
-                async(Dispatchers.IO) {
-                    runCatching {
-                        FeedSnapshot(source, RssFeedParser.parse(fetchFeedXml(source.feedUrl), now))
+                launch(Dispatchers.IO) {
+                    val snapshot = runCatching {
+                        FeedSnapshot(
+                            source,
+                            RssFeedParser.parse(fetchFeedXml(source.feedUrl, source.id), now)
+                        )
                     }.getOrElse { error ->
                         FeedSnapshot(
                             source = source,
@@ -81,104 +156,61 @@ class FeedCollector(
                             error = error.message?.take(120) ?: "Feed unavailable"
                         )
                     }
+                    channel.send(snapshot)
                 }
-            }.awaitAll()
+            }.joinAll()
+            channel.close()
         }
 
-        // Only inspect genuinely new stories. Old articles are no longer reopened
-        // just to test whether a publisher is still readable.
-        val candidatesBySource = snapshots.associate { snapshot ->
-            snapshot.source.id to snapshot.items
-                .filterNot { it.canonicalUrl in knownUrls }
-                .take(MAX_ARTICLES_PER_FEED)
-        }
-        // Round-robin across publishers so the first few feeds cannot consume
-        // the entire story allowance. This gives food, Spain and other topics
-        // a chance in every sync instead of taking five from each early source.
-        val allCandidates = buildList {
-            for (storyIndex in 0 until MAX_ARTICLES_PER_FEED) {
-                for (snapshot in snapshots) {
-                    val item = candidatesBySource[snapshot.source.id].orEmpty()
-                        .getOrNull(storyIndex) ?: continue
-                    add(FeedCandidate(snapshot.source, item))
-                }
-            }
-        }.distinctBy { it.item.canonicalUrl }
-
-        var totalInserted = 0
-
-        // RSS headlines and summaries are enough for local AI to classify a story
-        // and create image-search keywords. Do not fetch every publisher page here:
-        // full article text is loaded only when the user opens a story.
-        for (batch in allCandidates.chunked(ARTICLES_PER_INSERT_BATCH)) {
-            val entitiesBySource = mutableMapOf<String, MutableList<ArticleEntity>>()
-            for (candidate in batch) {
-                val source = candidate.source
-                val item = candidate.item
-
-                if (totalInserted + entitiesBySource.values.sumOf { it.size } >= TARGET_NEW_ARTICLES_PER_SYNC) {
+        try {
+            for (snapshot in channel) {
+                val source = snapshot.source
+                if (snapshot.error != null) {
+                    feedSourceDao.updateFetchStatus(
+                        sourceId = source.id,
+                        fetchedAt = now,
+                        status = "UNAVAILABLE",
+                        error = snapshot.error,
+                        articleCount = source.articleCount
+                    )
+                    failed++
                     continue
                 }
-                if (!knownUrls.add(item.canonicalUrl)) continue
-                val isDupTitle = recentTitles.any { existing ->
-                    RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
-                }
-                if (isDupTitle) continue
-                recentTitles.add(item.normalizedTitle)
 
-                entitiesBySource.getOrPut(source.id) { mutableListOf() }.add(
-                    ArticleEntity(
-                        id = RssFeedParser.deterministicId(item.canonicalUrl),
-                        url = item.url,
-                        canonicalUrl = item.canonicalUrl,
-                        title = item.title,
-                        normalizedTitle = item.normalizedTitle,
-                        description = item.description.ifBlank { item.title }.take(600),
-                        imageUrl = item.imageUrl,
-                        publisherId = source.id,
-                        publisherName = source.publisher,
-                        language = source.language,
-                        publishedAtEpochMs = item.publishedAtEpochMs,
-                        fetchedAtEpochMs = now,
-                        aiMainSubject = if (
-                            source.name.contains("science", ignoreCase = true) ||
-                            source.name.contains("ciencia", ignoreCase = true)
-                        ) "Science" else null
-                    )
-                )
-            }
-
-            for ((_, entities) in entitiesBySource) {
-                articleDao.insertIgnore(entities)
-                totalInserted += entities.size
-                onArticlesInserted(entities.size)
-            }
-        }
-
-        var succeeded = 0
-        var failed = 0
-        for (snapshot in snapshots) {
-            val source = snapshot.source
-            if (snapshot.error != null) {
                 feedSourceDao.updateFetchStatus(
                     sourceId = source.id,
                     fetchedAt = now,
-                    status = "UNAVAILABLE",
-                    error = snapshot.error,
-                    articleCount = source.articleCount
+                    status = "OK",
+                    error = null,
+                    articleCount = snapshot.items.size
                 )
-                failed++
-                continue
+                succeeded++
+
+                // Keep a small first wave from every publisher ready immediately.
+                // Later waves are drained round-robin as more publishers respond.
+                val freshItems = snapshot.items
+                    .asSequence()
+                    .filterNot { it.canonicalUrl in knownUrls }
+                    .take(MAX_ARTICLES_PER_FEED)
+                    .toList()
+                pendingBySource[source.id] = ArrayDeque(freshItems)
+
+                repeat(FIRST_WAVE_PER_SOURCE) {
+                    if (totalInserted < TARGET_NEW_ARTICLES_PER_SYNC) {
+                        insertCandidates(takeFairRound())
+                    }
+                }
             }
 
-            feedSourceDao.updateFetchStatus(
-                sourceId = source.id,
-                fetchedAt = now,
-                status = "OK",
-                error = null,
-                articleCount = snapshot.items.size
-            )
-            succeeded++
+            // Once all feeds have responded, finish the remaining pool in balanced
+            // publisher rounds, up to the 300-new-story ceiling.
+            while (totalInserted < TARGET_NEW_ARTICLES_PER_SYNC) {
+                val round = takeFairRound()
+                if (round.isEmpty()) break
+                insertCandidates(round.chunked(ARTICLES_PER_INSERT_BATCH).flatten())
+            }
+        } finally {
+            fetchJob.join()
         }
 
         articleDao.pruneOldUnbookmarked(now - TimeUnit.DAYS.toMillis(30))
@@ -205,8 +237,7 @@ class FeedCollector(
             require(trimmedUrl.startsWith("https://")) {
                 "Feed URL must start with https://"
             }
-            val xml = fetchFeedXml(trimmedUrl)
-            val parsed = RssFeedParser.parse(xml)
+            val parsed = RssFeedParser.parse(fetchFeedXml(trimmedUrl))
             require(parsed.isNotEmpty()) {
                 "No valid RSS or Atom items found at this URL"
             }
@@ -229,18 +260,46 @@ class FeedCollector(
         }
     }
 
-    private fun fetchFeedXml(url: String): String {
-        val request = Request.Builder()
+    private fun fetchFeedXml(url: String, cacheKey: String = url): String {
+        val safeKey = RssFeedParser.deterministicId(cacheKey)
+        val cachedFile = File(feedCacheDirectory, "$safeKey.xml")
+        val etagKey = "etag_$safeKey"
+        val modifiedKey = "modified_$safeKey"
+
+        val requestBuilder = Request.Builder()
             .url(url)
             .header("User-Agent", "OddlyAndroid/1.0 (+https://github.com/granvia536/oddly)")
             .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
-            .build()
+        if (cachedFile.isFile) {
+            feedCachePreferences.getString(etagKey, null)?.let {
+                requestBuilder.header("If-None-Match", it)
+            }
+            feedCachePreferences.getString(modifiedKey, null)?.let {
+                requestBuilder.header("If-Modified-Since", it)
+            }
+        }
 
+        val request = requestBuilder.build()
         okHttpClient.newCall(request).execute().use { response ->
+            if (response.code == 304 && cachedFile.isFile) {
+                return cachedFile.readText(Charsets.UTF_8)
+            }
             if (!response.isSuccessful) {
                 throw IllegalStateException("HTTP ${response.code}")
             }
-            return response.body?.string() ?: throw IllegalStateException("Empty response body")
+            val xml = response.body?.string()
+                ?: throw IllegalStateException("Empty response body")
+            val tempFile = File(feedCacheDirectory, "$safeKey.tmp")
+            tempFile.writeText(xml, Charsets.UTF_8)
+            if (!tempFile.renameTo(cachedFile)) {
+                cachedFile.writeText(xml, Charsets.UTF_8)
+                tempFile.delete()
+            }
+            feedCachePreferences.edit()
+                .putString(etagKey, response.header("ETag"))
+                .putString(modifiedKey, response.header("Last-Modified"))
+                .apply()
+            return xml
         }
     }
 }
