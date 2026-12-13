@@ -100,25 +100,18 @@ class LocalAiEngineManager(
 
             val initializedBackend = when (pref) {
                 AiBackendPreference.GPU_WITH_FALLBACK -> {
-                    if (verification.supportsGpu) {
-                        val gpuAttempt = tryInitializeEngine(modelFile, Backend.GPU(), "GPU")
-                        if (gpuAttempt) {
-                            "GPU (OpenCL/Mali)"
-                        } else {
-                            val cpuAttempt = tryInitializeEngine(
-                                modelFile,
-                                Backend.CPU(threadCount = cpuThreads),
-                                "CPU (GPU fallback)"
-                            )
-                            if (cpuAttempt) "CPU ${cpuThreads}T (GPU fallback)" else null
-                        }
+                    // Try the device GPU directly. Engine.initialize() confirms whether
+                    // this driver/runtime supports the model; failures fall back to CPU.
+                    val gpuAttempt = tryInitializeEngine(modelFile, Backend.GPU(), "GPU")
+                    if (gpuAttempt) {
+                        "GPU"
                     } else {
                         val cpuAttempt = tryInitializeEngine(
                             modelFile,
                             Backend.CPU(threadCount = cpuThreads),
-                            "CPU"
+                            "CPU (GPU fallback)"
                         )
-                        if (cpuAttempt) "CPU ${cpuThreads}T" else null
+                        if (cpuAttempt) "CPU ${cpuThreads}T (GPU fallback)" else null
                     }
                 }
                 AiBackendPreference.AUTO_CPU_FIRST,
@@ -137,7 +130,7 @@ class LocalAiEngineManager(
                 _status.value = AiEngineStatus.Ready(
                     activeBackend = initializedBackend,
                     maxContextTokens = verification.maxContextTokens,
-                    supportsGpu = verification.supportsGpu,
+                    supportsGpu = initializedBackend.startsWith("GPU", ignoreCase = true),
                     modelSizeMb = verification.sizeBytes / (1024L * 1024L)
                 )
                 true
@@ -199,7 +192,7 @@ class LocalAiEngineManager(
                 val config = ConversationConfig(
                     systemInstruction = Contents.of(systemInstruction),
                     samplerConfig = sampler,
-                    maxOutputToken = 144,
+                    maxOutputToken = 112,
                     enableResponseFormat = true
                 )
                 activeEngine.createConversation(config).use { conversation ->
