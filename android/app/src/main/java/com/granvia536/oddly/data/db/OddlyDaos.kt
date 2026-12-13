@@ -241,6 +241,9 @@ interface FeedSourceDao {
     @Query("UPDATE feed_sources SET enabled = :enabled WHERE id = :sourceId")
     suspend fun setEnabled(sourceId: String, enabled: Boolean)
 
+    @Query("DELETE FROM feed_sources WHERE id IN (:sourceIds) AND isCustom = 0")
+    suspend fun deleteRemovedDefaultSources(sourceIds: List<String>)
+
     @Query("DELETE FROM feed_sources WHERE enabled = 0 OR lastStatus = 'UNREADABLE'")
     suspend fun deletePreviouslyDisabledSources()
 
