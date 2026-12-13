@@ -89,7 +89,7 @@ interface ArticleDao {
         WHERE imageUrl IS NOT NULL
           AND aiProcessed = 1
           AND aiExcluded = 0
-          AND swipeState = 0
+          AND swipeState != -1
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
