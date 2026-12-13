@@ -207,13 +207,13 @@ fun SwipeDeck(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories",
-                color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
+                color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp)
             IconButton(onClick = onSyncFeeds) {
                 Icon(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = "Refresh feeds",
                     tint = Color.White,
-                    modifier = Modifier.size(20.dp).rotate(if (isSyncingFeeds) refreshRotation else 0f)
+                    modifier = Modifier.size(10.dp).rotate(if (isSyncingFeeds) refreshRotation else 0f)
                 )
             }
         }
