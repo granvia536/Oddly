@@ -209,6 +209,53 @@ object DefaultSources {
             categoryHint = "Spain", enabled = true
         ),
 
+        // Spanish and Catalan newspapers remain enabled; politics is filtered per article.
+        FeedSourceEntity(
+            id = "elpais_ciencia",
+            name = "EL PAÍS — Ciencia",
+            publisher = "El País",
+            feedUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada",
+            language = "es",
+            categoryHint = "Ciencia y Descubrimientos",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "elpais_cultura",
+            name = "EL PAÍS — Cultura",
+            publisher = "El País",
+            feedUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/cultura/portada",
+            language = "es",
+            categoryHint = "Cultura e Historia",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "elpuntavui_barcelona",
+            name = "El Punt Avui — Barcelona",
+            publisher = "El Punt Avui",
+            feedUrl = "https://www.elpuntavui.cat/barcelona.feed?type=rss",
+            language = "ca",
+            categoryHint = "Barcelona",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "lavanguardia_catalunya",
+            name = "La Vanguardia — Catalunya",
+            publisher = "La Vanguardia",
+            feedUrl = "https://www.lavanguardia.com/rss/local/catalunya.xml",
+            language = "es",
+            categoryHint = "Barcelona & Catalonia",
+            enabled = true
+        ),
+        FeedSourceEntity(
+            id = "eldiario",
+            name = "eldiario.es",
+            publisher = "eldiario.es",
+            feedUrl = "https://www.eldiario.es/rss/",
+            language = "es",
+            categoryHint = "Spain",
+            enabled = true
+        ),
+
         // Additional cooking and food publishers.
         FeedSourceEntity(
             id = "the_kitchn", name = "The Kitchn", publisher = "The Kitchn",
