@@ -198,22 +198,15 @@ class ArticleAnalyzer(
         }
         val topLikes = weights.filter { it.weight > 0.25f }
             .sortedByDescending { it.weight }
-            .take(5)
+            .take(3)
             .joinToString(", ") { "${it.label} (${it.dimension.lowercase()})" }
         val topDislikes = weights.filter { it.weight < -0.25f }
             .sortedBy { it.weight }
-            .take(4)
+            .take(2)
             .joinToString(", ") { "${it.label} (${it.dimension.lowercase()})" }
-        val likedTitles = recentSwipes.filter { it.swipeState == ArticleEntity.SWIPE_LIKED }
-            .take(3).joinToString(" | ") { it.title.take(60) }
-        val dislikedTitles = recentSwipes.filter { it.swipeState == ArticleEntity.SWIPE_DISLIKED }
-            .take(2).joinToString(" | ") { it.title.take(60) }
-
         return buildString {
             if (topLikes.isNotEmpty()) append("Liked traits: $topLikes. ")
-            if (topDislikes.isNotEmpty()) append("Disliked traits: $topDislikes. ")
-            if (likedTitles.isNotEmpty()) append("Recently liked: $likedTitles. ")
-            if (dislikedTitles.isNotEmpty()) append("Recently disliked: $dislikedTitles.")
+            if (topDislikes.isNotEmpty()) append("Disliked traits: $topDislikes.")
         }.ifBlank { "No strong preference pattern yet." }
     }
 
@@ -223,16 +216,12 @@ class ArticleAnalyzer(
         tasteSummary: String
     ): String {
         return """
-Analyze this article for Oddly, an app for funny, bizarre, fascinating, and unusual stories.
-STRICTLY EXCLUDE (set violatesExclusions=true) if the story is primarily about: $exclusionsText.
-
-User taste profile: $tasteSummary
-
-Article:
-Publisher: ${article.publisherName} (${article.language})
+Classify this Oddly headline for funny, bizarre, fascinating or unusual discovery.
+Exclude it if primarily about: $exclusionsText.
+Taste: $tasteSummary
+Publisher: ${article.publisherName}; language: ${article.language}
 Headline: ${article.title}
-
-Use the headline as the source of truth. Do not expect or request the full article text. Infer only what the headline clearly supports; if it is ambiguous, use cautious broad labels rather than inventing details. Return valid JSON matching the schema. Keep every text value very short. Also provide imageSearchTerms: 3 to 5 concrete visual search keywords describing the main subject, species, place, object or event. For an animal story, include an exact scientific name only if the headline states it; never invent one. Avoid generic words such as news or article.
+Return concise JSON only. Use cautious broad labels; do not invent facts. Give 2-3 visual image keywords; include a scientific species name only if stated in the headline.
         """.trimIndent()
     }
 
@@ -260,16 +249,12 @@ Use the headline as the source of truth. Do not expect or request the full artic
                 "humourType": { "type": "string" },
                 "editorialTone": { "type": "string" },
                 "unusualnessScore": { "type": "number" },
-                "qualities": { "type": "array", "items": { "type": "string" } },
                 "violatesExclusions": { "type": "boolean" },
-                "exclusionReason": { "type": "string" },
-                "similaritySummary": { "type": "string" },
-                "confidence": { "type": "number" },
                 "imageSearchTerms": { "type": "string" }
               },
               "required": [
                 "mainSubject", "subcategories", "humourType", "editorialTone",
-                "unusualnessScore", "qualities", "violatesExclusions", "similaritySummary", "imageSearchTerms"
+                "unusualnessScore", "violatesExclusions", "imageSearchTerms"
               ]
             }
         """.trimIndent()
@@ -285,18 +270,15 @@ Use the headline as the source of truth. Do not expect or request the full artic
             val humourType = obj.optString("humourType").trim().ifBlank { "None" }
             val editorialTone = obj.optString("editorialTone").trim().ifBlank { "Quirky" }
             val unusualness = obj.optDouble("unusualnessScore", 0.65).toFloat().coerceIn(0f, 1f)
-            val qualities = parseStringArray(obj.optJSONArray("qualities"))
-                .filter { it.isNotBlank() }
-                .ifEmpty { listOf("fascinating") }
-                .take(4)
+            val qualities = listOfNotNull(
+                editorialTone.takeIf { it != "Quirky" },
+                humourType.takeIf { it != "None" },
+                if (unusualness >= 0.75f) "unusual" else "fascinating"
+            ).distinct().take(3)
             val violates = obj.optBoolean("violatesExclusions", false)
-            val reason = obj.optString("exclusionReason").trim().takeIf {
-                it.isNotEmpty() && !it.equals("null", ignoreCase = true)
-            }
-            val similarity = obj.optString("similaritySummary").trim()
-                .ifBlank { "Fresh topic for your discovery feed" }
-                .take(140)
-            val confidence = obj.optDouble("confidence", 0.8).toFloat().coerceIn(0f, 1f)
+            val reason = if (violates) "Excluded by content rules" else null
+            val similarity = "Fresh topic for your discovery feed"
+            val confidence = 0.8f
             val imageSearchTerms = obj.optString("imageSearchTerms").trim().take(100)
                 .ifBlank { listOf(mainSubject, subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ") }
 
