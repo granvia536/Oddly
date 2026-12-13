@@ -77,6 +77,29 @@ interface ArticleDao {
 
     @Query("SELECT COUNT(*) FROM articles WHERE imageUrl IS NULL AND aiProcessed = 1 AND aiExcluded = 0")
     suspend fun countArticlesNeedingImages(): Int
+    @Query("""
+        SELECT * FROM articles
+        WHERE imageUrl LIKE 'http%'
+          AND imageCredit IS NULL
+        ORDER BY fetchedAtEpochMs DESC
+        LIMIT :limit
+    """)
+    suspend fun getArticlesWithRemotePublisherImages(limit: Int): List<ArticleEntity>
+
+    @Query("""
+        UPDATE articles
+        SET imageUrl = :localImageUrl, imageCredit = :credit,
+            imageLicense = :license, imagePageUrl = :pageUrl
+        WHERE id = :articleId AND imageUrl = :sourceImageUrl
+    """)
+    suspend fun replacePublisherImageWithLocal(
+        articleId: String,
+        sourceImageUrl: String,
+        localImageUrl: String,
+        credit: String,
+        license: String,
+        pageUrl: String
+    )
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     fun observePendingAiCount(): Flow<Int>
