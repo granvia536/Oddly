@@ -247,6 +247,18 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteLearnedPreference(key: String) {
+        viewModelScope.launch {
+            preferenceWeightDao.deleteByKey(key)
+            if (settings.value.saveTasteBackupLocally) {
+                localTasteBackup.save().onFailure {
+                    _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
+                }
+            }
+            _snackbarMessages.tryEmit("Taste preference removed")
+        }
+    }
+
     fun resetLearnedPreferencesKeepSaved() {
         viewModelScope.launch {
             container.preferenceEngine.resetLearnedPreferencesKeepSaved()
