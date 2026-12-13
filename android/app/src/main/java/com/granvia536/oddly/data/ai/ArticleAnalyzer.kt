@@ -81,9 +81,9 @@ class ArticleAnalyzer(
                         currentTitle = article.title
                     )
 
-                    // Keep classification fast: use only the headline and first three feed-summary sentences.
-                    val shortSummary = firstThreeSentences(article.description)
-                    val lowerText = "${article.title} $shortSummary".lowercase()
+                    // Classify from the headline alone. The feed summary and full article
+                    // are not needed to identify the subject or create image-search keywords.
+                    val lowerText = article.title.lowercase()
                     val matchedCustom = customKeywords.firstOrNull { lowerText.contains(it) }
                     val politicalMatch = if (settings.excludePoliticsAndElections) {
                         POLITICAL_BLOCK_PATTERN.find(lowerText)?.value
@@ -103,7 +103,7 @@ class ArticleAnalyzer(
                         continue
                     }
 
-                    val prompt = buildArticlePrompt(article, shortSummary, exclusionsText, tasteSummary)
+                    val prompt = buildArticlePrompt(article, exclusionsText, tasteSummary)
                     val aiCall = engineManager.generateStructuredJson(
                         systemInstruction = SYSTEM_INSTRUCTION,
                         userPrompt = prompt,
@@ -160,17 +160,6 @@ class ArticleAnalyzer(
         }
     }
 
-    private fun firstThreeSentences(description: String): String {
-        if (description.isBlank()) return "No article summary supplied by the feed."
-        val sentences = description.trim()
-            .split(Regex("(?<=[.!?])\\s+"))
-            .filter { it.isNotBlank() }
-            .take(3)
-        return sentences.joinToString(" ").take(520).ifBlank {
-            description.take(520)
-        }
-    }
-
     private fun buildTasteContextSummary(
         weights: List<PreferenceWeightEntity>,
         recentSwipes: List<ArticleEntity>
@@ -201,7 +190,6 @@ class ArticleAnalyzer(
 
     private fun buildArticlePrompt(
         article: ArticleEntity,
-        shortSummary: String,
         exclusionsText: String,
         tasteSummary: String
     ): String {
@@ -213,10 +201,9 @@ User taste profile: $tasteSummary
 
 Article:
 Publisher: ${article.publisherName} (${article.language})
-Title: ${article.title}
-Opening: $shortSummary
+Headline: ${article.title}
 
-Return valid JSON matching the schema. Keep every text value very short. Also provide imageSearchTerms: 3 to 5 concrete visual search keywords describing the main subject, species, place, object or event. For an article about a fish or other animal species, include its exact scientific genus and species name first when the article identifies it; never invent a scientific name. Avoid generic words such as news or article.
+Use the headline as the source of truth. Do not expect or request the full article text. Infer only what the headline clearly supports; if it is ambiguous, use cautious broad labels rather than inventing details. Return valid JSON matching the schema. Keep every text value very short. Also provide imageSearchTerms: 3 to 5 concrete visual search keywords describing the main subject, species, place, object or event. For an animal story, include an exact scientific name only if the headline states it; never invent one. Avoid generic words such as news or article.
         """.trimIndent()
     }
 
