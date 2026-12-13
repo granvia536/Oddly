@@ -400,5 +400,106 @@ object DefaultSources {
             categoryHint = "Cooking & Recipes",
             enabled = true
         ),
+
+        // Additional gadget and technology publishers from the requested RSS shortlist.
+        FeedSourceEntity(
+            id = "gizmodo", name = "Gizmodo", publisher = "Gizmodo",
+            feedUrl = "https://gizmodo.com/feed", language = "en",
+            categoryHint = "Technology & Gadgets", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "techcrunch", name = "TechCrunch", publisher = "TechCrunch",
+            feedUrl = "https://techcrunch.com/feed/", language = "en",
+            categoryHint = "Technology & Startups", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "cnet", name = "CNET", publisher = "CNET",
+            feedUrl = "https://www.cnet.com/rss/all/", language = "en",
+            categoryHint = "Technology & Gadgets", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "digital_trends", name = "Digital Trends", publisher = "Digital Trends",
+            feedUrl = "https://www.digitaltrends.com/feed/", language = "en",
+            categoryHint = "Technology & Gadgets", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "techradar", name = "TechRadar", publisher = "TechRadar",
+            feedUrl = "https://www.techradar.com/feeds.xml", language = "en",
+            categoryHint = "Technology & Gadgets", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "the_gadgeteer", name = "The Gadgeteer", publisher = "The Gadgeteer",
+            feedUrl = "https://the-gadgeteer.com/feed/", language = "en",
+            categoryHint = "Technology & Gadgets", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "xiaomi_corporation", name = "Xiaomi Corporation", publisher = "Xiaomi",
+            feedUrl = "https://ir.mi.com/rss-feeds", language = "en",
+            categoryHint = "Xiaomi & Company News", enabled = true
+        ),
+
+        // Additional Barcelona and Spain publishers. Political stories are filtered by article analysis.
+        FeedSourceEntity(
+            id = "shbarcelona", name = "ShBarcelona", publisher = "ShBarcelona",
+            feedUrl = "https://www.shbarcelona.com/blog/en/feed", language = "en",
+            categoryHint = "Barcelona", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "barcelona_navigator", name = "Barcelona Navigator", publisher = "Barcelona Navigator",
+            feedUrl = "https://barcelonanavigator.com/feed", language = "en",
+            categoryHint = "Barcelona", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "el_mundo_spain", name = "El Mundo — Spain", publisher = "El Mundo",
+            feedUrl = "https://e00-elmundo.uecdn.es/elmundo/rss/espana.xml", language = "es",
+            categoryHint = "Spain", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "elpais_main", name = "EL PAÍS — España", publisher = "El País",
+            feedUrl = "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada", language = "es",
+            categoryHint = "Spain", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "el_confidencial_spain", name = "El Confidencial — España", publisher = "El Confidencial",
+            feedUrl = "https://rss.elconfidencial.com/espana/", language = "es",
+            categoryHint = "Spain", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "efe_english", name = "EFE — English", publisher = "EFE",
+            feedUrl = "https://www.efe.com/efe/english/4/rss", language = "en",
+            categoryHint = "Spain", enabled = true
+        ),
+
+        // Additional cooking and food publishers.
+        FeedSourceEntity(
+            id = "the_kitchn", name = "The Kitchn", publisher = "The Kitchn",
+            feedUrl = "https://www.thekitchn.com/main.rss", language = "en",
+            categoryHint = "Cooking & Food", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "love_and_lemons", name = "Love and Lemons", publisher = "Love and Lemons",
+            feedUrl = "https://www.loveandlemons.com/feed/", language = "en",
+            categoryHint = "Cooking & Recipes", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "cafe_delites", name = "Cafe Delites", publisher = "Cafe Delites",
+            feedUrl = "https://cafedelites.com/feed/", language = "en",
+            categoryHint = "Cooking & Recipes", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "epicurious", name = "Epicurious", publisher = "Epicurious",
+            feedUrl = "https://www.epicurious.com/feed/rss", language = "en",
+            categoryHint = "Cooking & Food", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "eater", name = "Eater", publisher = "Eater",
+            feedUrl = "https://www.eater.com/rss/index.xml", language = "en",
+            categoryHint = "Food & Restaurants", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "tasting_table", name = "Tasting Table", publisher = "Tasting Table",
+            feedUrl = "https://www.tastingtable.com/category/news/feed/", language = "en",
+            categoryHint = "Cooking & Food", enabled = true
+        ),
     )
 }
