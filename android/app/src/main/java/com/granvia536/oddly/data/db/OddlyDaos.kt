@@ -90,30 +90,6 @@ interface ArticleDao {
           AND aiProcessed = 1
           AND aiExcluded = 0
           AND swipeState = 0
-          AND NOT (
-              LOWER(title) LIKE '%puigdemont%' OR LOWER(description) LIKE '%puigdemont%'
-              OR LOWER(title) LIKE '%junts%' OR LOWER(description) LIKE '%junts%'
-              OR LOWER(title) LIKE '%independence%' OR LOWER(description) LIKE '%independence%'
-              OR LOWER(title) LIKE '%independentista%' OR LOWER(description) LIKE '%independentista%'
-              OR LOWER(title) LIKE '%procés%' OR LOWER(description) LIKE '%procés%'
-              OR LOWER(title) LIKE '%generalitat%' OR LOWER(description) LIKE '%generalitat%'
-              OR LOWER(title) LIKE '%parlament%' OR LOWER(description) LIKE '%parlament%'
-              OR LOWER(title) LIKE '%election%' OR LOWER(description) LIKE '%election%'
-              OR LOWER(title) LIKE '%elecciones%' OR LOWER(description) LIKE '%elecciones%'
-              OR LOWER(title) LIKE '%referendum%' OR LOWER(description) LIKE '%referendum%'
-              OR LOWER(title) LIKE '%referéndum%' OR LOWER(description) LIKE '%referéndum%'
-              OR LOWER(title) LIKE '%vox%' OR LOWER(description) LIKE '%vox%'
-              OR LOWER(title) LIKE '%psoe%' OR LOWER(description) LIKE '%psoe%'
-              OR LOWER(title) LIKE '%erc%' OR LOWER(description) LIKE '%erc%'
-              OR LOWER(title) LIKE '%pp party%' OR LOWER(description) LIKE '%pp party%'
-              OR LOWER(title) LIKE '%political party%' OR LOWER(description) LIKE '%political party%'
-              OR LOWER(title) LIKE '%prime minister%' OR LOWER(description) LIKE '%prime minister%'
-              OR LOWER(title) LIKE '%president of the government%' OR LOWER(description) LIKE '%president of the government%'
-              OR LOWER(title) LIKE '%coalition government%' OR LOWER(description) LIKE '%coalition government%'
-              OR LOWER(title) LIKE '%political%' OR LOWER(description) LIKE '%political%'
-              OR LOWER(title) LIKE '%politics%' OR LOWER(description) LIKE '%politics%'
-              OR LOWER(title) LIKE '%politician%' OR LOWER(description) LIKE '%politician%'
-          )
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
