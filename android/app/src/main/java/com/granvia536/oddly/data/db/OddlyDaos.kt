@@ -175,6 +175,9 @@ interface SwipeHistoryDao {
     @Query("SELECT * FROM swipe_history ORDER BY id DESC LIMIT 1")
     suspend fun getLatest(): SwipeHistoryEntity?
 
+    @Query("SELECT * FROM swipe_history WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): SwipeHistoryEntity?
+
     @Query("DELETE FROM swipe_history WHERE id = :id")
     suspend fun deleteById(id: Long)
 
