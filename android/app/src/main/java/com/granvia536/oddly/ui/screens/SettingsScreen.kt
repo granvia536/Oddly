@@ -80,6 +80,9 @@ fun SettingsScreen(
     onImportLocalModel: () -> Unit,
     onDeleteModel: () -> Unit,
     onRunSelfTest: () -> Unit,
+    onSetSaveTasteBackupLocally: (Boolean) -> Unit,
+    onSaveTasteBackup: () -> Unit,
+    onLoadTasteBackup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var customKeywordsDraft by remember(settings.customBlockedKeywords) {
@@ -321,6 +324,43 @@ fun SettingsScreen(
                         Icon(Icons.Outlined.Refresh, null, Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Re-apply Exclusion Rules Locally")
+                    }
+                }
+            }
+        }
+
+        // Local taste backup survives app reinstalls in Downloads/Oddly.
+        item {
+            Card(
+                shape = RoundedCornerShape(1.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Local Taste Backup", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Keep your likes, dislikes and learned preferences in Downloads/Oddly so they can be restored after reinstalling Oddly. The backup stays on this phone.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Automatically save locally", style = MaterialTheme.typography.bodyLarge)
+                            Text("Update the backup after every like or dislike.", style = MaterialTheme.typography.labelSmall)
+                        }
+                        Switch(checked = settings.saveTasteBackupLocally, onCheckedChange = onSetSaveTasteBackupLocally)
+                    }
+                    OutlinedButton(onClick = onSaveTasteBackup, modifier = Modifier.fillMaxWidth()) {
+                        Text("Save backup now")
+                    }
+                    OutlinedButton(onClick = onLoadTasteBackup, modifier = Modifier.fillMaxWidth()) {
+                        Text("Load from local")
                     }
                 }
             }
