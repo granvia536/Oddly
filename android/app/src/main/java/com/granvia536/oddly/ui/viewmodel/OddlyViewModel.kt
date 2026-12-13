@@ -247,15 +247,17 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deleteLearnedPreference(key: String) {
+    fun deleteIndividualSwipe(id: Long) {
         viewModelScope.launch {
-            preferenceWeightDao.deleteByKey(key)
-            if (settings.value.saveTasteBackupLocally) {
-                localTasteBackup.save().onFailure {
-                    _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
+            val removed = container.preferenceEngine.deleteSwipeAndRebuildPreferences(id)
+            if (removed) {
+                if (settings.value.saveTasteBackupLocally) {
+                    localTasteBackup.save().onFailure {
+                        _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
+                    }
                 }
+                _snackbarMessages.tryEmit("Swipe removed and learned tastes recalculated")
             }
-            _snackbarMessages.tryEmit("Taste preference removed")
         }
     }
 
