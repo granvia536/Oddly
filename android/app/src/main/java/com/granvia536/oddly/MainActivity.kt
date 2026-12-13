@@ -100,12 +100,23 @@ private fun LivingGradientBackground(): Brush {
             Color(0xFF090908)
         )
     )
+    val darknessTransition = rememberInfiniteTransition(label = "gradientDarkness")
+    val darkness by darknessTransition.animateFloat(
+        initialValue = 0.04f,
+        targetValue = 0.58f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "gradientDarkening"
+    )
+
     val segment = phase.toInt().coerceIn(0, palettes.lastIndex)
     val fraction = phase - segment
     val next = (segment + 1) % palettes.size
     val stops = listOf(0.0f, 0.16f, 0.32f, 0.5f, 0.68f, 0.84f, 1.0f)
     val colorStops = stops.mapIndexed { index, position ->
-        position to lerp(palettes[segment][index], palettes[next][index], fraction)
+        position to lerp(lerp(palettes[segment][index], palettes[next][index], fraction), Color.Black, darkness)
     }.toTypedArray()
 
     return Brush.verticalGradient(colorStops = colorStops)
