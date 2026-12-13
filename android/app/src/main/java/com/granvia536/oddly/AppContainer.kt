@@ -4,6 +4,7 @@ import android.content.Context
 import com.granvia536.oddly.data.ai.ArticleAnalyzer
 import com.granvia536.oddly.data.ai.LocalAiEngineManager
 import com.granvia536.oddly.data.ai.ModelDownloadManager
+import com.granvia536.oddly.data.debug.DeveloperMonitor
 import com.granvia536.oddly.data.db.OddlyDatabase
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.rss.FeedCollector
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
+    val developerMonitor: DeveloperMonitor = DeveloperMonitor()
     val preferences: AppPreferences = AppPreferences(appContext)
     val database: OddlyDatabase = OddlyDatabase.build(appContext)
 
@@ -31,7 +33,8 @@ class AppContainer(context: Context) {
     val commonsImageRepository: CommonsImageRepository = CommonsImageRepository(
         context = appContext,
         client = okHttpClient,
-        articleDao = database.articleDao()
+        articleDao = database.articleDao(),
+        monitor = developerMonitor
     )
 
     val modelDownloadManager: ModelDownloadManager = ModelDownloadManager(
@@ -51,14 +54,16 @@ class AppContainer(context: Context) {
         okHttpClient = okHttpClient,
         articleDao = database.articleDao(),
         feedSourceDao = database.feedSourceDao(),
-        preferences = preferences
+        preferences = preferences,
+        monitor = developerMonitor
     )
 
     val articleAnalyzer: ArticleAnalyzer = ArticleAnalyzer(
         engineManager = aiEngineManager,
         articleDao = database.articleDao(),
         preferenceWeightDao = database.preferenceWeightDao(),
-        preferences = preferences
+        preferences = preferences,
+        monitor = developerMonitor
     )
 
     val preferenceEngine: PreferenceEngine = PreferenceEngine(
