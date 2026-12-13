@@ -7,6 +7,9 @@ import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.reader.ArticleReaderRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -26,7 +29,7 @@ class FeedCollector(
     private val articleReaderRepository: ArticleReaderRepository
 ) {
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 6
+        private const val MAX_ARTICLES_PER_FEED = 5
     }
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
@@ -68,11 +71,15 @@ class FeedCollector(
 
                 // Only store stories whose complete article body Oddly can actually extract.
                 // This prevents headline-only, preview-only and blocked publisher pages entering Discover.
-                val readableValidationItems = validationItems.mapNotNull { item ->
-                    runCatching {
-                        articleReaderRepository.fetchArticleText(item.url)
-                        item
-                    }.getOrNull()
+                val readableValidationItems = coroutineScope {
+                    validationItems.map { item ->
+                        async(Dispatchers.IO) {
+                            runCatching {
+                                articleReaderRepository.fetchArticleText(item.url)
+                                item
+                            }.getOrNull()
+                        }
+                    }.awaitAll().filterNotNull()
                 }
 
                 if (validationItems.isNotEmpty() && readableValidationItems.isEmpty()) {
