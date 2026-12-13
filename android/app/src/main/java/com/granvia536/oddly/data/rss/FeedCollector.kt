@@ -84,6 +84,7 @@ class FeedCollector(
                         error = "Disabled: Oddly could not extract full article text from recent stories.",
                         articleCount = parsedItems.size
                     )
+                    failed++
                     continue
                 }
 
