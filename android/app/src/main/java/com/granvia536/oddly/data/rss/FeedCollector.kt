@@ -149,6 +149,7 @@ class FeedCollector(
 
             val newEntities = mutableListOf<ArticleEntity>()
             for ((item, fullArticleText) in readableItems) {
+                if (totalInserted + newEntities.size >= TARGET_NEW_ARTICLES_PER_SYNC) break
                 if (!knownUrls.add(item.canonicalUrl)) continue
                 val isDupTitle = recentTitles.any { existing ->
                     RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
@@ -194,7 +195,6 @@ class FeedCollector(
                 articleCount = snapshot.items.size
             )
             succeeded++
-            if (totalInserted >= TARGET_NEW_ARTICLES_PER_SYNC) break
         }
 
         articleDao.pruneOldUnbookmarked(now - TimeUnit.DAYS.toMillis(30))
