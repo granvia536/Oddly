@@ -26,6 +26,43 @@ private data class CommonsImage(val imageUrl: String, val credit: String?, val l
 
 class CommonsImageRepository(context: Context, private val client: OkHttpClient, private val articleDao: ArticleDao, private val monitor: DeveloperMonitor) {
     private val imageDirectory = File(context.applicationContext.filesDir, "article_images").apply { mkdirs() }
+    suspend fun downloadPublisherRssImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
+        val articles = articleDao.getArticlesWithRemotePublisherImages(limit)
+        val semaphore = Semaphore(4)
+        coroutineScope {
+            articles.map { article ->
+                async {
+                    semaphore.withPermit {
+                        val started = System.currentTimeMillis()
+                        val sourceUrl = article.imageUrl ?: return@withPermit 0
+                        monitor.start("RSS publisher image download", article.title)
+                        val localUri = runCatching { downloadImageToAppStorage(article.id, sourceUrl) }.getOrNull()
+                        val success = localUri != null
+                        if (localUri != null) {
+                            articleDao.replacePublisherImageWithLocal(
+                                articleId = article.id,
+                                sourceImageUrl = sourceUrl,
+                                localImageUrl = localUri,
+                                credit = article.publisherName,
+                                license = "Publisher-supplied image; see source article",
+                                pageUrl = article.url
+                            )
+                            monitor.imageDownloaded()
+                        }
+                        monitor.finish(
+                            "RSS publisher image download",
+                            success,
+                            System.currentTimeMillis() - started,
+                            article.title,
+                            if (success) "" else "Publisher image download failed"
+                        )
+                        if (success) 1 else 0
+                    }
+                }
+            }.awaitAll().sum()
+        }
+    }
+
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
         val articles = articleDao.getArticlesNeedingImages(limit)
         val semaphore = Semaphore(4)
@@ -37,7 +74,6 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             }.awaitAll().sum()
         }
     }
-
     private suspend fun fillImageForArticle(article: com.granvia536.oddly.data.db.ArticleEntity): Int {
         val totalStarted = System.currentTimeMillis()
         monitor.start("Image pipeline", article.title)
