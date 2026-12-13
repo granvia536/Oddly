@@ -216,7 +216,7 @@ fun SwipeDeck(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories · scroll to browse",
+            Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories",
                 color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
             IconButton(onClick = onSyncFeeds) {
                 Icon(
