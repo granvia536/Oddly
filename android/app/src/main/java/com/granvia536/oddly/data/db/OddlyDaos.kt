@@ -244,7 +244,7 @@ interface FeedSourceDao {
     @Query("DELETE FROM feed_sources WHERE id IN (:sourceIds) AND isCustom = 0")
     suspend fun deleteRemovedDefaultSources(sourceIds: List<String>)
 
-    @Query("DELETE FROM feed_sources WHERE enabled = 0 OR lastStatus = 'UNREADABLE'")
+    @Query("DELETE FROM feed_sources WHERE isCustom = 0 AND (enabled = 0 OR lastStatus = 'UNREADABLE')")
     suspend fun deletePreviouslyDisabledSources()
 
     @Query("""
