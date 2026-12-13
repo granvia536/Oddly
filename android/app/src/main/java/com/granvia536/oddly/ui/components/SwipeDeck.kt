@@ -148,28 +148,21 @@ fun SwipeDeck(
     onSyncFeeds: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedCategory by remember { mutableStateOf("RSS") }
     val sourceById = remember(sources) { sources.associateBy { it.id } }
-    fun sourceCategory(article: ArticleEntity): String {
-        val source = sourceById[article.publisherId] ?: return "RSS"
-        val identity = "${source.id} ${source.name} ${source.publisher} ${source.feedUrl}".lowercase()
-        return when {
-            "reddit" in identity -> "Removed"
-            "instagram" in identity -> "Instagram"
-            else -> "RSS"
+    val visibleDeck = remember(deck, sourceById) {
+        val eligibleArticles = deck.filter { item ->
+            val source = sourceById[item.article.publisherId]
+            val identity = source?.let { "${it.id} ${it.name} ${it.publisher} ${it.feedUrl}".lowercase() }.orEmpty()
+            "reddit" !in identity
         }
+        val publisherCount = eligibleArticles.map { it.article.publisherName.trim().lowercase() }
+            .filter { it.isNotBlank() }.distinct().size
+        if (publisherCount >= 2) interleavePublishers(eligibleArticles) else emptyList()
     }
-    val categoryDeck = deck.filter { sourceCategory(it.article) == selectedCategory }
-    val publisherCount = categoryDeck.map { it.article.publisherName.trim().lowercase() }
-        .filter { it.isNotBlank() }.distinct().size
-    val visibleDeck = if (selectedCategory == "Instagram" || publisherCount >= 2) {
-        interleavePublishers(categoryDeck)
-    } else emptyList()
-    val categories = listOf("RSS", "Instagram")
     val listState = rememberLazyListState()
-    var refreshRequestedAtEnd by remember(selectedCategory) { mutableStateOf(false) }
+    var refreshRequestedAtEnd by remember { mutableStateOf(false) }
 
-    LaunchedEffect(listState, selectedCategory, visibleDeck.size) {
+    LaunchedEffect(listState, visibleDeck.size) {
         snapshotFlow {
             val layout = listState.layoutInfo
             val totalItems = layout.totalItemsCount
@@ -192,29 +185,11 @@ fun SwipeDeck(
 
     Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            Modifier.fillMaxWidth()
+                .background(Color.Black.copy(alpha = 0.28f))
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
-        ) {
-            categories.forEach { category ->
-                Column(
-                    modifier = Modifier.weight(1f).clickable { selectedCategory = category }
-                        .padding(vertical = 5.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(category, color = Color.White,
-                        fontWeight = if (selectedCategory == category) FontWeight.Bold else FontWeight.Medium,
-                        fontSize = 12.sp)
-                    Spacer(Modifier.size(5.dp))
-                    if (selectedCategory == category) Box(
-                        Modifier.width(30.dp).height(2.dp).background(Color.White, CircleShape)
-                    )
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories",
                 color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
@@ -230,8 +205,7 @@ fun SwipeDeck(
         if (visibleDeck.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    if (selectedCategory == "Instagram") "Connect an Instagram-compatible feed in Sources"
-                    else "Stories appear when at least two different publishers have articles. Your stored stories are kept.",
+                    "Stories appear when at least two different publishers have articles. Your stored stories are kept.",
                     color = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.padding(28.dp)
                 )
