@@ -79,8 +79,8 @@ class OddlyApplication : Application() {
             }
 
             // Remove Spanish general-news sources that frequently publish politics or restrict article access.
-            // Xataka remains enabled for Spanish-language technology coverage; Barcelona press releases are
-            // retained only when Oddly can extract their full text.
+            // Xataka remains enabled for Spanish-language technology coverage; the selected Barcelona feeds
+            // remain enabled when their RSS endpoints are available.
             if (!migrationPrefs.getBoolean("spanish_general_news_sources_disabled_v1", false)) {
                 listOf(
                     "elpuntavui_barcelona",
@@ -94,7 +94,7 @@ class OddlyApplication : Application() {
             }
 
             // Enable every source from the requested gadgets, Xiaomi, Barcelona, Spain and cooking shortlist.
-            // A subsequent full-article validation pass disables any publisher whose articles Oddly cannot extract.
+            // Headlines and RSS summaries are used for curation; article pages are fetched only when opened.
             if (!migrationPrefs.getBoolean("complete_requested_source_list_v1", false)) {
                 listOf(
                     "engadget",
@@ -164,13 +164,6 @@ class OddlyApplication : Application() {
                 if (container.modelDownloadManager.isModelFilePresent()) {
                     FeedSyncWorker.enqueueCurationOnly(this@OddlyApplication)
                 }
-            }
-
-            // Run one initial validation pass against every enabled publisher.
-            // FeedCollector checks real article pages and disables sources that only expose snippets or blocked pages.
-            if (!migrationPrefs.getBoolean("full_article_source_validation_v1", false)) {
-                migrationPrefs.edit().putBoolean("full_article_source_validation_v1", true).apply()
-                FeedSyncWorker.enqueueNow(this@OddlyApplication)
             }
 
             val lastSync = container.preferences.settings.value.lastSyncEpochMs
