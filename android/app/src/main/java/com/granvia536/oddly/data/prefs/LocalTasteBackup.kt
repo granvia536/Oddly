@@ -29,7 +29,10 @@ class LocalTasteBackup(
 
     companion object {
         const val FILE_NAME = "oddly-taste-backup.json"
-        private const val RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
+        private const val PENDING_SWIPES_KEY = "pending_taste_backup_swipes"
+    }
+
+    private val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
     }
 
     suspend fun save(): Result<Unit> = saveMutex.withLock { withContext(Dispatchers.IO) { runCatching {
@@ -83,8 +86,8 @@ class LocalTasteBackup(
         val existing = resolver.query(
             collection,
             arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-            arrayOf(FILE_NAME, RELATIVE_PATH),
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.relativePath}=?",
+            arrayOf(FILE_NAME, relativePath),
             null
         )?.use { cursor ->
             if (cursor.moveToFirst()) Uri.withAppendedPath(collection, cursor.getLong(0).toString()) else null
@@ -93,7 +96,7 @@ class LocalTasteBackup(
         val uri = existing ?: resolver.insert(collection, ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, FILE_NAME)
             put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, RELATIVE_PATH)
+            put(MediaStore.MediaColumns.relativePath, relativePath)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }) ?: error("Android could not create the backup file.")
 
@@ -183,7 +186,4 @@ class LocalTasteBackup(
         restored
     }
 
-    private companion object {
-        const val PENDING_SWIPES_KEY = "pending_taste_backup_swipes"
-    }
 }
