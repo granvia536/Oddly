@@ -143,6 +143,7 @@ fun ModelSetupCard(
 
                     OutlinedButton(
                         onClick = onCancelDownload,
+                        shape = RoundedCornerShape(1.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Pause / Cancel Download")
@@ -236,7 +237,8 @@ fun ModelSetupCard(
                         leadingIcon = { Icon(Icons.Outlined.Key, contentDescription = null) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(1.dp)
                     )
 
                     Row(
@@ -267,13 +269,15 @@ fun ModelSetupCard(
                             onValueChange = { customUrl = it },
                             label = { Text(".litertlm HTTPS URL") },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(1.dp)
                         )
                     }
 
                     Button(
                         onClick = { onStartDownload(customUrl, hfToken) },
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(1.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary
                         )
@@ -285,7 +289,8 @@ fun ModelSetupCard(
 
                     OutlinedButton(
                         onClick = onImportLocalModel,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(1.dp)
                     ) {
                         Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
