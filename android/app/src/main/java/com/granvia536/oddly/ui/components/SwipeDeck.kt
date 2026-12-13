@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -163,6 +165,29 @@ fun SwipeDeck(
         interleavePublishers(categoryDeck)
     } else emptyList()
     val categories = listOf("RSS", "Instagram")
+    val listState = rememberLazyListState()
+    var refreshRequestedAtEnd by remember(selectedCategory) { mutableStateOf(false) }
+
+    LaunchedEffect(listState, selectedCategory, visibleDeck.size) {
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val totalItems = layout.totalItemsCount
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible to totalItems
+        }.collect { (lastVisible, totalItems) ->
+            if (totalItems == 0) {
+                refreshRequestedAtEnd = false
+            } else {
+                val nearEnd = lastVisible >= (totalItems - 2).coerceAtLeast(0)
+                if (!nearEnd) {
+                    refreshRequestedAtEnd = false
+                } else if (!refreshRequestedAtEnd) {
+                    refreshRequestedAtEnd = true
+                    onSyncFeeds()
+                }
+            }
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize().background(Color.Black)) {
         Row(
@@ -206,6 +231,7 @@ fun SwipeDeck(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)
