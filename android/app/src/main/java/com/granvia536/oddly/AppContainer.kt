@@ -50,8 +50,7 @@ class AppContainer(context: Context) {
         okHttpClient = okHttpClient,
         articleDao = database.articleDao(),
         feedSourceDao = database.feedSourceDao(),
-        preferences = preferences,
-        articleReaderRepository = articleReaderRepository
+        preferences = preferences
     )
 
     val articleAnalyzer: ArticleAnalyzer = ArticleAnalyzer(
