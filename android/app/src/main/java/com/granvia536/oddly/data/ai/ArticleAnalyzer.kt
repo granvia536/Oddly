@@ -274,6 +274,7 @@ Return concise JSON only. Use cautious broad labels; do not invent facts. Give 2
                 if (unusualness >= 0.75f) "unusual" else "fascinating"
             ).distinct().take(3)
             val violates = obj.optBoolean("violatesExclusions", false)
+            // Preserve explicit exclusion reasons while keeping the model response compact.
             val reason = obj.optString("exclusionReason").trim().takeIf {
                 it.isNotEmpty() && !it.equals("null", ignoreCase = true)
             } ?: if (violates) "Excluded by content rules" else null
