@@ -88,19 +88,19 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverStats())
 
     val discoverDeck: StateFlow<List<RankedArticle>> = combine(
-        articleDao.observeDiscoverCandidates(3000),
+        articleDao.observeDiscoverCandidates(6000),
         preferenceWeightDao.observeAll(),
         settings,
         feedSources
     ) { candidates, weights, prefs, sources ->
-        // Take up to ten unseen, AI-approved stories from every enabled publisher.
+        // Take up to twenty unseen, AI-approved stories from every enabled publisher.
         // Rank that balanced pool, then interleave publishers to prevent source blocks.
         val enabledSourceIds = sources.filter { it.enabled }.map { it.id }.toSet()
         val balancedCandidates = candidates
             .filter { it.publisherId in enabledSourceIds }
             .groupBy { it.publisherId }
             .values
-            .flatMap { publisherArticles -> publisherArticles.take(10) }
+            .flatMap { publisherArticles -> publisherArticles.take(20) }
 
         val ranked = container.preferenceEngine.rankCandidates(
             candidates = balancedCandidates,
