@@ -70,6 +70,27 @@ class ArticleReaderRepository(
                 "The publisher does not expose a readable article body to Oddly."
             )
 
+        val articleBodyLower = articleRoot.text().lowercase()
+        val paywallIndicators = listOf(
+            "suscríbete para seguir leyendo",
+            "solo para suscriptores",
+            "contenido exclusivo para suscriptores",
+            "hazte suscriptor para continuar",
+            "inicia sesión para seguir leyendo",
+            "regístrate para seguir leyendo",
+            "subscribe to continue reading",
+            "subscribe to read this article",
+            "this article is for subscribers",
+            "subscriber-only content",
+            "sign in to continue reading",
+            "log in to read the full article"
+        )
+        if (paywallIndicators.any(articleBodyLower::contains)) {
+            throw IllegalStateException(
+                "The publisher restricts the full article to subscribers."
+            )
+        }
+
         articleRoot.select("a").unwrap()
 
         val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
