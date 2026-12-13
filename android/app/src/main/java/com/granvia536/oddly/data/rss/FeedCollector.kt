@@ -30,6 +30,7 @@ class FeedCollector(
 ) {
     companion object {
         private const val MAX_ARTICLES_PER_FEED = 5
+        private const val TARGET_NEW_ARTICLES_PER_SYNC = 15
     }
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
@@ -60,11 +61,18 @@ class FeedCollector(
         var totalInserted = 0
 
         for (source in enabledSources) {
+            // Collect a useful batch across publishers, rather than stopping after
+            // only a handful of stories from the first few feeds.
+            if (totalInserted >= TARGET_NEW_ARTICLES_PER_SYNC) break
             try {
                 val xml = fetchFeedXml(source.feedUrl)
                 val parsedItems = RssFeedParser.parse(xml, now)
-                val candidateItems = parsedItems.take(MAX_ARTICLES_PER_FEED)
+                // Filter already-imported URLs before applying the per-feed limit.
+                // Otherwise the newest five can all be known stories and older unseen
+                // articles in the same RSS response are never reached.
+                val candidateItems = parsedItems
                     .filterNot { it.canonicalUrl in knownUrls }
+                    .take(MAX_ARTICLES_PER_FEED)
                 // Validate at least one current article even when the feed contains no new URLs,
                 // so a source that has become unreadable is still removed.
                 val validationItems = candidateItems.ifEmpty { parsedItems.take(1) }
