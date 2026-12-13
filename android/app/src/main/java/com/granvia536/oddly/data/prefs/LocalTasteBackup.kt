@@ -15,6 +15,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class LocalTasteBackup(
     private val context: Context,
@@ -22,12 +24,14 @@ class LocalTasteBackup(
     private val swipeHistoryDao: SwipeHistoryDao,
     private val preferenceWeightDao: PreferenceWeightDao
 ) {
+    private val saveMutex = Mutex()
+
     companion object {
         const val FILE_NAME = "oddly-taste-backup.json"
         private const val RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
     }
 
-    suspend fun save(): Result<Unit> = withContext(Dispatchers.IO) { runCatching {
+    suspend fun save(): Result<Unit> = saveMutex.withLock { withContext(Dispatchers.IO) { runCatching {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             "Automatic local backup requires Android 10 or later."
         }
@@ -78,7 +82,7 @@ class LocalTasteBackup(
         val existing = resolver.query(
             collection,
             arrayOf(MediaStore.Downloads._ID),
-            "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?",
+            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
             arrayOf(FILE_NAME, RELATIVE_PATH),
             null
         )?.use { cursor ->
@@ -87,9 +91,9 @@ class LocalTasteBackup(
 
         val uri = existing ?: resolver.insert(collection, ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, FILE_NAME)
-            put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
             put(MediaStore.Downloads.RELATIVE_PATH, RELATIVE_PATH)
-            put(MediaStore.Downloads.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }) ?: error("Android could not create the backup file.")
 
         resolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
@@ -98,10 +102,10 @@ class LocalTasteBackup(
 
         if (existing == null) {
             resolver.update(uri, ContentValues().apply {
-                put(MediaStore.Downloads.IS_PENDING, 0)
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
             }, null, null)
         }
-    }
+    } } }
 
     suspend fun restore(uri: Uri): Result<Int> = withContext(Dispatchers.IO) { runCatching {
         val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
@@ -158,8 +162,7 @@ class LocalTasteBackup(
             val canonicalUrl = item.getString("canonicalUrl")
             val state = item.getInt("swipeState")
             val swipedAt = if (item.isNull("swipedAtEpochMs")) null else item.getLong("swipedAtEpochMs")
-            articleDao.restoreSwipeByCanonicalUrl(canonicalUrl, state, swipedAt)
-            matchedStories++
+            matchedStories += articleDao.restoreSwipeByCanonicalUrl(canonicalUrl, state, swipedAt)
         }
         restoredWeights.size + matchedStories
     } }
