@@ -27,10 +27,14 @@ class FeedSyncWorker(
 
         return try {
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
+                // Keep network work separate from local AI so existing stories can be
+                // curated while RSS feeds are still downloading and being extracted.
                 container.feedCollector.syncAllEnabledFeeds()
+                enqueueCurationContinuation(applicationContext)
+                return Result.success()
             }
 
-            // Fetch missing artwork immediately; image retrieval must not wait for local AI.
+            // This worker is now dedicated to local artwork and AI curation.
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
             val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
             if (imagesAdded > 0 && imagesStillMissing > 0) {
@@ -84,6 +88,7 @@ class FeedSyncWorker(
     companion object {
         private const val PERIODIC_WORK_NAME = "oddly_periodic_feed_sync"
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
+        private const val CURATION_WORK_NAME = "oddly_local_curation"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
         private const val ARTICLES_PER_WORKER = 16
         private const val IMAGES_PER_WORKER = 8
@@ -125,6 +130,8 @@ class FeedSyncWorker(
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request
             )
+            // Do not make existing articles wait for the network refresh to finish.
+            enqueueCurationOnly(context)
         }
 
         /** Continue local curation without downloading the feeds again. */
@@ -137,7 +144,7 @@ class FeedSyncWorker(
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                IMMEDIATE_WORK_NAME,
+                CURATION_WORK_NAME,
                 ExistingWorkPolicy.APPEND_OR_REPLACE,
                 request
             )
