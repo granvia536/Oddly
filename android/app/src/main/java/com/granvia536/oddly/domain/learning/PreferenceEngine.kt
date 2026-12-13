@@ -86,6 +86,37 @@ class PreferenceEngine(
         articleDao.getById(latest.articleId)
     }
 
+    suspend fun deleteSwipeAndRebuildPreferences(swipeId: Long): Boolean = withContext(Dispatchers.IO) {
+        val target = swipeHistoryDao.getById(swipeId) ?: return@withContext false
+        swipeHistoryDao.deleteById(swipeId)
+
+        // Rebuild weights from the remaining swipe records in their original order.
+        // This removes only the selected article's contribution and keeps all others.
+        val remaining = swipeHistoryDao.getAllForBackup()
+        preferenceWeightDao.clearAll()
+        remaining.forEach { entry ->
+            applyWeightUpdates(
+                subject = entry.subject,
+                subcategories = entry.subcategoriesCsv.split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() },
+                tone = entry.tone,
+                humourType = entry.humourType,
+                liked = entry.action == ArticleEntity.SWIPE_LIKED,
+                reverse = false,
+                nowMs = entry.timestampEpochMs
+            )
+        }
+
+        val latestForArticle = remaining.lastOrNull { it.articleId == target.articleId }
+        articleDao.updateSwipeState(
+            articleId = target.articleId,
+            swipeState = latestForArticle?.action ?: target.previousSwipeState,
+            swipedAtEpochMs = latestForArticle?.timestampEpochMs
+        )
+        true
+    }
+
     suspend fun correctCategorisation(
         articleId: String,
         newSubject: String,
