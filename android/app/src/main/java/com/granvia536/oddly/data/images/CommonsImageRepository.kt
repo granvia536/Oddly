@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.images
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import com.granvia536.oddly.data.db.ArticleDao
@@ -26,7 +27,7 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
     private val imageDirectory = File(context.applicationContext.filesDir, "article_images").apply { mkdirs() }
     suspend fun fillMissingArticleImages(limit: Int = 8): Int = withContext(Dispatchers.IO) {
         val articles = articleDao.getArticlesNeedingImages(limit)
-        val semaphore = Semaphore(3)
+        val semaphore = Semaphore(4)
         coroutineScope {
             articles.map { article ->
                 async {
@@ -37,53 +38,45 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
     }
 
     private suspend fun fillImageForArticle(article: com.granvia536.oddly.data.db.ArticleEntity): Int {
-        val candidates = mutableListOf<CommonsImage>()
+        val totalStarted = System.currentTimeMillis()
 
-        // Specific fallback for the rare Abe's angelfish story.
-        if (article.title.contains("Centropyge abei", ignoreCase = true) ||
-            article.title.contains("Abe", ignoreCase = true) && article.title.contains("angelfish", ignoreCase = true)
-        ) {
-            candidates.add(
-                CommonsImage(
-                    "https://fishbase.se/images/species/Ceabe_u0.jpg",
-                    "K. Stender / FishBase",
-                    "FishBase photo; see source page",
-                    "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei",
-                    1000
-                )
-            )
+        suspend fun tryCandidate(candidate: CommonsImage, source: String): Boolean {
+            val downloadStarted = System.currentTimeMillis()
+            val localUri = runCatching { downloadImageToAppStorage(article.id, candidate.imageUrl) }.getOrNull()
+            Log.i(TAG, "image_download source=$source article=${article.id} success=${localUri != null} durationMs=${System.currentTimeMillis() - downloadStarted}")
+            if (localUri == null) return false
+            articleDao.updateArticleImage(article.id, localUri, candidate.credit ?: "Image search result", candidate.license.ifBlank { "Image source; rights not verified" }, candidate.pageUrl)
+            Log.i(TAG, "image_complete article=${article.id} totalMs=${System.currentTimeMillis() - totalStarted}")
+            return true
         }
 
-        val terms = article.imageSearchTerms.ifBlank {
-            listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty())
-                .filter { it.isNotBlank() }.joinToString(" ")
-        }.take(160)
+        if (article.title.contains("Centropyge abei", ignoreCase = true) || article.title.contains("Abe", ignoreCase = true) && article.title.contains("angelfish", ignoreCase = true)) {
+            val known = CommonsImage("https://fishbase.se/images/species/Ceabe_u0.jpg", "K. Stender / FishBase", "FishBase photo; see source page", "https://fishbase.se/Fieldguide/FieldGuideSummary.php?c_code=585&genusname=Centropyge&speciesname=abei", 1000)
+            if (tryCandidate(known, "fishbase")) return 1
+        }
 
-        // Search and download independently for a small number of articles at once.
+        val terms = article.imageSearchTerms.ifBlank { listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ") }.take(160)
         if (terms.isNotBlank()) {
-            runCatching { searchGoogleImages(terms, article.title) }.getOrNull()?.let(candidates::addAll)
-        }
-        runCatching { findArticlePageImage(article.url) }.getOrNull()?.let(candidates::add)
-        if (terms.isNotBlank()) {
-            runCatching { searchDuckDuckGoImages(terms, article.title) }.getOrNull()?.let(candidates::add)
+            val started = System.currentTimeMillis()
+            val candidates = runCatching { searchGoogleImages(terms, article.title) }.getOrDefault(emptyList())
+            Log.i(TAG, "image_search source=google article=${article.id} candidates=${candidates.size} durationMs=${System.currentTimeMillis() - started}")
+            for (candidate in candidates) if (tryCandidate(candidate, "google")) return 1
         }
 
-        for (candidate in candidates.distinctBy { it.imageUrl }) {
-            val localUri = runCatching {
-                downloadImageToAppStorage(article.id, candidate.imageUrl)
-            }.getOrNull() ?: continue
-            articleDao.updateArticleImage(
-                article.id,
-                localUri,
-                candidate.credit ?: "Image search result",
-                candidate.license.ifBlank { "Image source; rights not verified" },
-                candidate.pageUrl
-            )
-            return 1
+        val pageStarted = System.currentTimeMillis()
+        val pageCandidate = runCatching { findArticlePageImage(article.url) }.getOrNull()
+        Log.i(TAG, "image_search source=publisher article=${article.id} found=${pageCandidate != null} durationMs=${System.currentTimeMillis() - pageStarted}")
+        if (pageCandidate != null && tryCandidate(pageCandidate, "publisher")) return 1
+
+        if (terms.isNotBlank()) {
+            val started = System.currentTimeMillis()
+            val candidate = runCatching { searchDuckDuckGoImages(terms, article.title) }.getOrNull()
+            Log.i(TAG, "image_search source=duckduckgo article=${article.id} found=${candidate != null} durationMs=${System.currentTimeMillis() - started}")
+            if (candidate != null && tryCandidate(candidate, "duckduckgo")) return 1
         }
+        Log.i(TAG, "image_unavailable article=${article.id} totalMs=${System.currentTimeMillis() - totalStarted}")
         return 0
     }
-
     private fun searchGoogleImages(query: String, articleTitle: String): List<CommonsImage> {
         val searchUrl = HttpUrl.Builder()
             .scheme("https")
@@ -314,6 +307,7 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
         .map { it.value }.filterNot { it in STOP_WORDS }.toSet()
 
     companion object {
+        private const val TAG = "OddlyImages"
         private val STOP_WORDS = setOf("the", "and", "for", "with", "from", "that", "this", "about", "into", "how", "why", "what", "when", "where", "new", "one", "two", "after", "before", "over", "under", "their", "they", "them", "his", "her")
     }
 }

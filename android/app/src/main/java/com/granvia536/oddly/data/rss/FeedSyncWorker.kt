@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.rss
 
 import android.content.Context
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -57,7 +58,9 @@ class FeedSyncWorker(
             }
 
             if (modelReady) {
+                val analysisStarted = System.currentTimeMillis()
                 val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
+                Log.i(TAG, "curation_batch processed=$processed max=$ARTICLES_PER_WORKER durationMs=${System.currentTimeMillis() - analysisStarted}")
                 val hasMore = container.database.articleDao()
                     .getUnprocessedArticles(1)
                     .isNotEmpty()
@@ -75,7 +78,9 @@ class FeedSyncWorker(
 
             // Only search images for articles already approved by local AI.
             // Articles without an image remain out of Discover until an image is found.
+            val imageBatchStarted = System.currentTimeMillis()
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
+            Log.i(TAG, "image_batch downloaded=$imagesAdded limit=$IMAGES_PER_WORKER durationMs=${System.currentTimeMillis() - imageBatchStarted}")
             val imagesStillMissing = container.database.articleDao().countArticlesNeedingImages()
             if (imagesAdded > 0 && imagesStillMissing > 0) {
                 enqueueCurationContinuation(applicationContext)
@@ -94,9 +99,10 @@ class FeedSyncWorker(
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
         private const val CURATION_WORK_NAME = "oddly_local_curation"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
-        private const val ARTICLES_PER_WORKER = 16
+        private const val ARTICLES_PER_WORKER = 4
         private const val IMAGES_PER_WORKER = 8
         private const val MAX_ZERO_PROGRESS_RETRIES = 3
+        private const val TAG = "OddlyWorker"
 
         fun schedulePeriodic(context: Context, intervalHours: Long) {
             val safeHours = intervalHours.coerceIn(4L, 24L)
