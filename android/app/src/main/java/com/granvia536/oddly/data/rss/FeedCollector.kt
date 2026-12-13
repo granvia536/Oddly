@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -21,6 +23,12 @@ data class FeedSyncSummary(
     val newArticlesAdded: Int
 )
 
+private data class FeedSnapshot(
+    val source: FeedSourceEntity,
+    val items: List<ParsedRssItem>,
+    val error: String? = null
+)
+
 class FeedCollector(
     private val okHttpClient: OkHttpClient,
     private val articleDao: ArticleDao,
@@ -29,15 +37,18 @@ class FeedCollector(
     private val articleReaderRepository: ArticleReaderRepository
 ) {
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 5
+        private const val MAX_ARTICLES_PER_FEED = 2
         private const val TARGET_NEW_ARTICLES_PER_SYNC = 15
+        private const val MAX_CONCURRENT_ARTICLE_DOWNLOADS = 8
     }
 
     suspend fun ensureDefaultSourcesSeeded() = withContext(Dispatchers.IO) {
         feedSourceDao.insertIgnore(DefaultSources.all)
     }
 
-    suspend fun syncAllEnabledFeeds(): FeedSyncSummary = withContext(Dispatchers.IO) {
+    suspend fun syncAllEnabledFeeds(
+        onArticlesInserted: suspend (Int) -> Unit = {}
+    ): FeedSyncSummary = withContext(Dispatchers.IO) {
         ensureDefaultSourcesSeeded()
         val enabledSources = feedSourceDao.getEnabledSources()
             .filterNot {
@@ -56,117 +67,136 @@ class FeedCollector(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
 
+        // Download and parse all publisher feeds together instead of waiting for each
+        // publisher's network request to finish before starting the next one.
+        val snapshots = coroutineScope {
+            enabledSources.map { source ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        FeedSnapshot(source, RssFeedParser.parse(fetchFeedXml(source.feedUrl), now))
+                    }.getOrElse { error ->
+                        FeedSnapshot(
+                            source = source,
+                            items = emptyList(),
+                            error = error.message?.take(120) ?: "Feed unavailable"
+                        )
+                    }
+                }
+            }.awaitAll()
+        }
+
+        // Do not re-open old articles merely to test a publisher. Only genuinely new
+        // URLs are checked, with at most two article pages initially requested per feed.
+        val candidatesBySource = snapshots.associate { snapshot ->
+            snapshot.source.id to snapshot.items
+                .filterNot { it.canonicalUrl in knownUrls }
+                .take(MAX_ARTICLES_PER_FEED)
+        }
+        val allCandidates = snapshots.flatMap { snapshot ->
+            candidatesBySource[snapshot.source.id].orEmpty()
+        }.distinctBy { it.canonicalUrl }
+
+        // Full article pages are fetched concurrently across publishers, with a cap
+        // to avoid overwhelming the phone or publishers' websites.
+        val pageSemaphore = Semaphore(MAX_CONCURRENT_ARTICLE_DOWNLOADS)
+        val readableByUrl = coroutineScope {
+            allCandidates.map { item ->
+                async(Dispatchers.IO) {
+                    pageSemaphore.withPermit {
+                        runCatching {
+                            item.canonicalUrl to articleReaderRepository.fetchArticleText(item.url)
+                        }.getOrNull()
+                    }
+                }
+            }.awaitAll().filterNotNull().toMap()
+        }
+
         var succeeded = 0
         var failed = 0
         var totalInserted = 0
 
-        for (source in enabledSources) {
-            // Collect a useful batch across publishers, rather than stopping after
-            // only a handful of stories from the first few feeds.
-            if (totalInserted >= TARGET_NEW_ARTICLES_PER_SYNC) break
-            try {
-                val xml = fetchFeedXml(source.feedUrl)
-                val parsedItems = RssFeedParser.parse(xml, now)
-                // Filter already-imported URLs before applying the per-feed limit.
-                // Otherwise the newest five can all be known stories and older unseen
-                // articles in the same RSS response are never reached.
-                val candidateItems = parsedItems
-                    .filterNot { it.canonicalUrl in knownUrls }
-                    .take(MAX_ARTICLES_PER_FEED)
-                // Validate at least one current article even when the feed contains no new URLs,
-                // so a source that has become unreadable is still removed.
-                val validationItems = candidateItems.ifEmpty { parsedItems.take(1) }
-
-                // Only store stories whose complete article body Oddly can actually extract.
-                // This prevents headline-only, preview-only and blocked publisher pages entering Discover.
-                val readableValidationItems = coroutineScope {
-                    validationItems.map { item ->
-                        async(Dispatchers.IO) {
-                            runCatching {
-                                item to articleReaderRepository.fetchArticleText(item.url)
-                            }.getOrNull()
-                        }
-                    }.awaitAll().filterNotNull()
-                }
-
-                if (validationItems.isNotEmpty() && readableValidationItems.isEmpty()) {
-                    feedSourceDao.setEnabled(source.id, false)
-                    feedSourceDao.updateFetchStatus(
-                        sourceId = source.id,
-                        fetchedAt = now,
-                        status = "UNREADABLE",
-                        error = "Disabled: Oddly could not extract full article text from recent stories.",
-                        articleCount = parsedItems.size
-                    )
-                    failed++
-                    continue
-                }
-
-                val readableItems = if (candidateItems.isEmpty()) {
-                    emptyList()
-                } else {
-                    readableValidationItems
-                }
-                val newEntities = mutableListOf<ArticleEntity>()
-
-                for ((item, fullArticleText) in readableItems) {
-                    if (!knownUrls.add(item.canonicalUrl)) continue
-                    val isDupTitle = recentTitles.any { existing ->
-                        RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
-                    }
-                    if (isDupTitle) continue
-                    recentTitles.add(item.normalizedTitle)
-
-                    newEntities.add(
-                        ArticleEntity(
-                            id = RssFeedParser.deterministicId(item.canonicalUrl),
-                            url = item.url,
-                            canonicalUrl = item.canonicalUrl,
-                            title = item.title,
-                            normalizedTitle = item.normalizedTitle,
-                            description = fullArticleText.take(600).ifBlank { item.description },
-                            imageUrl = item.imageUrl,
-                            publisherId = source.id,
-                            publisherName = source.publisher,
-                            language = source.language,
-                            publishedAtEpochMs = item.publishedAtEpochMs,
-                            fetchedAtEpochMs = now,
-                            // Feed names containing "science" or "ciencia" are
-                            // deterministically assigned to Science before local AI analysis.
-                            aiMainSubject = if (
-                                source.name.contains("science", ignoreCase = true) ||
-                                source.name.contains("ciencia", ignoreCase = true)
-                            ) "Science" else null
-                        )
-                    )
-                }
-
-                if (newEntities.isNotEmpty()) {
-                    articleDao.insertIgnore(newEntities)
-                    totalInserted += newEntities.size
-                }
-
-                feedSourceDao.updateFetchStatus(
-                    sourceId = source.id,
-                    fetchedAt = now,
-                    status = "OK",
-                    error = null,
-                    articleCount = parsedItems.size
-                )
-                succeeded++
-            } catch (e: Exception) {
+        for (snapshot in snapshots) {
+            val source = snapshot.source
+            if (snapshot.error != null) {
                 feedSourceDao.updateFetchStatus(
                     sourceId = source.id,
                     fetchedAt = now,
                     status = "UNAVAILABLE",
-                    error = e.message?.take(120) ?: "Feed unavailable",
+                    error = snapshot.error,
                     articleCount = source.articleCount
                 )
                 failed++
+                continue
             }
+
+            val candidates = candidatesBySource[source.id].orEmpty()
+            val readableItems = candidates.mapNotNull { item ->
+                readableByUrl[item.canonicalUrl]?.let { text -> item to text }
+            }
+
+            if (candidates.isNotEmpty() && readableItems.isEmpty()) {
+                feedSourceDao.setEnabled(source.id, false)
+                feedSourceDao.updateFetchStatus(
+                    sourceId = source.id,
+                    fetchedAt = now,
+                    status = "UNREADABLE",
+                    error = "Disabled: Oddly could not extract full article text from recent stories.",
+                    articleCount = snapshot.items.size
+                )
+                failed++
+                continue
+            }
+
+            val newEntities = mutableListOf<ArticleEntity>()
+            for ((item, fullArticleText) in readableItems) {
+                if (!knownUrls.add(item.canonicalUrl)) continue
+                val isDupTitle = recentTitles.any { existing ->
+                    RssFeedParser.isNearDuplicateTitle(existing, item.normalizedTitle)
+                }
+                if (isDupTitle) continue
+                recentTitles.add(item.normalizedTitle)
+
+                newEntities.add(
+                    ArticleEntity(
+                        id = RssFeedParser.deterministicId(item.canonicalUrl),
+                        url = item.url,
+                        canonicalUrl = item.canonicalUrl,
+                        title = item.title,
+                        normalizedTitle = item.normalizedTitle,
+                        description = fullArticleText.take(600).ifBlank { item.description },
+                        imageUrl = item.imageUrl,
+                        publisherId = source.id,
+                        publisherName = source.publisher,
+                        language = source.language,
+                        publishedAtEpochMs = item.publishedAtEpochMs,
+                        fetchedAtEpochMs = now,
+                        aiMainSubject = if (
+                            source.name.contains("science", ignoreCase = true) ||
+                            source.name.contains("ciencia", ignoreCase = true)
+                        ) "Science" else null
+                    )
+                )
+            }
+
+            if (newEntities.isNotEmpty()) {
+                articleDao.insertIgnore(newEntities)
+                totalInserted += newEntities.size
+                // Start local AI curation as soon as a publisher contributes articles,
+                // rather than waiting for every publisher to finish.
+                onArticlesInserted(newEntities.size)
+            }
+
+            feedSourceDao.updateFetchStatus(
+                sourceId = source.id,
+                fetchedAt = now,
+                status = "OK",
+                error = null,
+                articleCount = snapshot.items.size
+            )
+            succeeded++
+            if (totalInserted >= TARGET_NEW_ARTICLES_PER_SYNC) break
         }
 
-        // Light housekeeping of old unbookmarked swiped items (>30 days)
         articleDao.pruneOldUnbookmarked(now - TimeUnit.DAYS.toMillis(30))
         preferences.update { it.copy(lastSyncEpochMs = now) }
 
