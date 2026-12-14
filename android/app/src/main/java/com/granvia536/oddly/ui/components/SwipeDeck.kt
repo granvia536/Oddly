@@ -288,7 +288,7 @@ fun SwipeDeck(
                         }
                     }
                 ) {
-                    Text("🍀", fontSize = 19.sp)
+                    Text("☘", color = Color.White, fontSize = 18.sp)
                 }
                 IconButton(onClick = onSyncFeeds) {
                     Icon(
