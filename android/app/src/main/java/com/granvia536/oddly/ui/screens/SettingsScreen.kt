@@ -45,6 +45,7 @@ import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.ai.SelfTestResult
 import com.granvia536.oddly.data.prefs.AiBackendPreference
+import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import com.granvia536.oddly.data.prefs.LanguageFilter
 import com.granvia536.oddly.data.prefs.OddlySettings
 import com.granvia536.oddly.data.prefs.ThemeMode
@@ -105,6 +106,7 @@ fun SettingsScreen(
             }
         }
 
+        if (GEMMA_ENABLED) {
         // On-device AI Model Status & Live Self-Test
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -225,6 +227,8 @@ fun SettingsScreen(
             }
         }
 
+        }
+
         // Strict Content Exclusions
         item {
             Card(
@@ -237,7 +241,7 @@ fun SettingsScreen(
                 ) {
                     Text("Strict Content Exclusions", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        text = "Gemma 3 1B filters out gloomy or conventional news before articles enter your deck. (${stats.excludedCount} filtered so far)",
+                        text = "This test build bypasses Gemma, so these exclusion settings are not applied to incoming stories. (${stats.excludedCount} previously filtered)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -441,7 +445,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes, Room database, and Gemma 3 1B inference stay exclusively on your phone.",
+                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes and Room database stay exclusively on your phone. Gemma inference is disabled in this test build.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
