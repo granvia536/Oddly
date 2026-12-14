@@ -354,7 +354,8 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                 Text("Publisher image URLs found: ${developerSnapshot.publisherImagesFound}", color = Color.White, fontSize = 12.sp)
                 Text("Images downloaded locally: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 12.sp)
                 Text("Gemma articles processed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
-                Text("Waiting for Gemma: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
+                Text("Rule-based stories processed: ${developerSnapshot.stages.firstOrNull { it.name == "Rule-based article processing" }?.completed ?: 0}", color = Color.White, fontSize = 12.sp)
+                Text("Waiting for curation: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
                 Text("Waiting for images: ${developerSnapshot.pendingImages}", color = Color.White, fontSize = 12.sp)
                 Text("PROCESS COUNTS & TIMINGS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 developerSnapshot.stages.forEach { stage ->
