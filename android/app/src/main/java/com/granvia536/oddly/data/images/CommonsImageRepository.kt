@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.images
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
@@ -249,17 +250,31 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             if (body.contentLength() > 15L * 1024L * 1024L) return null
             body.bytes().takeIf { it.isNotEmpty() && it.size <= 15 * 1024 * 1024 } ?: return null
         }
-        val isImage = bytes.size >= 12 && (
-            (bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) ||
-            bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)) ||
-            String(bytes, 0, 4, Charsets.US_ASCII) in setOf("GIF8", "RIFF") ||
-            String(bytes, 0, 4, Charsets.US_ASCII) == "<svg"
-        )
-        if (!isImage) return null
+        // Require an image Android can actually decode; HTML error pages, SVG
+        // snippets and truncated files must never be stored as published artwork.
+        val decodeOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val decodable = runCatching {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+            decodeOptions.outWidth > 0 && decodeOptions.outHeight > 0
+        }.getOrDefault(false)
+        if (!decodable) return null
+
         val safeId = articleId.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val file = File(imageDirectory, "$safeId.img")
-        FileOutputStream(file).use { it.write(bytes) }
-        return file.toURI().toString()
+        val temporaryFile = File(imageDirectory, "$safeId.tmp")
+        return runCatching {
+            FileOutputStream(temporaryFile).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            if (file.exists() && !file.delete()) error("Could not replace old image file")
+            if (!temporaryFile.renameTo(file)) error("Could not finalise downloaded image")
+            file.toURI().toString()
+        }.getOrElse {
+            temporaryFile.delete()
+            file.delete()
+            null
+        }
     }
 
     /**
