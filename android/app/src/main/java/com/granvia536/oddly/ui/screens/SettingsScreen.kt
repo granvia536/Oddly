@@ -64,6 +64,7 @@ fun SettingsScreen(
     selfTestResult: SelfTestResult?,
     isRunningSelfTest: Boolean,
     onSetThemeMode: (ThemeMode) -> Unit,
+    onSetDarkArticleReader: (Boolean) -> Unit,
     onSetLanguageFilter: (LanguageFilter) -> Unit,
     onSetRefreshInterval: (Long) -> Unit,
     onSetBackendPref: (AiBackendPreference) -> Unit,
@@ -381,6 +382,27 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Reading & Appearance", style = MaterialTheme.typography.headlineSmall)
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Dark mode for articles", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "Invert article pages for a dark reading background.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.darkArticleReader,
+                            onCheckedChange = onSetDarkArticleReader
+                        )
+                    }
+
+                    HorizontalDivider()
 
                     Text("Feed Language", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
