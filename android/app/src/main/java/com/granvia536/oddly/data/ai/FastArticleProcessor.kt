@@ -103,41 +103,41 @@ class FastArticleProcessor(
 
     companion object {
         private val TOPIC_RULES = listOf(
-            "Animals" to listOf("animal", "wildlife", "fish", "shark", "whale", "dolphin", "bird", "insect", "species", "reef", "aquarium", "coral", "octopus", "crocodile", "turtle", "lobster", "angelfish"),
-            "Science" to listOf("science", "scientist", "research", "study", "researchers", "discovery", "experiment", "fossil", "genome", "biology", "chemistry", "physics"),
-            "Archaeology" to listOf("archaeology", "archaeologist", "excavation", "ancient remains", "burial", "artefact", "artifact", "ruins"),
-            "History" to listOf("history", "historical", "century", "medieval", "roman", "egyptian", "ancient", "heritage"),
-            "Architecture" to listOf("architecture", "architect", "building", "buildings", "design", "house", "bridge", "tower", "cathedral"),
-            "Food Curiosities" to listOf("food", "recipe", "cooking", "chef", "restaurant", "bread", "cheese", "chocolate", "coffee", "dish", "cuisine", "sourdough"),
-            "Inventions" to listOf("invention", "inventor", "invented", "prototype", "robot", "technology", "device", "machine", "gadget"),
-            "Unusual Places" to listOf("island", "village", "cave", "desert", "forest", "lake", "mountain", "underwater"),
-            "Human Stories" to listOf("people", "person", "family", "community", "woman", "man", "child", "children", "human", "volunteer"),
-            "Space" to listOf("space", "nasa", "planet", "mars", "moon", "asteroid", "telescope", "galaxy", "astronomy", "meteorite"),
-            "Culture" to listOf("art", "artist", "museum", "music", "film", "book", "literature", "festival", "tradition", "culture")
+            "Animals" to listOf("animal", "animals", "wildlife", "fauna", "fish", "peix", "peixos", "pez", "peces", "shark", "tiburon", "tiburón", "tauró", "whale", "ballena", "balena", "dolphin", "delfin", "dofí", "bird", "birds", "ave", "aves", "ocell", "insect", "insecto", "insecte", "species", "especie", "espècie", "reef", "arrecife", "escull", "aquarium", "acuario", "aquari", "coral", "corall", "octopus", "pulpo", "pop", "crocodile", "cocodrilo", "cocodril", "turtle", "tortuga", "lobster", "langosta", "llagosta", "angelfish"),
+            "Science" to listOf("science", "ciencia", "ciència", "scientist", "cientifico", "científico", "cientifica", "científica", "científic", "research", "investigacion", "investigación", "investigacio", "investigació", "study", "estudio", "estudi", "researchers", "discovery", "descubrimiento", "descobriment", "experiment", "experimento", "fossil", "fosil", "fósil", "fòssil", "genome", "genoma", "biology", "biologia", "biología", "chemistry", "quimica", "química", "physics", "fisica", "física"),
+            "Archaeology" to listOf("archaeology", "arqueologia", "arqueología", "arqueòleg", "archaeologist", "arqueologo", "arqueólogo", "excavation", "excavacion", "excavación", "excavacio", "excavació", "ancient remains", "restos antiguos", "restes antigues", "burial", "entierro", "enterrament", "artefact", "artefacto", "artifact", "ruins", "ruinas", "ruïnes"),
+            "History" to listOf("history", "historia", "història", "historical", "historico", "histórico", "historic", "century", "siglo", "segle", "medieval", "roman", "romano", "romà", "egyptian", "egipcio", "egipci", "ancient", "antiguo", "antic", "heritage", "patrimonio", "patrimoni"),
+            "Architecture" to listOf("architecture", "arquitectura", "arquitecte", "architect", "arquitecto", "building", "buildings", "edificio", "edifici", "design", "diseño", "disseny", "house", "casa", "bridge", "puente", "pont", "tower", "torre", "cathedral", "catedral"),
+            "Food Curiosities" to listOf("food", "comida", "menjar", "recipe", "receta", "recepta", "cooking", "cocina", "cuina", "chef", "cocinero", "cuiner", "restaurant", "restaurante", "bread", "pan", "pa", "cheese", "queso", "formatge", "chocolate", "coffee", "cafe", "café", "cafè", "dish", "plato", "plat", "cuisine", "gastronomia", "gastronomía", "sourdough"),
+            "Inventions" to listOf("invention", "invento", "invent", "inventor", "invented", "inventado", "inventat", "prototype", "prototipo", "prototip", "robot", "technology", "tecnologia", "tecnología", "device", "dispositivo", "dispositiu", "machine", "maquina", "máquina", "gadget"),
+            "Unusual Places" to listOf("island", "isla", "illa", "village", "pueblo", "poble", "cave", "cueva", "cova", "desert", "desierto", "desert", "forest", "bosque", "bosc", "lake", "lago", "llac", "mountain", "montaña", "muntanya", "underwater", "submarino", "submarí"),
+            "Human Stories" to listOf("people", "gente", "gent", "person", "persona", "family", "familia", "família", "community", "comunidad", "comunitat", "woman", "mujer", "dona", "man", "hombre", "home", "child", "children", "niño", "niños", "infant", "humano", "human", "volunteer", "voluntario", "voluntari"),
+            "Space" to listOf("space", "espacio", "espai", "nasa", "planet", "planeta", "mars", "marte", "mart", "moon", "luna", "lluna", "asteroid", "asteroide", "telescope", "telescopio", "telescopi", "galaxy", "galaxia", "galàxia", "astronomy", "astronomia", "astronomía", "meteorite", "meteorito", "meteorit"),
+            "Culture" to listOf("art", "arte", "artista", "artist", "museum", "museo", "museu", "music", "musica", "música", "film", "pelicula", "película", "pel·lícula", "book", "libro", "llibre", "literature", "literatura", "festival", "tradition", "tradicion", "tradición", "tradicio", "tradició", "culture", "cultura")
         )
 
         private val POLITICAL_TERMS = listOf(
             "politics", "political", "election", "elections", "electoral", "referendum", "parliament",
-            "politician", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe",
+            "politician", "politicians", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe", "gobierno", "presidente del gobierno", "president del govern", "ministro", "ministra", "ministerio", "parlamento", "partido politico", "partido político", "campana electoral", "campaña electoral", "alcalde", "alcaldesa", "govern", "conseller", "consellera", "parlament", "eleccions municipals",
             "vox", "partido popular", "pedro sanchez", "salvador illa", "oriol junqueras",
             "independentismo", "procés", "legislation", "congreso de los diputados", "senado español",
             "elecciones", "política", "político", "partidos políticos", "referéndum", "eleccions", "congrés"
         )
         private val WAR_TERMS = listOf(
-            "war", "armed conflict", "military strike", "airstrike", "missile attack", "invasion",
-            "terrorism", "terrorist attack", "hostage", "bombing", "guerra", "ataque militar", "terrorismo", "atentado"
+            "war", "armed conflict", "military strike", "airstrike", "missile attack", "invasion", "invasión", "invasio", "invasió",
+            "terrorism", "terrorist attack", "hostage", "bombing", "guerra", "conflicto armado", "conflicte armat", "bombardeo", "bombardeig", "rehén", "ostatge", "ataque militar", "atac militar", "terrorismo", "terrorisme", "atentado", "atemptat"
         )
         private val DISASTER_TERMS = listOf(
             "earthquake", "tsunami", "hurricane", "wildfire", "flood", "landslide", "fatal accident",
-            "plane crash", "train crash", "tragedy", "terremoto", "inundación", "incendio forestal", "accidente mortal", "tragedia"
+            "plane crash", "train crash", "tragedy", "terremoto", "terratrèmol", "inundación", "inundacio", "inundació", "huracan", "huracán", "huracà", "incendio forestal", "incendi forestal", "accidente mortal", "accident mortal", "accidente de tren", "accidente aéreo", "tragedia", "tragèdia"
         )
         private val CRIME_TERMS = listOf(
             "murder", "homicide", "manslaughter", "rape", "sexual assault", "kidnapping", "violent crime",
-            "court trial", "abuse", "robbery", "asesinato", "homicidio", "violación", "secuestro", "agresión sexual"
+            "court trial", "abuse", "robbery", "asesinato", "assassinat", "homicidio", "homicidi", "violación", "violacio", "violació", "secuestro", "segrest", "agresión sexual", "agressió sexual", "robo violento", "robatori violent", "juicio penal"
         )
         private val FINANCE_TERMS = listOf(
             "stock market", "quarterly earnings", "share price", "interest rates", "central bank",
-            "inflation report", "market close", "earnings report", "bolsa", "tipos de interés", "resultados trimestrales"
+            "inflation report", "market close", "earnings report", "bolsa", "inflacion", "inflación", "inflacio", "inflació", "tipos de interés", "tipus d interes", "resultados trimestrales", "resultats trimestrals"
         )
 
         fun findExclusionReason(text: String, settings: OddlySettings): String? {
