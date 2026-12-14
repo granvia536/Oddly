@@ -41,6 +41,7 @@ class FeedSyncWorker(
                 return Result.success()
             }
 
+            var shouldContinueCuration = false
             if (!GEMMA_ENABLED) {
                 // No model verification, loading, or inference. Apply local rules and
                 // generate image keywords from RSS text in a small batch.
@@ -59,7 +60,7 @@ class FeedSyncWorker(
                 )
                 Log.i(TAG, "fast_curation processed=$processed pending=$pendingAi")
                 if (pendingAi > 0 && processed > 0) {
-                    enqueueCurationContinuation(applicationContext)
+                    shouldContinueCuration = true
                 }
             } else {
                 val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
@@ -84,7 +85,7 @@ class FeedSyncWorker(
                         container.database.articleDao().countArticlesNeedingImages()
                     )
                     if (pendingAiAfterAnalysis > 0 && processed > 0) {
-                        enqueueCurationContinuation(applicationContext)
+                        shouldContinueCuration = true
                     } else if (pendingAiAfterAnalysis > 0 && processed == 0) {
                         return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) Result.retry() else Result.failure()
                     }
@@ -100,8 +101,9 @@ class FeedSyncWorker(
                 imagesStillMissing
             )
             if (imagesAdded > 0 && imagesStillMissing > 0) {
-                enqueueCurationContinuation(applicationContext)
+                shouldContinueCuration = true
             }
+            if (shouldContinueCuration) enqueueCurationContinuation(applicationContext)
 
             Result.success()
         } catch (cancelled: CancellationException) {
