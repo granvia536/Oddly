@@ -44,7 +44,8 @@ data class OddlySettings(
     val verifiedModelSha256: String = "",
     val verifiedModelSizeBytes: Long = 0L,
     val lastSyncEpochMs: Long = 0L,
-    val saveTasteBackupLocally: Boolean = true
+    val saveTasteBackupLocally: Boolean = true,
+    val darkArticleReader: Boolean = false
 ) {
     val activeExclusionTopics: List<String>
         get() = buildList {
@@ -105,7 +106,8 @@ class AppPreferences(context: Context) {
             verifiedModelSha256 = prefs.getString("model_sha256", "") ?: "",
             verifiedModelSizeBytes = prefs.getLong("model_size_bytes", 0L),
             lastSyncEpochMs = prefs.getLong("last_sync_epoch_ms", 0L),
-            saveTasteBackupLocally = prefs.getBoolean("save_taste_backup_locally", true)
+            saveTasteBackupLocally = prefs.getBoolean("save_taste_backup_locally", true),
+            darkArticleReader = prefs.getBoolean("dark_article_reader", false)
         )
     }
 
@@ -129,6 +131,7 @@ class AppPreferences(context: Context) {
             .putLong("model_size_bytes", next.verifiedModelSizeBytes)
             .putLong("last_sync_epoch_ms", next.lastSyncEpochMs)
             .putBoolean("save_taste_backup_locally", next.saveTasteBackupLocally)
+            .putBoolean("dark_article_reader", next.darkArticleReader)
             .apply()
         _settings.value = next
     }
