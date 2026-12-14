@@ -43,6 +43,17 @@ class FeedSyncWorker(
                 return Result.success()
             }
 
+            if (!GEMMA_ENABLED) {
+                // Performance-test mode: do not verify, initialise, or invoke the Gemma model.
+                // Make RSS stories eligible for the existing image pipeline using their headlines.
+                val articleDao = container.database.articleDao()
+                val promoted = articleDao.markPendingReadyWithoutAi(System.currentTimeMillis())
+                container.developerMonitor.updateQueues(
+                    articleDao.countUnprocessedArticles(),
+                    articleDao.countArticlesNeedingImages()
+                )
+                Log.i(TAG, "gemma_disabled promoted=$promoted")
+            } else {
             // Curate first. Image search uses AI-generated subject keywords and must
             // not delay classification or the availability of already-curated stories.
             val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
@@ -81,6 +92,9 @@ class FeedSyncWorker(
                         Result.failure()
                     }
                 }
+            }
+
+
             }
 
             // Only search images for articles already approved by local AI.
