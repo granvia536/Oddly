@@ -2,6 +2,7 @@ package com.granvia536.oddly
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -14,6 +15,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -23,7 +25,7 @@ import org.json.JSONTokener
 
 class ArticleBrowserActivity : ComponentActivity() {
     private lateinit var page: WebView
-    private lateinit var save: Button
+    private lateinit var save: ImageButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,14 +46,19 @@ class ArticleBrowserActivity : ComponentActivity() {
             text = "ARTICLE"; setTextColor(Color.WHITE); textSize = 13f
             gravity = Gravity.CENTER_VERTICAL; setPadding(12, 0, 0, 0)
         }
-        save = Button(this).apply {
-            text = "↓"; textSize = 25f; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
-            contentDescription = "Download largest image"
+        save = ImageButton(this).apply {
+            setImageResource(android.R.drawable.stat_sys_download)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            scaleType = android.widget.ImageView.ScaleType.CENTER
+            setPadding(12, 12, 12, 12)
+            setBackgroundColor(Color.TRANSPARENT)
+            contentDescription = "Download largest article photo"
+            tooltipText = "Download largest article photo"
             setOnClickListener { downloadLargestImage() }
         }
         bar.addView(back, LinearLayout.LayoutParams(52, 52))
         bar.addView(heading, LinearLayout.LayoutParams(0, 52, 1f))
-        bar.addView(save, LinearLayout.LayoutParams(52, 52))
+        bar.addView(save, LinearLayout.LayoutParams(56, 56))
         val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         root.addView(bar, LinearLayout.LayoutParams(-1, 60))
         root.addView(progress, LinearLayout.LayoutParams(-1, 3))
