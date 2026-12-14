@@ -38,6 +38,20 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     suspend fun countUnprocessedArticles(): Int
 
+    /** Re-queue rows promoted by the earlier headline-only Gemma-disabled test. */
+    @Query("""
+        UPDATE articles
+        SET aiProcessed = 0,
+            aiProcessedAtEpochMs = NULL,
+            aiExcluded = 0,
+            aiExclusionReason = NULL,
+            aiSimilaritySummary = NULL,
+            aiConfidence = 0.0,
+            imageSearchTerms = ''
+        WHERE aiSimilaritySummary = 'Gemma disabled performance test'
+    """)
+    suspend fun resetLegacyPerformanceTestArticles(): Int
+
     @Query("""
         SELECT * FROM articles
         WHERE imageUrl IS NULL
