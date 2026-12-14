@@ -38,6 +38,21 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     suspend fun countUnprocessedArticles(): Int
 
+    /** Marks RSS stories ready without running Gemma in the performance-test build. */
+    @Query("""
+        UPDATE articles
+        SET aiProcessed = 1,
+            aiProcessedAtEpochMs = :processedAt,
+            aiMainSubject = 'Curiosities',
+            aiSubcategoriesCsv = 'Curiosities',
+            aiEditorialTone = 'Intriguing',
+            aiSimilaritySummary = 'Gemma disabled performance test',
+            aiConfidence = 0.0,
+            imageSearchTerms = title
+        WHERE aiProcessed = 0
+    """)
+    suspend fun markPendingReadyWithoutAi(processedAt: Long): Int
+
     @Query("""
         SELECT * FROM articles
         WHERE imageUrl IS NULL
