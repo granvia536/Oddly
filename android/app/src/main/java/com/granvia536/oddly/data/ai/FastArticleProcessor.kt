@@ -163,14 +163,14 @@ class FastArticleProcessor(
 
         private fun containsNormalized(text: String, phrase: String): Boolean {
             if (phrase.isBlank()) return false
-            return Regex("(?<![\\\\p{L}\\\\p{N}])" + Regex.escape(phrase) + "(?![\\\\p{L}\\\\p{N}])")
+            return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(phrase) + "(?![\\p{L}\\p{N}])")
                 .containsMatchIn(text)
         }
 
         private fun normalize(value: String): String {
             val decomposed = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-            return decomposed.replace(Regex("\\\\p{Mn}+"), "")
-                .replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ")
+            return decomposed.replace(Regex("\\p{Mn}+"), "")
+                .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                 .trim()
         }
     }
@@ -186,11 +186,11 @@ object ImageKeywordGenerator {
     }
 
     private fun usefulWords(value: String): List<String> =
-        Regex("[\\\\p{L}\\\\p{N}]{3,}").findAll(value)
+        Regex("[\\p{L}\\p{N}]{3,}").findAll(value)
             .map { it.value }
             .filterNot { word ->
                 val normalized = Normalizer.normalize(word.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-                    .replace(Regex("\\\\p{Mn}+"), "")
+                    .replace(Regex("\\p{Mn}+"), "")
                 normalized in STOP_WORDS || normalized in GENERIC_WORDS || normalized.all(Char::isDigit)
             }
             .distinctBy { it.lowercase(Locale.ROOT) }
