@@ -43,10 +43,8 @@ class FastArticleProcessor(
                     aiConfidence = 1f
                 ))
             } else {
-                val topics = classifyTopics(text).toMutableList()
-                article.aiMainSubject?.takeIf { it.isNotBlank() }?.let {
-                    if (it !in topics) topics.add(it)
-                }
+                val topics = (listOfNotNull(article.aiMainSubject?.takeIf { it.isNotBlank() }) +
+                    classifyTopics(text)).distinct().toMutableList()
                 val primary = topics.maxByOrNull { subjectWeights[normalize(it)] ?: 0f }
                     ?: "Curiosities"
 
@@ -207,7 +205,8 @@ object ImageKeywordGenerator {
     )
     private val GENERIC_WORDS = setOf(
         "discovered", "reveals", "revealed", "finds", "found", "study", "scientists", "researchers",
-        "might", "says", "said", "watch", "video", "explained", "descubre", "descubren", "revela",
+        "might", "says", "said", "watch", "video", "explained", "unusual", "unique", "fascinating",
+        "interesting", "photographed", "photograph", "photographs", "descubre", "descubren", "revela",
         "revelan", "hallan", "segun", "estudio", "investigadores", "cientificos"
     )
 }
