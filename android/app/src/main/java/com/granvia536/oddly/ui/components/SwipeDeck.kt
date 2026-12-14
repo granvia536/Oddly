@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInNew
@@ -83,6 +84,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import android.content.ContentValues
+import android.graphics.BitmapFactory
+import android.os.Build
+import android.provider.MediaStore
+import android.widget.Toast
+import java.io.File
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +107,8 @@ import com.granvia536.oddly.domain.learning.RankedArticle
 import com.granvia536.oddly.ui.theme.DislikeCrimson
 import com.granvia536.oddly.ui.theme.LikeGreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -468,12 +477,72 @@ private fun ArticleFeedCard(
             0.55f to Color.Transparent,
             1f to Color.Black.copy(alpha = 0.92f)
         )))
-        RailAction(
-            icon = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-            contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
-            onClick = { onToggleSave(article) },
-            tint = Color.White
-        )
+        Row(
+            modifier = Modifier.align(Alignment.TopStart).padding(22.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RailAction(
+                icon = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
+                onClick = { onToggleSave(article) },
+                tint = Color.White
+            )
+            RailAction(
+                icon = Icons.Outlined.FileDownload,
+                contentDescription = "Download article photo",
+                onClick = {
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching {
+                                check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) { "Image saving requires Android 10 or later" }
+                                val sourceUri = android.net.Uri.parse(article.imageUrl)
+                                val sourceFile = File(sourceUri.path ?: error("Image file is unavailable"))
+                                check(sourceFile.isFile && sourceFile.length() > 0L) { "Image file is unavailable" }
+                                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
+                                check(bounds.outWidth > 0 && bounds.outHeight > 0) { "Image cannot be decoded" }
+                                val mime = bounds.outMimeType ?: "image/jpeg"
+                                val extension = when (mime) {
+                                    "image/png" -> "png"
+                                    "image/webp" -> "webp"
+                                    "image/gif" -> "gif"
+                                    else -> "jpg"
+                                }
+                                val name = article.title.replace(Regex("[^A-Za-z0-9 _-]"), "")
+                                    .trim().replace(Regex("\\s+"), "_").take(70).ifBlank { "Oddly_image" }
+                                val values = ContentValues().apply {
+                                    put(MediaStore.Images.Media.DISPLAY_NAME, "$name.$extension")
+                                    put(MediaStore.Images.Media.MIME_TYPE, mime)
+                                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Oddly")
+                                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                                }
+                                val resolver = context.contentResolver
+                                val destination = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                    ?: error("Could not create image in gallery")
+                                try {
+                                    resolver.openOutputStream(destination)?.use { output ->
+                                        sourceFile.inputStream().use { input -> input.copyTo(output) }
+                                    } ?: error("Could not write image to gallery")
+                                    resolver.update(destination, ContentValues().apply {
+                                        put(MediaStore.Images.Media.IS_PENDING, 0)
+                                    }, null, null)
+                                } catch (error: Throwable) {
+                                    resolver.delete(destination, null, null)
+                                    throw error
+                                }
+                            }
+                        }
+                        result.onSuccess {
+                            Toast.makeText(context, "Photo saved to Pictures/Oddly", Toast.LENGTH_LONG).show()
+                        }.onFailure {
+                            Toast.makeText(context, "Could not save photo: ${it.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                tint = Color.White
+            )
+        }
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().clickable(onClick = onOpen)
                 .padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
