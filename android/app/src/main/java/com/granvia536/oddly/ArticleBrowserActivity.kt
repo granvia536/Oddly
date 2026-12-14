@@ -2,7 +2,6 @@ package com.granvia536.oddly
 
 import android.app.DownloadManager
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -15,7 +14,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -25,7 +23,7 @@ import org.json.JSONTokener
 
 class ArticleBrowserActivity : ComponentActivity() {
     private lateinit var page: WebView
-    private lateinit var save: ImageButton
+    private lateinit var save: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,11 +44,11 @@ class ArticleBrowserActivity : ComponentActivity() {
             text = "ARTICLE"; setTextColor(Color.BLACK); textSize = 13f
             gravity = Gravity.CENTER_VERTICAL; setPadding(12, 0, 0, 0)
         }
-        save = ImageButton(this).apply {
-            setImageResource(android.R.drawable.stat_sys_download)
-            imageTintList = ColorStateList.valueOf(Color.BLACK)
-            scaleType = android.widget.ImageView.ScaleType.CENTER
-            setPadding(12, 12, 12, 12)
+        save = TextView(this).apply {
+            text = "↓"
+            textSize = 34f
+            setTextColor(Color.BLACK)
+            gravity = Gravity.CENTER
             setBackgroundColor(Color.TRANSPARENT)
             contentDescription = "Download largest article photo"
             tooltipText = "Download largest article photo"
