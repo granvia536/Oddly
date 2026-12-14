@@ -43,6 +43,7 @@ import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.OddlySettings
+import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import com.granvia536.oddly.domain.learning.RankedArticle
 import com.granvia536.oddly.ui.components.ArticleReaderScreen
 import com.granvia536.oddly.ui.components.ModelSetupCard
@@ -87,7 +88,7 @@ fun DiscoverScreen(
     Column(modifier = modifier.fillMaxSize()) {
         when {
             // Model missing & no curated articles yet -> Show clear Model Setup Screen
-            downloadState !is ModelDownloadState.Ready && deck.isEmpty() -> {
+            GEMMA_ENABLED && downloadState !is ModelDownloadState.Ready && deck.isEmpty() -> {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
