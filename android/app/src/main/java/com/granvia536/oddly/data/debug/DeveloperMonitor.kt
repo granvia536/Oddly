@@ -148,7 +148,7 @@ class DeveloperMonitor {
             appendLine("Feed items received: $feedItemsReceived")
             appendLine("Duplicate articles skipped: $duplicateArticlesSkipped")
             appendLine("Invalid feed entries skipped: $invalidFeedEntries")
-            appendLine("Pending AI: $pendingAi")
+            appendLine("Pending curation: $pendingAi")
             appendLine("Pending images: $pendingImages")
             stageMap.values.forEach {
                 appendLine("${it.name}: started=${it.started}, completed=${it.completed}, failed=${it.failed}, active=${it.active}, avgMs=${it.averageDurationMs}, lastMs=${it.lastDurationMs}, detail=${it.currentDetail}, error=${it.lastError}")
