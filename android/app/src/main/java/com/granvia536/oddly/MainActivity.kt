@@ -330,7 +330,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
         }
         Text(
             text = if (developerOpen) "CLOSE DEV" else "DEV",
-            modifier = Modifier.align(Alignment.TopStart).padding(top = 42.dp, start = 8.dp)
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 42.dp)
                 .background(Color(0xE6222528)).clickable { developerOpen = !developerOpen }
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             color = Color.White,
