@@ -35,15 +35,15 @@ class ArticleBrowserActivity : ComponentActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(8, 4, 8, 4)
-            setBackgroundColor(Color.rgb(20, 23, 26))
+            setBackgroundColor(Color.WHITE)
         }
         val back = Button(this).apply {
-            text = "‹"; textSize = 30f; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT)
+            text = "‹"; textSize = 30f; setTextColor(Color.BLACK); setBackgroundColor(Color.TRANSPARENT)
             contentDescription = "Back"
             setOnClickListener { if (page.canGoBack()) page.goBack() else finish() }
         }
         val heading = TextView(this).apply {
-            text = "ARTICLE"; setTextColor(Color.WHITE); textSize = 13f
+            text = "ARTICLE"; setTextColor(Color.BLACK); textSize = 13f
             gravity = Gravity.CENTER_VERTICAL; setPadding(12, 0, 0, 0)
         }
         save = ImageButton(this).apply {
