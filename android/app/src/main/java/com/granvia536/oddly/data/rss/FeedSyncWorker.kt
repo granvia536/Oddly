@@ -46,6 +46,10 @@ class FeedSyncWorker(
                 // No model verification, loading, or inference. Apply local rules and
                 // generate image keywords from RSS text in a small batch.
                 val articleDao = container.database.articleDao()
+                val legacyReset = articleDao.resetLegacyPerformanceTestArticles()
+                if (legacyReset > 0) {
+                    Log.i(TAG, "fast_curation requeued_legacy=$legacyReset")
+                }
                 val processor = FastArticleProcessor(
                     articleDao = articleDao,
                     preferenceWeightDao = container.database.preferenceWeightDao(),
