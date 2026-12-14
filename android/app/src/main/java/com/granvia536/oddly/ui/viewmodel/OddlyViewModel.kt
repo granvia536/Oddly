@@ -1,6 +1,7 @@
 package com.granvia536.oddly.ui.viewmodel
 
 import android.app.Application
+import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.Observer
@@ -32,9 +33,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 data class DiscoverStats(
     val pendingAiCount: Int = 0,
@@ -93,8 +98,36 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DiscoverStats())
 
+    // A database URI is not proof that its image still exists. Validate every
+    // candidate on IO before it can enter Discover; clear stale/corrupt references
+    // so the normal image pipeline can retry them.
+    private val verifiedDiscoverCandidates = articleDao.observeDiscoverCandidates(12000)
+        .mapLatest { candidates ->
+            withContext(Dispatchers.IO) {
+                candidates.filter { article ->
+                    val imageUrl = article.imageUrl
+                    val imageFile = imageUrl
+                        ?.takeIf { Uri.parse(it).scheme == "file" }
+                        ?.let { Uri.parse(it).path }
+                        ?.let(::File)
+                    val isUsable = imageFile?.isFile == true &&
+                        imageFile.length() > 0L &&
+                        runCatching {
+                            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(imageFile.absolutePath, options)
+                            options.outWidth > 0 && options.outHeight > 0
+                        }.getOrDefault(false)
+
+                    if (!isUsable && !imageUrl.isNullOrBlank()) {
+                        articleDao.clearInvalidLocalArticleImage(article.id, imageUrl)
+                    }
+                    isUsable
+                }
+            }
+        }
+
     val discoverDeck: StateFlow<List<RankedArticle>> = combine(
-        articleDao.observeDiscoverCandidates(12000),
+        verifiedDiscoverCandidates,
         preferenceWeightDao.observeAll(),
         settings,
         feedSources
