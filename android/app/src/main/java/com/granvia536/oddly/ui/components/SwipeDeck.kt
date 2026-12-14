@@ -46,11 +46,14 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -183,6 +186,8 @@ fun SwipeDeck(
     ) { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
     val shuffleScope = rememberCoroutineScope()
+    var titleSearch by rememberSaveable { mutableStateOf("") }
+    var isTitleSearchOpen by rememberSaveable { mutableStateOf(false) }
 
     // Keep the existing reel in place. Newly curated stories are appended after
     // the current last story instead of jumping to the top when Room re-sorts.
@@ -221,7 +226,12 @@ fun SwipeDeck(
                 }
             }
     }
-    val visibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
+    val fullVisibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
+    val searchTerms = titleSearch.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    val visibleDeck = if (searchTerms.isEmpty()) fullVisibleDeck else fullVisibleDeck.filter { item ->
+        val title = item.article.title.lowercase()
+        searchTerms.all { term -> term.lowercase() in title }
+    }
     var refreshRequestedAtEnd by rememberSaveable { mutableStateOf(false) }
     var lastDeckSize by rememberSaveable { mutableStateOf(visibleDeck.size) }
     val refreshTransition = rememberInfiniteTransition(label = "refreshIcon")
@@ -270,12 +280,42 @@ fun SwipeDeck(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories",
+            Text(if (searchTerms.isNotEmpty()) { if (visibleDeck.isEmpty()) "No matching titles" else "${visibleDeck.size} matching stories" } else if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories",
                 color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (isTitleSearchOpen) {
+                    TextField(
+                        value = titleSearch,
+                        onValueChange = { titleSearch = it },
+                        singleLine = true,
+                        placeholder = { Text("Search titles", color = Color.White.copy(alpha = 0.55f), fontSize = 12.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp),
+                        modifier = Modifier.width(170.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = Color.White,
+                            focusedIndicatorColor = Color.White.copy(alpha = 0.65f),
+                            unfocusedIndicatorColor = Color.White.copy(alpha = 0.35f)
+                        )
+                    )
+                    IconButton(onClick = {
+                        titleSearch = ""
+                        isTitleSearchOpen = false
+                        shuffleScope.launch { listState.scrollToItem(0) }
+                    }) {
+                        Icon(Icons.Filled.Close, contentDescription = "Cancel title search", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                } else {
+                    IconButton(onClick = { isTitleSearchOpen = true }) {
+                        Icon(Icons.Outlined.Search, contentDescription = "Search article titles", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
                 IconButton(
                     onClick = {
                         val currentOrder = articleIdsInFeedOrder.toList()
