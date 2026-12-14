@@ -30,6 +30,10 @@
             android:required="false" />
 
         <activity
+            android:name=".ArticleBrowserActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
