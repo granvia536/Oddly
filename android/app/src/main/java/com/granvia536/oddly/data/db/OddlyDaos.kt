@@ -43,6 +43,12 @@ interface ArticleDao {
         UPDATE articles
         SET aiProcessed = 0,
             aiProcessedAtEpochMs = NULL,
+            aiMainSubject = NULL,
+            aiSubcategoriesCsv = '',
+            aiHumourType = NULL,
+            aiEditorialTone = NULL,
+            aiUnusualnessScore = 0.0,
+            aiQualitiesCsv = '',
             aiExcluded = 0,
             aiExclusionReason = NULL,
             aiSimilaritySummary = NULL,
