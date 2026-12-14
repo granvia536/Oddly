@@ -59,6 +59,32 @@ class FastArticleProcessorTest {
     }
 
     @Test
+    fun permanentStrictTopicsAreAlwaysExcludedIncludingAccentedVariants() {
+        val blockedStories = listOf(
+            "Trump announces a new policy",
+            "Barça reveals its new stadium plans",
+            "A soccer club opens a museum",
+            "Football fans visit a historic ground",
+            "A pádel court opens in the city",
+            "Fútbol femenino attracts record attendance",
+            "Puigdemont gives an interview"
+        )
+        blockedStories.forEach { headline ->
+            assertNotNull("Must strictly exclude: $headline", FastArticleProcessor.findExclusionReason(headline, OddlySettings()))
+        }
+    }
+
+    @Test
+    fun permanentStrictTopicsCannotBeDisabledByCustomSettings() {
+        val settings = OddlySettings(
+            customBlockedKeywords = "",
+            excludePoliticsAndElections = false
+        )
+        assertNotNull(FastArticleProcessor.findExclusionReason("Trump speaks today", settings))
+        assertNotNull(FastArticleProcessor.findExclusionReason("Puigdemont speaks today", settings))
+    }
+
+    @Test
     fun interestingNonExcludedStoryPassesRules() {
         assertNull(
             FastArticleProcessor.findExclusionReason(
