@@ -417,6 +417,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.update { it.copy(themeMode = mode) }
     }
 
+    fun setDarkArticleReader(enabled: Boolean) {
+        container.preferences.update { it.copy(darkArticleReader = enabled) }
+    }
+
     fun setLanguageFilter(lang: LanguageFilter) {
         container.preferences.update { it.copy(languageFilter = lang) }
     }
