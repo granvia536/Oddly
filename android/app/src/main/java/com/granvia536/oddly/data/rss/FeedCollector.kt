@@ -60,9 +60,14 @@ class FeedCollector(
         feedSourceDao.deleteRemovedDefaultSources(
             listOf(
                 "padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator",
-                "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time"
+                "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time",
+                "aquarium_coop", "skinnytaste", "cnet", "cracked"
             )
         )
+        if (!feedCachePreferences.getBoolean("strict_exclusions_v1_applied", false)) {
+            articleDao.markAllForReanalysis()
+            feedCachePreferences.edit().putBoolean("strict_exclusions_v1_applied", true).apply()
+        }
     }
 
     suspend fun syncAllEnabledFeeds(
