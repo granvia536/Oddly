@@ -48,7 +48,7 @@ class ArticleBrowserActivity : ComponentActivity() {
         }
         save = ImageButton(this).apply {
             setImageResource(android.R.drawable.stat_sys_download)
-            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            imageTintList = ColorStateList.valueOf(Color.BLACK)
             scaleType = android.widget.ImageView.ScaleType.CENTER
             setPadding(12, 12, 12, 12)
             setBackgroundColor(Color.TRANSPARENT)
