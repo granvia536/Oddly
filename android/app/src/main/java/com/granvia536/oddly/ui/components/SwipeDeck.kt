@@ -422,6 +422,7 @@ private fun ArticleFeedCard(
     onToggleSave: (ArticleEntity) -> Unit
 ) {
     val article = ranked.article
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val widthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
