@@ -180,7 +180,7 @@ class FastArticleProcessor(
 object ImageKeywordGenerator {
     fun generate(title: String, description: String): String {
         val selected = linkedSetOf<String>()
-        usefulWords(title).forEach { if (selected.size < 4) selected += it }
+        usefulWords(title).forEach { if (selected.size < 5) selected += it }
         usefulWords(description).forEach { if (selected.size < 6) selected += it }
         return if (selected.isEmpty()) title.trim().take(100) else selected.joinToString(" ").take(120)
     }
@@ -200,7 +200,7 @@ object ImageKeywordGenerator {
         "the", "and", "for", "with", "from", "that", "this", "about", "into", "how", "why",
         "what", "when", "where", "who", "new", "one", "two", "after", "before", "over",
         "under", "their", "they", "them", "his", "her", "has", "have", "was", "were", "are",
-        "but", "not", "its", "all", "can", "could", "would", "should", "will", "una", "uno",
+        "but", "not", "its", "all", "can", "could", "would", "should", "will", "off", "near", "seen", "around", "una", "uno",
         "unos", "unas", "para", "con", "desde", "sobre", "como", "que", "por", "del", "las",
         "los", "este", "esta", "estos", "estas", "nuevo", "nueva", "tras", "entre", "mas",
         "muy", "sus", "han", "fue", "son", "els", "les", "dels", "amb", "per"
