@@ -18,6 +18,7 @@ import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.data.db.SwipeHistoryEntity
 import com.granvia536.oddly.data.prefs.AiBackendPreference
+import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import com.granvia536.oddly.data.prefs.LanguageFilter
 import com.granvia536.oddly.data.prefs.OddlySettings
 import com.granvia536.oddly.data.prefs.LocalTasteBackup
@@ -180,6 +181,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun analyzeMorePending(batchLimit: Int = 12) {
+        if (!GEMMA_ENABLED) {
+            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
+            return
+        }
         if (!container.modelDownloadManager.isModelFilePresent()) {
             _snackbarMessages.tryEmit("Import Gemma 3 1B first to enable local curation.")
             return
@@ -284,6 +289,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startModelDownload(url: String, hfToken: String) {
+        if (!GEMMA_ENABLED) {
+            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
+            return
+        }
         viewModelScope.launch {
             container.preferences.update {
                 it.copy(
@@ -304,6 +313,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun importLocalModel(uri: Uri) {
+        if (!GEMMA_ENABLED) {
+            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
+            return
+        }
         viewModelScope.launch {
             val result = container.modelDownloadManager.importLocalModel(uri)
             if (result.isSuccess) {
@@ -327,6 +340,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun runAiSelfTest() {
+        if (!GEMMA_ENABLED) {
+            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
+            return
+        }
         if (_isRunningSelfTest.value) return
         viewModelScope.launch {
             _isRunningSelfTest.value = true
@@ -378,6 +395,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBackendPreference(pref: AiBackendPreference) {
+        if (!GEMMA_ENABLED) return
         container.preferences.update { it.copy(backendPreference = pref) }
         viewModelScope.launch {
             container.aiEngineManager.reloadWithNewSettings()
