@@ -123,6 +123,13 @@ interface ArticleDao {
     @Query("UPDATE articles SET imageUrl = NULL WHERE id = :articleId AND imageUrl = :sourceImageUrl")
     suspend fun clearFailedPublisherImage(articleId: String, sourceImageUrl: String)
 
+    @Query("""
+        UPDATE articles
+        SET imageUrl = NULL, imageCredit = NULL, imageLicense = NULL, imagePageUrl = NULL
+        WHERE id = :articleId AND imageUrl = :expectedImageUrl
+    """)
+    suspend fun clearInvalidLocalArticleImage(articleId: String, expectedImageUrl: String)
+
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     fun observePendingAiCount(): Flow<Int>
 
