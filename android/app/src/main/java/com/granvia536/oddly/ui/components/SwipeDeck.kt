@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,6 +71,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -288,7 +293,29 @@ fun SwipeDeck(
                         }
                     }
                 ) {
-                    Text("☘", color = Color.White, fontSize = 18.sp)
+                    Canvas(Modifier.size(18.dp)) {
+                        val sx = size.width / 100f
+                        val sy = size.height / 100f
+                        drawContext.transform.scale(sx, sy, pivot = androidx.compose.ui.geometry.Offset.Zero)
+                        val clover = Path().apply {
+                            moveTo(50f, 52f)
+                            cubicTo(30f, 48f, 10f, 44f, 14f, 25f)
+                            cubicTo(18f, 7f, 39f, 10f, 50f, 32f)
+                            cubicTo(61f, 10f, 82f, 7f, 86f, 25f)
+                            cubicTo(90f, 44f, 70f, 48f, 50f, 52f)
+                            cubicTo(70f, 56f, 90f, 60f, 86f, 79f)
+                            cubicTo(82f, 97f, 61f, 94f, 50f, 72f)
+                            cubicTo(39f, 94f, 18f, 97f, 14f, 79f)
+                            cubicTo(10f, 60f, 30f, 56f, 50f, 52f)
+                            close()
+                        }
+                        drawPath(clover, Color.White, style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        val stem = Path().apply {
+                            moveTo(50f, 69f)
+                            cubicTo(49f, 81f, 43f, 91f, 35f, 98f)
+                        }
+                        drawPath(stem, Color.White, style = Stroke(width = 5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
                 }
                 IconButton(onClick = onSyncFeeds) {
                     Icon(
