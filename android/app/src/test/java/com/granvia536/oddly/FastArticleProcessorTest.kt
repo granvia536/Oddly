@@ -44,7 +44,7 @@ class FastArticleProcessorTest {
     fun deterministicExclusionsCatchPoliticsAndRespectCustomKeywords() {
         val defaults = OddlySettings()
         val politics = FastArticleProcessor.findExclusionReason(
-            "Puigdemont speaks during the latest Catalan election campaign",
+            "The latest Catalan election campaign enters its final week",
             defaults
         )
         assertNotNull(politics)
