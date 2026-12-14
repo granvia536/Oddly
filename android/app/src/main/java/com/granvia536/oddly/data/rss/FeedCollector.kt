@@ -50,7 +50,7 @@ class FeedCollector(
     )
 
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 50
+        private const val MAX_ARTICLES_PER_FEED = 20
         private const val ARTICLES_PER_INSERT_BATCH = 8
         private const val FIRST_WAVE_PER_SOURCE = 5
     }
@@ -92,7 +92,7 @@ class FeedCollector(
         ).toMutableList()
         val knownTitles = recentTitles.toHashSet()
         // Match the collection ceiling to the per-feed cap: each enabled feed can
-        // contribute up to 50 fresh stories rather than sharing a 300-story global cap.
+        // contribute up to 20 fresh stories rather than sharing a 300-story global cap.
         val targetNewArticles = MAX_ARTICLES_PER_FEED * enabledSources.size
         val sourceById = enabledSources.associateBy { it.id }
         val pendingBySource = linkedMapOf<String, ArrayDeque<ParsedRssItem>>()
@@ -259,7 +259,7 @@ class FeedCollector(
             }
 
             // Once all feeds have responded, finish the remaining pool in balanced
-            // publisher rounds, up to the 300-new-story ceiling.
+            // publisher rounds, up to the per-source collection ceiling.
             while (totalInserted < targetNewArticles) {
                 val round = takeFairRound()
                 if (round.isEmpty()) break
