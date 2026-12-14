@@ -5,6 +5,7 @@ import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import com.granvia536.oddly.data.debug.DeveloperMonitor
+import com.granvia536.oddly.data.ai.ImageKeywordGenerator
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -104,7 +105,12 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             }
         }
 
-        val terms = article.imageSearchTerms.ifBlank { listOf(article.title, article.aiMainSubject.orEmpty(), article.subcategories.firstOrNull().orEmpty()).filter { it.isNotBlank() }.joinToString(" ") }.take(160)
+        val terms = article.imageSearchTerms.ifBlank {
+            ImageKeywordGenerator.generate(article.title, article.description)
+        }.take(160)
+        if (article.imageSearchTerms.isBlank() && terms.isNotBlank()) {
+            articleDao.update(article.copy(imageSearchTerms = terms))
+        }
         val pageStarted = System.currentTimeMillis()
         monitor.start("Publisher image lookup", article.title)
         val pageCandidate = runCatching { findArticlePageImage(article.url) }.getOrNull()
