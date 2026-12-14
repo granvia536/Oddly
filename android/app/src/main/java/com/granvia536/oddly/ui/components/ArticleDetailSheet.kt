@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +48,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import android.content.ContentValues
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.widget.Toast
+import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -78,6 +90,8 @@ fun ArticleDetailSheet(
     val context = LocalContext.current
     val article = ranked.article
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isDownloadingImage by remember(article.id) { mutableStateOf(false) }
 
     var isEditing by remember(article.id, startInEditMode) { mutableStateOf(startInEditMode) }
     var editedSubject by remember(article.id) { mutableStateOf(article.effectiveSubject) }
@@ -107,6 +121,78 @@ fun ArticleDetailSheet(
                         .height(210.dp)
                         .clip(RoundedCornerShape(1.dp))
                 )
+            }
+
+            if (!article.imageUrl.isNullOrBlank()) {
+                TextButton(
+                    enabled = !isDownloadingImage,
+                    onClick = {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                            Toast.makeText(context, "Image saving requires Android 10 or later.", Toast.LENGTH_LONG).show()
+                        } else {
+                            isDownloadingImage = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val sourceUri = Uri.parse(article.imageUrl)
+                                        val sourcePath = sourceUri.path ?: error("Image file is unavailable")
+                                        val sourceFile = File(sourcePath)
+                                        check(sourceFile.isFile && sourceFile.length() > 0L) { "Image file is unavailable" }
+
+                                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                        BitmapFactory.decodeFile(sourceFile.absolutePath, options)
+                                        check(options.outWidth > 0 && options.outHeight > 0) { "Image cannot be decoded" }
+                                        val mimeType = options.outMimeType ?: "image/jpeg"
+                                        val extension = when (mimeType) {
+                                            "image/png" -> "png"
+                                            "image/webp" -> "webp"
+                                            "image/gif" -> "gif"
+                                            else -> "jpg"
+                                        }
+                                        val safeTitle = article.title
+                                            .replace(Regex("[^A-Za-z0-9 _-]"), "")
+                                            .trim()
+                                            .replace(Regex("\\s+"), "_")
+                                            .take(70)
+                                            .ifBlank { "Oddly_image" }
+                                        val values = ContentValues().apply {
+                                            put(MediaStore.Images.Media.DISPLAY_NAME, "$safeTitle.$extension")
+                                            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+                                            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Oddly")
+                                            put(MediaStore.Images.Media.IS_PENDING, 1)
+                                        }
+                                        val resolver = context.contentResolver
+                                        val destination = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                            ?: error("Could not create image in gallery")
+                                        try {
+                                            resolver.openOutputStream(destination)?.use { output ->
+                                                sourceFile.inputStream().use { input -> input.copyTo(output) }
+                                            } ?: error("Could not write image to gallery")
+                                            val ready = ContentValues().apply {
+                                                put(MediaStore.Images.Media.IS_PENDING, 0)
+                                            }
+                                            resolver.update(destination, ready, null, null)
+                                            "$destination"
+                                        } catch (error: Throwable) {
+                                            resolver.delete(destination, null, null)
+                                            throw error
+                                        }
+                                    }
+                                }
+                                isDownloadingImage = false
+                                result.onSuccess {
+                                    Toast.makeText(context, "Original image saved to Pictures/Oddly", Toast.LENGTH_LONG).show()
+                                }.onFailure {
+                                    Toast.makeText(context, "Could not save image: ${it.message ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isDownloadingImage) "Saving image…" else "Download original image")
+                }
             }
 
             Row(
