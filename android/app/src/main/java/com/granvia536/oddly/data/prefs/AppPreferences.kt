@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Temporary performance-test build: local Gemma inference is disabled. */
+const val GEMMA_ENABLED = false
+
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Editorial Cream"),
