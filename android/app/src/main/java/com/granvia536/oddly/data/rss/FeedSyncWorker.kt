@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.granvia536.oddly.OddlyApplication
+import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
