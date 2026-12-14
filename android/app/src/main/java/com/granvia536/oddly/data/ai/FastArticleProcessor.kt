@@ -116,6 +116,11 @@ class FastArticleProcessor(
             "Culture" to listOf("art", "arte", "artista", "artist", "museum", "museo", "museu", "music", "musica", "música", "film", "pelicula", "película", "pel·lícula", "book", "libro", "llibre", "literature", "literatura", "festival", "tradition", "tradicion", "tradición", "tradicio", "tradició", "culture", "cultura")
         )
 
+        // These exclusions are permanent and cannot be disabled in Settings.
+        private val PERMANENT_STRICT_BLOCK_TERMS = listOf(
+            "trump", "barca", "soccer", "football", "padel", "futbol", "puigdemont"
+        )
+
         private val POLITICAL_TERMS = listOf(
             "politics", "political", "election", "elections", "electoral", "referendum", "parliament",
             "politician", "politicians", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe", "gobierno", "presidente del gobierno", "president del govern", "ministro", "ministra", "ministerio", "parlamento", "partido politico", "partido político", "campana electoral", "campaña electoral", "alcalde", "alcaldesa", "govern", "conseller", "consellera", "parlament", "eleccions municipals",
@@ -142,6 +147,8 @@ class FastArticleProcessor(
 
         fun findExclusionReason(text: String, settings: OddlySettings): String? {
             val normalized = normalize(text)
+            PERMANENT_STRICT_BLOCK_TERMS.firstOrNull { containsNormalized(normalized, normalize(it)) }
+                ?.let { return "Permanent strict exclusion: $it" }
             fun match(terms: List<String>) = terms.firstOrNull {
                 containsNormalized(normalized, normalize(it))
             }
