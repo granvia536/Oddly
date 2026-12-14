@@ -14,15 +14,7 @@ object DefaultSources {
             categoryHint = "Marine Life & Aquariums",
             enabled = true
         ),
-        FeedSourceEntity(
-            id = "aquarium_coop",
-            name = "Aquarium Co-Op",
-            publisher = "Aquarium Co-Op",
-            feedUrl = "https://www.aquariumcoop.com/blogs/aquarium.atom",
-            language = "en",
-            categoryHint = "Aquariums & Animals",
-            enabled = true
-        ),
+
 
         FeedSourceEntity(
             id = "engadget",
@@ -80,15 +72,7 @@ object DefaultSources {
             categoryHint = "Cooking & Food",
             enabled = true
         ),
-        FeedSourceEntity(
-            id = "skinnytaste",
-            name = "Skinnytaste",
-            publisher = "Skinnytaste",
-            feedUrl = "https://www.skinnytaste.com/feed/",
-            language = "en",
-            categoryHint = "Cooking & Recipes",
-            enabled = true
-        ),
+
         FeedSourceEntity(
             id = "bon_appetit",
             name = "Bon Appétit",
@@ -119,11 +103,7 @@ object DefaultSources {
             feedUrl = "https://techcrunch.com/feed/", language = "en",
             categoryHint = "Technology & Startups", enabled = true
         ),
-        FeedSourceEntity(
-            id = "cnet", name = "CNET", publisher = "CNET",
-            feedUrl = "https://www.cnet.com/rss/all/", language = "en",
-            categoryHint = "Technology & Gadgets", enabled = true
-        ),
+
         FeedSourceEntity(
             id = "digital_trends", name = "Digital Trends", publisher = "Digital Trends",
             feedUrl = "https://www.digitaltrends.com/feed/", language = "en",
@@ -236,14 +216,6 @@ object DefaultSources {
             categoryHint = "Cooking & Food", enabled = true
         ),
 
-        FeedSourceEntity(
-            id = "cracked",
-            name = "Cracked",
-            publisher = "Cracked",
-            feedUrl = "https://www.cracked.com/feeds/articles?limit=35&content_type%5b%5d=article&content_type%5b%5d=blog&content_type%5b%5d=personalexperience&content_type%5b%5d=photoshop&content_type%5b%5d=video&content_type%5b%5d=imageset&content_type%5b%5d=quickfix&full=false",
-            language = "en",
-            categoryHint = "Comedy & Curiosities",
-            enabled = true
-        ),
-    ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time") }
+
+    ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time", "aquarium_coop", "skinnytaste", "cnet", "cracked") }
 }
