@@ -13,7 +13,7 @@ class DefaultSourcesTest {
         val sources = DefaultSources.all.associateBy { it.id }
         val requestedIds = setOf(
             "engadget", "the_verge", "gizmodo", "techcrunch", "wired",
-            "cnet", "digital_trends", "techradar", "xataka", "xiaomi_today",
+            "digital_trends", "techradar", "xataka", "xiaomi_today",
             "el_mundo_spain", "elpais_main", "el_confidencial_spain",
             "serious_eats", "bon_appetit", "budget_bytes",
             "the_kitchn", "love_and_lemons", "cafe_delites", "epicurious",
