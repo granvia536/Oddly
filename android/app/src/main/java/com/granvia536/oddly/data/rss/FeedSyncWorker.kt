@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.granvia536.oddly.OddlyApplication
+import com.granvia536.oddly.data.ai.FastArticleProcessor
 import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
@@ -28,8 +29,6 @@ class FeedSyncWorker(
 
         return try {
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
-                // Begin local curation as soon as the first publisher contributes
-                // readable stories; do not wait for the full feed collection.
                 var curationStarted = false
                 container.feedCollector.syncAllEnabledFeeds {
                     if (!curationStarted) {
@@ -37,68 +36,61 @@ class FeedSyncWorker(
                         enqueueCurationContinuation(applicationContext)
                     }
                 }
-                // Download publisher-supplied RSS images independently of Gemma.
                 container.commonsImageRepository.downloadPublisherRssImages(limit = 32)
                 enqueueCurationContinuation(applicationContext)
                 return Result.success()
             }
 
             if (!GEMMA_ENABLED) {
-                // Performance-test mode: do not verify, initialise, or invoke the Gemma model.
-                // Make RSS stories eligible for the existing image pipeline using their headlines.
+                // No model verification, loading, or inference. Apply local rules and
+                // generate image keywords from RSS text in a small batch.
                 val articleDao = container.database.articleDao()
-                val promoted = articleDao.markPendingReadyWithoutAi(System.currentTimeMillis())
+                val processor = FastArticleProcessor(
+                    articleDao = articleDao,
+                    preferenceWeightDao = container.database.preferenceWeightDao(),
+                    preferences = container.preferences,
+                    monitor = container.developerMonitor
+                )
+                val processed = processor.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
+                val pendingAi = articleDao.countUnprocessedArticles()
                 container.developerMonitor.updateQueues(
-                    articleDao.countUnprocessedArticles(),
+                    pendingAi,
                     articleDao.countArticlesNeedingImages()
                 )
-                Log.i(TAG, "gemma_disabled promoted=$promoted")
-            } else {
-            // Curate first. Image search uses AI-generated subject keywords and must
-            // not delay classification or the availability of already-curated stories.
-            val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
-            val pendingAiBeforeAnalysis = container.database.articleDao().countUnprocessedArticles()
-            val pendingImagesBeforeAnalysis = container.database.articleDao().countArticlesNeedingImages()
-            container.developerMonitor.updateQueues(pendingAiBeforeAnalysis, pendingImagesBeforeAnalysis)
-            val hasPendingBeforeAnalysis = pendingAiBeforeAnalysis > 0
-
-            if (!modelReady && hasPendingBeforeAnalysis &&
-                container.modelDownloadManager.isModelFilePresent()
-            ) {
-                return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) {
-                    Result.retry()
-                } else {
-                    Result.failure()
-                }
-            }
-
-            if (modelReady) {
-                val analysisStarted = System.currentTimeMillis()
-                val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
-                Log.i(TAG, "curation_batch processed=$processed max=$ARTICLES_PER_WORKER durationMs=${System.currentTimeMillis() - analysisStarted}")
-                val pendingAiAfterAnalysis = container.database.articleDao().countUnprocessedArticles()
-                val hasMore = pendingAiAfterAnalysis > 0
-                container.developerMonitor.updateQueues(
-                    pendingAiAfterAnalysis,
-                    container.database.articleDao().countArticlesNeedingImages()
-                )
-
-                if (hasMore && processed > 0) {
+                Log.i(TAG, "fast_curation processed=$processed pending=$pendingAi")
+                if (pendingAi > 0 && processed > 0) {
                     enqueueCurationContinuation(applicationContext)
-                } else if (hasMore && processed == 0) {
-                    return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) {
-                        Result.retry()
-                    } else {
-                        Result.failure()
+                }
+            } else {
+                val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
+                val pendingAiBeforeAnalysis = container.database.articleDao().countUnprocessedArticles()
+                val pendingImagesBeforeAnalysis = container.database.articleDao().countArticlesNeedingImages()
+                container.developerMonitor.updateQueues(pendingAiBeforeAnalysis, pendingImagesBeforeAnalysis)
+                val hasPendingBeforeAnalysis = pendingAiBeforeAnalysis > 0
+
+                if (!modelReady && hasPendingBeforeAnalysis &&
+                    container.modelDownloadManager.isModelFilePresent()
+                ) {
+                    return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) Result.retry() else Result.failure()
+                }
+
+                if (modelReady) {
+                    val analysisStarted = System.currentTimeMillis()
+                    val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
+                    Log.i(TAG, "curation_batch processed=$processed max=$ARTICLES_PER_WORKER durationMs=${System.currentTimeMillis() - analysisStarted}")
+                    val pendingAiAfterAnalysis = container.database.articleDao().countUnprocessedArticles()
+                    container.developerMonitor.updateQueues(
+                        pendingAiAfterAnalysis,
+                        container.database.articleDao().countArticlesNeedingImages()
+                    )
+                    if (pendingAiAfterAnalysis > 0 && processed > 0) {
+                        enqueueCurationContinuation(applicationContext)
+                    } else if (pendingAiAfterAnalysis > 0 && processed == 0) {
+                        return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) Result.retry() else Result.failure()
                     }
                 }
             }
 
-
-            }
-
-            // Only search images for articles already approved by local AI.
-            // Articles without an image remain out of Discover until an image is found.
             val imageBatchStarted = System.currentTimeMillis()
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
             Log.i(TAG, "image_batch downloaded=$imagesAdded limit=$IMAGES_PER_WORKER durationMs=${System.currentTimeMillis() - imageBatchStarted}")
@@ -124,7 +116,7 @@ class FeedSyncWorker(
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
         private const val CURATION_WORK_NAME = "oddly_local_curation"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
-        private const val ARTICLES_PER_WORKER = 16
+        private const val ARTICLES_PER_WORKER = 40
         private const val IMAGES_PER_WORKER = 8
         private const val MAX_ZERO_PROGRESS_RETRIES = 3
         private const val TAG = "OddlyWorker"
@@ -135,50 +127,32 @@ class FeedSyncWorker(
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .setRequiresBatteryNotLow(true)
                 .build()
-
-            val request = PeriodicWorkRequestBuilder<FeedSyncWorker>(
-                safeHours,
-                TimeUnit.HOURS
-            )
+            val request = PeriodicWorkRequestBuilder<FeedSyncWorker>(safeHours, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
-
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                request
+                PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request
             )
         }
 
         /** Start feed collection immediately when the network is available. */
         fun enqueueNow(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-            val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
-                .setConstraints(constraints)
-                .build()
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            val request = OneTimeWorkRequestBuilder<FeedSyncWorker>().setConstraints(constraints).build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                IMMEDIATE_WORK_NAME,
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
-                request
+                IMMEDIATE_WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request
             )
             enqueueCurationOnly(context)
         }
 
         /** Continue local curation without downloading the feeds again. */
         fun enqueueCurationOnly(context: Context) {
-            // Do not impose a battery-not-low restriction on work requested while
-            // the user is actively waiting for stories to appear.
-            val constraints = Constraints.Builder().build()
             val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
                 .setInputData(workDataOf(INPUT_SKIP_FEED_SYNC to true))
-                .setConstraints(constraints)
+                .setConstraints(Constraints.Builder().build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                CURATION_WORK_NAME,
-                ExistingWorkPolicy.APPEND_OR_REPLACE,
-                request
+                CURATION_WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request
             )
         }
 
