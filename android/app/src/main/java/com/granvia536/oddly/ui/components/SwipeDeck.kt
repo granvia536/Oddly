@@ -177,6 +177,7 @@ fun SwipeDeck(
         )
     ) { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
+    val shuffleScope = rememberCoroutineScope()
 
     // Keep the existing reel in place. Newly curated stories are appended after
     // the current last story instead of jumping to the top when Room re-sorts.
@@ -266,13 +267,37 @@ fun SwipeDeck(
         ) {
             Text(if (visibleDeck.isEmpty()) "No stories available right now" else "${visibleDeck.size} stories",
                 color = Color.White.copy(alpha = 0.9f), fontSize = 10.sp)
-            IconButton(onClick = onSyncFeeds) {
-                Icon(
-                    imageVector = Icons.Filled.Refresh,
-                    contentDescription = "Refresh feeds",
-                    tint = Color.White,
-                    modifier = Modifier.size(10.dp).rotate(if (isSyncingFeeds) refreshRotation else 0f)
-                )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        val currentOrder = articleIdsInFeedOrder.toList()
+                        val shuffledOrder = currentOrder.shuffled().toMutableList()
+                        if (shuffledOrder.size > 1 && shuffledOrder == currentOrder) {
+                            val first = shuffledOrder[0]
+                            shuffledOrder[0] = shuffledOrder[1]
+                            shuffledOrder[1] = first
+                        }
+                        articleIdsInFeedOrder.clear()
+                        articleIdsInFeedOrder.addAll(shuffledOrder)
+                        refreshRequestedAtEnd = false
+                        shuffleScope.launch {
+                            if (shuffledOrder.isNotEmpty()) listState.scrollToItem(0)
+                        }
+                    }
+                ) {
+                    Text("🍀", fontSize = 19.sp)
+                }
+                IconButton(onClick = onSyncFeeds) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = "Refresh feeds",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp).rotate(if (isSyncingFeeds) refreshRotation else 0f)
+                    )
+                }
             }
         }
         if (visibleDeck.isEmpty()) {
