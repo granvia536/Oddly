@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Temporary performance-test build: local Gemma inference is disabled. */
+/** AI inference is disabled; article curation uses deterministic local Kotlin rules. */
 const val GEMMA_ENABLED = false
 
 val DEFAULT_STRICT_BLOCK_KEYWORDS = listOf(
