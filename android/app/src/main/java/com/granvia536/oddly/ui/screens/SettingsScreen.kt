@@ -103,7 +103,7 @@ fun SettingsScreen(
             Column {
                 Text("Settings", style = MaterialTheme.typography.displaySmall)
                 Text(
-                    text = "Local AI engine, content filters & privacy controls",
+                    text = "Local curation, content filters & privacy controls",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -531,7 +531,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes and Room database stay exclusively on your phone. Gemma inference is disabled in this test build.",
+                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes and Room database stay exclusively on your phone. Article filtering and keyword extraction use offline Kotlin rules. No AI model is run.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
