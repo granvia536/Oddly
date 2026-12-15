@@ -60,7 +60,7 @@ class FeedSyncWorker(
                 articleDao.countArticlesNeedingImages()
             )
             Log.i(TAG, "rule_curation processed=$processed pending=$pendingAi")
-            val shouldContinueCuration = pendingAi > 0 && processed > 0
+            var shouldContinueCuration = pendingAi > 0 && processed > 0
 
             val imageBatchStarted = System.currentTimeMillis()
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
