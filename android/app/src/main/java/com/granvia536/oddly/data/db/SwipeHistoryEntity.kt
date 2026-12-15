@@ -1,5 +1,6 @@
 package com.granvia536.oddly.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,5 +22,6 @@ data class SwipeHistoryEntity(
     val humourType: String,
     val action: Int,
     val previousSwipeState: Int,
-    val timestampEpochMs: Long
+    val timestampEpochMs: Long,
+    @ColumnInfo(defaultValue = "''") val keywordsCsv: String = ""
 )

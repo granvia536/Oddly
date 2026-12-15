@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.OddlyDatabase
+import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.domain.learning.PreferenceEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -135,6 +136,33 @@ class OddlyDatabaseAndLearningTest {
         val saved = db.articleDao().observeSavedArticles().first()
         assertEquals(1, saved.size)
         assertEquals("s1", saved.first().id)
+    }
+
+    @Test
+    fun dislikedArticleTeachesKeywordWeightsAndUndoReversesThem() = runTest {
+        val article = sampleArticle(
+            "reef-1",
+            "Rare coral reef fish",
+            "Animals",
+            "Intriguing",
+            "None"
+        ).copy(keywordsCsv = "coral reef,marine life,fish")
+
+        db.articleDao().insertIgnore(listOf(article))
+        engine.recordSwipe(article, liked = false, nowMs = 1_765_410_000_000L)
+
+        val learned = db.preferenceWeightDao().getAll()
+            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
+        assertEquals(3, learned.size)
+        assertTrue(learned.all { it.weight < 0f && it.negativeCount == 1 })
+
+        val history = db.swipeHistoryDao().getAllForBackup().single()
+        assertEquals("coral reef,marine life,fish", history.keywordsCsv)
+
+        engine.undoLastSwipe()
+        val afterUndo = db.preferenceWeightDao().getAll()
+            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
+        assertTrue(afterUndo.all { it.weight == 0f && it.negativeCount == 0 })
     }
 
     @Test

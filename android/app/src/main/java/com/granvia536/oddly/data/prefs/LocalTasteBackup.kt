@@ -74,6 +74,7 @@ class LocalTasteBackup(
                 .put("articleTitle", item.articleTitle)
                 .put("subject", item.subject)
                 .put("subcategoriesCsv", item.subcategoriesCsv)
+                .put("keywordsCsv", item.keywordsCsv)
                 .put("tone", item.tone)
                 .put("humourType", item.humourType)
                 .put("action", item.action)
@@ -151,7 +152,8 @@ class LocalTasteBackup(
                 humourType = item.getString("humourType"),
                 action = item.getInt("action"),
                 previousSwipeState = item.getInt("previousSwipeState"),
-                timestampEpochMs = item.getLong("timestampEpochMs")
+                timestampEpochMs = item.getLong("timestampEpochMs"),
+                keywordsCsv = item.optString("keywordsCsv", "")
             )
         }
 

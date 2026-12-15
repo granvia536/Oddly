@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -76,6 +77,7 @@ fun SettingsScreen(
         finance: Boolean,
         customKeywords: String
     ) -> Unit,
+    onUpdateStrictKeywords: (String) -> Unit,
     onReanalyzeAll: () -> Unit,
     onStartModelDownload: (url: String, token: String) -> Unit,
     onCancelModelDownload: () -> Unit,
@@ -87,9 +89,10 @@ fun SettingsScreen(
     onLoadTasteBackup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var customKeywordsDraft by remember(settings.customBlockedKeywords) {
-        mutableStateOf(settings.customBlockedKeywords)
+    var strictKeywordsDraft by remember(settings.customBlockedKeywords) {
+        mutableStateOf(settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() })
     }
+    var newStrictKeyword by remember { mutableStateOf("") }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -100,7 +103,7 @@ fun SettingsScreen(
             Column {
                 Text("Settings", style = MaterialTheme.typography.displaySmall)
                 Text(
-                    text = "Local AI engine, content filters & privacy controls",
+                    text = "Local curation, content filters & privacy controls",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -242,7 +245,7 @@ fun SettingsScreen(
                 ) {
                     Text("Strict Content Exclusions", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        text = "This test build bypasses Gemma, so these exclusion settings are not applied to incoming stories. (${stats.excludedCount} previously filtered)",
+                        text = "Local Kotlin rules run without Gemma. They check new stories against these filters before they enter the feed. (${stats.excludedCount} previously filtered)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -254,7 +257,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 it, settings.excludeWarsAndTerrorism,
                                 settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -265,7 +268,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, it,
                                 settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -276,7 +279,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
                                 it, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -287,7 +290,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
                                 settings.excludeDisastersAndTragedies, it,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -298,29 +301,90 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
                                 settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                it, customKeywordsDraft
+                                it, settings.customBlockedKeywords
                             )
                         }
                     )
 
-                    OutlinedTextField(
-                        value = customKeywordsDraft,
-                        onValueChange = {
-                            customKeywordsDraft = it
-                            onUpdateExclusions(
-                                settings.excludePoliticsAndElections,
-                                settings.excludeWarsAndTerrorism,
-                                settings.excludeDisastersAndTragedies,
-                                settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance,
-                                it
-                            )
-                        },
-                        label = { Text("Custom Blocked Topics (comma-separated)") },
-                        placeholder = { Text("e.g., celebrity gossip, crypto") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        "Blocked words and phrases",
+                        style = MaterialTheme.typography.titleMedium
                     )
+                    Text(
+                        "Each item is checked against story headlines and RSS descriptions. Edit an entry and press Update, or remove it. Changes are saved on this phone.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    strictKeywordsDraft.forEachIndexed { index, keyword ->
+                        var editedKeyword by remember(keyword) { mutableStateOf(keyword) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = editedKeyword,
+                                onValueChange = { editedKeyword = it },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val updated = strictKeywordsDraft.toMutableList()
+                                        val cleaned = editedKeyword.trim()
+                                        if (cleaned.isNotBlank()) {
+                                            updated[index] = cleaned
+                                            val unique = updated.distinctBy { it.lowercase() }
+                                            strictKeywordsDraft = unique
+                                            onUpdateStrictKeywords(unique.joinToString(","))
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Update")
+                                }
+                                IconButton(
+                                    onClick = {
+                                        val updated = strictKeywordsDraft.toMutableList().also { it.removeAt(index) }
+                                        strictKeywordsDraft = updated
+                                        onUpdateStrictKeywords(updated.joinToString(","))
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Remove strict filter")
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = newStrictKeyword,
+                            onValueChange = { newStrictKeyword = it },
+                            label = { Text("Add a blocked word or phrase") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val cleaned = newStrictKeyword.trim()
+                                if (cleaned.isNotBlank() && strictKeywordsDraft.none { it.equals(cleaned, true) }) {
+                                    val updated = strictKeywordsDraft + cleaned
+                                    strictKeywordsDraft = updated
+                                    onUpdateStrictKeywords(updated.joinToString(","))
+                                    newStrictKeyword = ""
+                                }
+                            },
+                            enabled = newStrictKeyword.isNotBlank()
+                        ) {
+                            Text("Add")
+                        }
+                    }
 
                     OutlinedButton(
                         onClick = onReanalyzeAll,
@@ -389,9 +453,9 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Dark mode for articles", style = MaterialTheme.typography.bodyLarge)
+                            Text("Dark article reader", style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                "Invert article pages for a dark reading background.",
+                                "Off: white page with black text. On: dark page with white text.",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -467,7 +531,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                         Text(
-                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes and Room database stay exclusively on your phone. Gemma inference is disabled in this test build.",
+                            "No accounts, no Firebase, no cloud AI, and no analytics SDKs. Your swipes and Room database stay exclusively on your phone. Article filtering and keyword extraction use offline Kotlin rules. No AI model is run.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )

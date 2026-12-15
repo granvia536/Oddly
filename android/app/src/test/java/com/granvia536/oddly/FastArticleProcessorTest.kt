@@ -1,5 +1,6 @@
 package com.granvia536.oddly
 
+import com.granvia536.oddly.data.ai.ArticleKeywordExtractor
 import com.granvia536.oddly.data.ai.FastArticleProcessor
 import com.granvia536.oddly.data.ai.ImageKeywordGenerator
 import com.granvia536.oddly.data.prefs.OddlySettings
@@ -30,6 +31,40 @@ class FastArticleProcessorTest {
     }
 
     @Test
+    fun dictionaryRecognisesPhrasesAndRelatedTermsWithoutAi() {
+        val keywords = ArticleKeywordExtractor.extract(
+            "Rare angelfish discovered around coral reefs",
+            "Marine biologists found unusual fish living in the deep sea."
+        )
+
+        assertTrue(keywords.contains("coral reef"))
+        assertTrue(keywords.contains("marine life"))
+        assertTrue(keywords.contains("fish"))
+        assertTrue(keywords.contains("deep sea"))
+        assertFalse(keywords.contains("discovered"))
+        assertFalse(keywords.contains("around"))
+    }
+
+    @Test
+    fun dictionaryNormalisesSpanishAndCatalanAliases() {
+        val spanish = ArticleKeywordExtractor.extract(
+            "Tiburones y tortugas marinas en arrecifes de coral",
+            ""
+        )
+        val catalan = ArticleKeywordExtractor.extract(
+            "Peixos i taurons observen esculls de coral",
+            ""
+        )
+
+        assertTrue(spanish.contains("shark"))
+        assertTrue(spanish.contains("sea turtle"))
+        assertTrue(spanish.contains("coral reef"))
+        assertTrue(catalan.contains("fish"))
+        assertTrue(catalan.contains("shark"))
+        assertTrue(catalan.contains("coral reef"))
+    }
+
+    @Test
     fun emptyDescriptionStillProducesUsefulHeadlineKeywords() {
         val keywords = ImageKeywordGenerator.generate(
             "Tiny glass frog with transparent skin",
@@ -55,11 +90,11 @@ class FastArticleProcessorTest {
             defaults.copy(customBlockedKeywords = "deep-sea creatures")
         )
         assertNotNull(custom)
-        assertTrue(custom!!.contains("Blocked keyword"))
+        assertTrue(custom!!.contains("Strict exclusion"))
     }
 
     @Test
-    fun permanentStrictTopicsAreAlwaysExcludedIncludingAccentedVariants() {
+    fun defaultStrictTopicsIncludeOriginalAndNewRequestedTerms() {
         val blockedStories = listOf(
             "Trump announces a new policy",
             "Barça reveals its new stadium plans",
@@ -67,7 +102,11 @@ class FastArticleProcessorTest {
             "Football fans visit a historic ground",
             "A pádel court opens in the city",
             "Fútbol femenino attracts record attendance",
-            "Puigdemont gives an interview"
+            "Puigdemont gives an interview",
+            "Elon Musk launches a new project",
+            "Los futbolistas celebran la victoria",
+            "El baloncesto vuelve a la ciudad",
+            "Ada Colau anuncia una iniciativa"
         )
         blockedStories.forEach { headline ->
             assertNotNull("Must strictly exclude: $headline", FastArticleProcessor.findExclusionReason(headline, OddlySettings()))
@@ -75,13 +114,16 @@ class FastArticleProcessorTest {
     }
 
     @Test
-    fun permanentStrictTopicsCannotBeDisabledByCustomSettings() {
-        val settings = OddlySettings(
+    fun strictTopicsCanBeEditedOrRemovedFromSettings() {
+        val removed = OddlySettings(
             customBlockedKeywords = "",
             excludePoliticsAndElections = false
         )
-        assertNotNull(FastArticleProcessor.findExclusionReason("Trump speaks today", settings))
-        assertNotNull(FastArticleProcessor.findExclusionReason("Puigdemont speaks today", settings))
+        assertNull(FastArticleProcessor.findExclusionReason("Elon Musk launches a new project", removed))
+
+        val edited = removed.copy(customBlockedKeywords = "space tourism")
+        assertNotNull(FastArticleProcessor.findExclusionReason("Space tourism takes off", edited))
+        assertNull(FastArticleProcessor.findExclusionReason("Elon Musk launches a new project", edited))
     }
 
     @Test

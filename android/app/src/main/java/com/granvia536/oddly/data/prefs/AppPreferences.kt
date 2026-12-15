@@ -6,8 +6,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Temporary performance-test build: local Gemma inference is disabled. */
+/** AI inference is disabled; article curation uses deterministic local Kotlin rules. */
 const val GEMMA_ENABLED = false
+
+val DEFAULT_STRICT_BLOCK_KEYWORDS = listOf(
+    "trump", "barca", "soccer", "football", "padel", "futbol", "puigdemont",
+    "elon musk", "futbolistas", "baloncesto", "ada colau"
+)
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
@@ -36,7 +41,7 @@ data class OddlySettings(
     val excludeDisastersAndTragedies: Boolean = true,
     val excludeSeriousCrime: Boolean = true,
     val excludeRoutineFinance: Boolean = true,
-    val customBlockedKeywords: String = "",
+    val customBlockedKeywords: String = DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(","),
     val explorationRate: Float = 0.18f,
     val backendPreference: AiBackendPreference = AiBackendPreference.AUTO_CPU_FIRST,
     val modelDownloadUrl: String = DEFAULT_MODEL_URL,
@@ -88,6 +93,15 @@ class AppPreferences(context: Context) {
             )
         }.getOrDefault(AiBackendPreference.AUTO_CPU_FIRST)
 
+        val strictKeywords = if (prefs.contains("strict_blocked_v2")) {
+            prefs.getString("strict_blocked_v2", "") ?: ""
+        } else {
+            (DEFAULT_STRICT_BLOCK_KEYWORDS +
+                (prefs.getString("custom_blocked", "") ?: "").split(",").map { it.trim() }.filter { it.isNotBlank() })
+                .distinctBy { it.lowercase() }
+                .joinToString(",")
+        }
+
         return OddlySettings(
             themeMode = theme,
             languageFilter = lang,
@@ -97,7 +111,7 @@ class AppPreferences(context: Context) {
             excludeDisastersAndTragedies = prefs.getBoolean("excl_disasters", true),
             excludeSeriousCrime = prefs.getBoolean("excl_crime", true),
             excludeRoutineFinance = prefs.getBoolean("excl_finance", true),
-            customBlockedKeywords = prefs.getString("custom_blocked", "") ?: "",
+            customBlockedKeywords = strictKeywords,
             explorationRate = prefs.getFloat("exploration_rate", 0.18f),
             backendPreference = backend,
             modelDownloadUrl = prefs.getString("model_url", OddlySettings.DEFAULT_MODEL_URL)
@@ -123,6 +137,7 @@ class AppPreferences(context: Context) {
             .putBoolean("excl_crime", next.excludeSeriousCrime)
             .putBoolean("excl_finance", next.excludeRoutineFinance)
             .putString("custom_blocked", next.customBlockedKeywords)
+            .putString("strict_blocked_v2", next.customBlockedKeywords)
             .putFloat("exploration_rate", next.explorationRate)
             .putString("backend_pref", next.backendPreference.name)
             .putString("model_url", next.modelDownloadUrl.ifBlank { OddlySettings.DEFAULT_MODEL_URL })

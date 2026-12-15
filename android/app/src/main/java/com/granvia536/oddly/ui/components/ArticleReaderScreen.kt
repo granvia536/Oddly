@@ -37,6 +37,7 @@ import kotlinx.coroutines.CancellationException
 @Composable
 fun ArticleReaderScreen(
     article: ArticleEntity,
+    darkMode: Boolean,
     onDismiss: () -> Unit,
     onLoadArticleText: suspend (String) -> String
 ) {
@@ -59,6 +60,11 @@ fun ArticleReaderScreen(
         }
     }
 
+    val pageColor = if (darkMode) Color(0xFF121212) else Color.White
+    val titleColor = if (darkMode) Color.White else Color(0xFF171717)
+    val bodyColor = if (darkMode) Color(0xFFE0E0E0) else Color(0xFF252525)
+    val mutedColor = if (darkMode) Color(0xFFBDBDBD) else Color(0xFF555555)
+
     BackHandler(onBack = onDismiss)
 
     Dialog(
@@ -71,7 +77,7 @@ fun ArticleReaderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(pageColor)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -84,14 +90,14 @@ fun ArticleReaderScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color(0xFF202020)
+                        tint = titleColor
                     )
                 }
             }
 
             Text(
                 text = article.title,
-                color = Color(0xFF171717),
+                color = titleColor,
                 fontSize = 27.sp,
                 lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold
@@ -102,19 +108,19 @@ fun ArticleReaderScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = Color(0xFF55534A))
+                    CircularProgressIndicator(color = titleColor)
                 }
 
                 articleText != null -> Text(
                     text = articleText.orEmpty(),
-                    color = Color(0xFF252525),
+                    color = bodyColor,
                     fontSize = 17.sp,
                     lineHeight = 28.sp
                 )
 
                 else -> Text(
                     text = loadError ?: "The full article text is not available.",
-                    color = Color(0xFF555555),
+                    color = mutedColor,
                     fontSize = 16.sp,
                     lineHeight = 25.sp
                 )

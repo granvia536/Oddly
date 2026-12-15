@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PreferenceWeightEntity::class,
         FeedSourceEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class OddlyDatabase : RoomDatabase() {
@@ -33,6 +33,15 @@ abstract class OddlyDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN keywordsCsv TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE swipe_history ADD COLUMN keywordsCsv TEXT NOT NULL DEFAULT ''")
+                // Re-run existing stories once so their keywords are populated by the new extractor.
+                db.execSQL("UPDATE articles SET aiProcessed = 0, aiExcluded = 0, aiExclusionReason = NULL")
+            }
+        }
+
         private const val DB_NAME = "oddly_local.db"
 
         fun build(context: Context): OddlyDatabase =
@@ -41,7 +50,7 @@ abstract class OddlyDatabase : RoomDatabase() {
                 OddlyDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

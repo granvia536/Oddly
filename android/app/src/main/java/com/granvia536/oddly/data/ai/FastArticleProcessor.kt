@@ -32,6 +32,7 @@ class FastArticleProcessor(
             val started = System.currentTimeMillis()
             monitor.start("Rule-based article processing", article.title)
             val text = "${article.title} ${article.description}"
+            val extractedKeywords = ArticleKeywordExtractor.extract(article.title, article.description)
             val exclusion = findExclusionReason(text, settings)
             if (exclusion != null) {
                 articleDao.update(article.copy(
@@ -40,7 +41,8 @@ class FastArticleProcessor(
                     aiExcluded = true,
                     aiExclusionReason = exclusion,
                     aiSimilaritySummary = "Excluded by local content rules",
-                    aiConfidence = 1f
+                    aiConfidence = 1f,
+                    keywordsCsv = extractedKeywords.joinToString(",")
                 ))
             } else {
                 val topics = (listOfNotNull(article.aiMainSubject?.takeIf { it.isNotBlank() }) +
@@ -60,10 +62,13 @@ class FastArticleProcessor(
                 val subcategories = (topics.filterNot { it.equals(primary, true) } + matchedTasteLabels)
                     .distinct().take(3)
 
-                // Only generate search terms when there is no publisher-supplied image.
+                // Extract and save keywords for every story, including stories that already
+                // have a publisher image. They are also used by the local taste engine.
                 val imageTerms = if (article.imageUrl.isNullOrBlank()) {
-                    ImageKeywordGenerator.generate(article.title, article.description)
-                } else article.imageSearchTerms
+                    extractedKeywords.take(8).joinToString(" ").take(120)
+                } else article.imageSearchTerms.ifBlank {
+                    extractedKeywords.take(8).joinToString(" ").take(120)
+                }
 
                 articleDao.update(article.copy(
                     aiProcessed = true,
@@ -80,7 +85,8 @@ class FastArticleProcessor(
                         "Topic matches learned interests: ${matchedTasteLabels.joinToString(", ")}"
                     } else "Classified from headline and RSS summary",
                     aiConfidence = if (topics.isEmpty()) 0.25f else 0.55f,
-                    imageSearchTerms = imageTerms
+                    imageSearchTerms = imageTerms,
+                    keywordsCsv = extractedKeywords.joinToString(",")
                 ))
             }
             processed++
@@ -116,11 +122,6 @@ class FastArticleProcessor(
             "Culture" to listOf("art", "arte", "artista", "artist", "museum", "museo", "museu", "music", "musica", "música", "film", "pelicula", "película", "pel·lícula", "book", "libro", "llibre", "literature", "literatura", "festival", "tradition", "tradicion", "tradición", "tradicio", "tradició", "culture", "cultura")
         )
 
-        // These exclusions are permanent and cannot be disabled in Settings.
-        private val PERMANENT_STRICT_BLOCK_TERMS = listOf(
-            "trump", "barca", "soccer", "football", "padel", "futbol", "puigdemont"
-        )
-
         private val POLITICAL_TERMS = listOf(
             "politics", "political", "election", "elections", "electoral", "referendum", "parliament",
             "politician", "politicians", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe", "gobierno", "presidente del gobierno", "president del govern", "ministro", "ministra", "ministerio", "parlamento", "partido politico", "partido político", "campana electoral", "campaña electoral", "alcalde", "alcaldesa", "govern", "conseller", "consellera", "parlament", "eleccions municipals",
@@ -147,8 +148,6 @@ class FastArticleProcessor(
 
         fun findExclusionReason(text: String, settings: OddlySettings): String? {
             val normalized = normalize(text)
-            PERMANENT_STRICT_BLOCK_TERMS.firstOrNull { containsNormalized(normalized, normalize(it)) }
-                ?.let { return "Permanent strict exclusion: $it" }
             fun match(terms: List<String>) = terms.firstOrNull {
                 containsNormalized(normalized, normalize(it))
             }
@@ -157,9 +156,9 @@ class FastArticleProcessor(
             if (settings.excludeDisastersAndTragedies) match(DISASTER_TERMS)?.let { return "Disaster/tragedy: $it" }
             if (settings.excludeSeriousCrime) match(CRIME_TERMS)?.let { return "Serious crime: $it" }
             if (settings.excludeRoutineFinance) match(FINANCE_TERMS)?.let { return "Routine finance: $it" }
-            val custom = settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            custom.firstOrNull { containsNormalized(normalized, normalize(it)) }
-                ?.let { return "Blocked keyword: $it" }
+            val strictTerms = settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            strictTerms.firstOrNull { containsNormalized(normalized, normalize(it)) }
+                ?.let { return "Strict exclusion: $it" }
             return null
         }
 
@@ -181,39 +180,153 @@ class FastArticleProcessor(
     }
 }
 
-/** Extracts concise image-search terms from the title and RSS description. */
-object ImageKeywordGenerator {
-    fun generate(title: String, description: String): String {
-        val selected = linkedSetOf<String>()
-        usefulWords(title).forEach { if (selected.size < 5) selected += it }
-        usefulWords(description).forEach { if (selected.size < 6) selected += it }
-        return if (selected.isEmpty()) title.trim().take(100) else selected.joinToString(" ").take(120)
-    }
+/**
+ * Offline headline/description keyword extraction.
+ *
+ * Phrase concepts are checked before individual words so that synonyms and
+ * multi-word subjects resolve to stable labels (for example, "coral reefs"
+ * and "esculls de coral" both become "coral reef").
+ */
+object ArticleKeywordExtractor {
+    private data class Concept(
+        val label: String,
+        val aliases: List<String>,
+        val related: List<String> = emptyList()
+    )
 
-    private fun usefulWords(value: String): List<String> =
-        Regex("[\\p{L}\\p{N}]{3,}").findAll(value)
-            .map { it.value }
-            .filterNot { word ->
-                val normalized = Normalizer.normalize(word.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-                    .replace(Regex("\\p{Mn}+"), "")
-                normalized in STOP_WORDS || normalized in GENERIC_WORDS || normalized.all(Char::isDigit)
-            }
-            .distinctBy { it.lowercase(Locale.ROOT) }
-            .toList()
+    private val concepts = listOf(
+        Concept("coral reef", listOf("coral reef", "coral reefs", "reef", "reefs", "arrecife", "arrecifes", "escull", "esculls"), listOf("marine life", "ocean")),
+        Concept("marine life", listOf("marine life", "sea life", "ocean life", "vida marina", "vida marinha", "vida marina", "vida marina"), listOf("ocean", "wildlife")),
+        Concept("fish", listOf("fish", "fishes", "peix", "peixos", "pez", "peces"), listOf("marine life")),
+        Concept("shark", listOf("shark", "sharks", "tiburon", "tiburones", "tauró", "taurons"), listOf("marine life")),
+        Concept("whale", listOf("whale", "whales", "ballena", "ballenas", "balena", "balenes"), listOf("marine life")),
+        Concept("dolphin", listOf("dolphin", "dolphins", "delfin", "delfines", "dofí", "dofins"), listOf("marine life")),
+        Concept("octopus", listOf("octopus", "octopuses", "pulpo", "pulpos", "pop", "pops"), listOf("marine life")),
+        Concept("sea turtle", listOf("sea turtle", "sea turtles", "marine turtle", "marine turtles", "tortuga marina", "tortugas marinas"), listOf("marine life")),
+        Concept("lobster", listOf("lobster", "lobsters", "langosta", "langostas", "llagosta", "llagostes"), listOf("marine life")),
+        Concept("crustacean", listOf("crustacean", "crustaceans", "crustaceo", "crustaceos", "crustaci", "crustacis"), listOf("marine life")),
+        Concept("jellyfish", listOf("jellyfish", "medusa", "medusas"), listOf("marine life")),
+        Concept("deep sea", listOf("deep sea", "deep-sea", "ocean depths", "fondo marino", "fondos marinos", "mar profundo"), listOf("ocean", "marine life")),
+        Concept("ocean", listOf("ocean", "oceans", "sea", "seas", "oceano", "oceanos", "oceà", "oceans", "mar", "mares"), listOf("marine life")),
+        Concept("bird", listOf("bird", "birds", "ave", "aves", "ocell", "ocells"), listOf("wildlife")),
+        Concept("insect", listOf("insect", "insects", "insecto", "insectos", "insecte", "insectes"), listOf("wildlife")),
+        Concept("mammal", listOf("mammal", "mammals", "mamifero", "mamiferos", "mamífer", "mamifers"), listOf("wildlife")),
+        Concept("reptile", listOf("reptile", "reptiles", "reptil", "reptiles"), listOf("wildlife")),
+        Concept("wildlife", listOf("wildlife", "fauna", "vida salvaje", "vida silvestre", "fauna salvaje"), listOf("nature")),
+        Concept("fossil", listOf("fossil", "fossils", "fosil", "fosiles", "fòssil", "fòssils"), listOf("palaeontology", "science")),
+        Concept("dinosaur", listOf("dinosaur", "dinosaurs", "dinosaurio", "dinosaurios", "dinosaure", "dinosaures"), listOf("fossil", "palaeontology")),
+        Concept("archaeology", listOf("archaeology", "archaeologist", "archaeologists", "arqueologia", "arqueólogo", "arqueóloga", "arqueologos", "arqueòleg", "arqueòloga"), listOf("history")),
+        Concept("ancient history", listOf("ancient history", "ancient rome", "ancient egypt", "historia antigua", "historia antiga"), listOf("history", "archaeology")),
+        Concept("space", listOf("outer space", "space", "espacio", "espai"), listOf("astronomy", "science")),
+        Concept("astronomy", listOf("astronomy", "astronomer", "astronomers", "astronomia", "astronomía"), listOf("space", "science")),
+        Concept("planet", listOf("planet", "planets", "planeta", "planetas", "planetes"), listOf("space")),
+        Concept("robotics", listOf("robotics", "robot", "robots", "robotica", "robótica", "robòtica"), listOf("technology")),
+        Concept("artificial intelligence", listOf("artificial intelligence", "machine learning", "inteligencia artificial", "intel·ligència artificial"), listOf("technology")),
+        Concept("technology", listOf("technology", "technologies", "tecnologia", "tecnología", "tecnologies"), listOf("science")),
+        Concept("architecture", listOf("architecture", "architect", "arquitectura", "arquitecto", "arquitecta", "arquitecte"), listOf("design")),
+        Concept("food", listOf("food", "cuisine", "comida", "alimento", "alimentos", "menjar", "gastronomia"), listOf("cooking")),
+        Concept("history", listOf("history", "historical", "historia", "història", "historic"), listOf("culture")),
+        Concept("art", listOf("art", "artist", "artists", "arte", "artista", "artistes"), listOf("culture")),
+        Concept("museum", listOf("museum", "museums", "museo", "museos", "museu", "museus"), listOf("culture")),
+        Concept("climate change", listOf("climate change", "global warming", "cambio climatico", "canvi climatic", "calentamiento global"), listOf("climate", "environment")),
+        Concept("environment", listOf("environment", "environmental", "medio ambiente", "medi ambient"), listOf("nature")),
+        Concept("plants", listOf("plant", "plants", "botany", "planta", "plantas", "plantes", "botanica", "botànica"), listOf("nature")),
+        Concept("geology", listOf("geology", "geologist", "geologists", "geologia", "geología", "geòleg"), listOf("science"))
+    )
 
-    private val STOP_WORDS = setOf(
+    private val conceptAliasWords = concepts
+        .flatMap { concept -> concept.aliases.flatMap { normalize(it).split(" ") } }
+        .toSet()
+
+    private val stopWords = setOf(
         "the", "and", "for", "with", "from", "that", "this", "about", "into", "how", "why",
         "what", "when", "where", "who", "new", "one", "two", "after", "before", "over",
         "under", "their", "they", "them", "his", "her", "has", "have", "was", "were", "are",
-        "but", "not", "its", "all", "can", "could", "would", "should", "will", "off", "near", "seen", "around", "una", "uno",
-        "unos", "unas", "para", "con", "desde", "sobre", "como", "que", "por", "del", "las",
-        "los", "este", "esta", "estos", "estas", "nuevo", "nueva", "tras", "entre", "mas",
-        "muy", "sus", "han", "fue", "son", "els", "les", "dels", "amb", "per"
+        "but", "not", "its", "all", "can", "could", "would", "should", "will", "off", "near",
+        "seen", "around", "una", "uno", "unos", "unas", "para", "con", "desde", "sobre",
+        "como", "que", "por", "del", "las", "los", "este", "esta", "estos", "estas", "nuevo",
+        "nueva", "tras", "entre", "mas", "muy", "sus", "han", "fue", "son", "els", "les",
+        "dels", "amb", "per", "el", "la", "un", "en", "de", "y", "o", "a", "al", "es",
+        "se", "su", "lo", "le", "les", "the", "its", "our", "their", "than", "then",
+        "says", "said", "say", "according", "report", "reports", "reported", "study",
+        "studies", "research", "researchers", "scientists", "scientist", "reveals",
+        "revealed", "finds", "found", "discovers", "discovered", "discovery", "newly",
+        "could", "may", "might", "would", "video", "watch", "photos", "photo",
+        "descubre", "descubren", "revela", "revelan", "hallan", "segun", "estudio",
+        "investigadores", "cientificos", "cientificas", "nuevo", "nueva", "asi", "hoy",
+        "aquest", "aquesta", "aquests", "aquestes", "amb", "per", "dels", "d'una"
     )
-    private val GENERIC_WORDS = setOf(
-        "discovered", "reveals", "revealed", "finds", "found", "study", "scientists", "researchers",
-        "might", "says", "said", "watch", "video", "explained", "unusual", "unique", "fascinating",
-        "interesting", "photographed", "photograph", "photographs", "descubre", "descubren", "revela",
-        "revelan", "hallan", "segun", "estudio", "investigadores", "cientificos"
-    )
+
+    fun extract(title: String, description: String, limit: Int = 12): List<String> {
+        val titleText = normalize(title)
+        val descriptionText = normalize(description)
+        val selected = linkedSetOf<String>()
+
+        fun addConcepts(source: String) {
+            concepts.forEach { concept ->
+                if (concept.aliases.any { containsPhrase(source, normalize(it)) }) {
+                    selected += concept.label
+                    concept.related.forEach { selected += it }
+                }
+            }
+        }
+
+        // Collect every dictionary concept from both fields before adding loose words.
+        // This prevents early headline filler terms pushing useful summary concepts out
+        // of the keyword limit.
+        addConcepts(titleText)
+        addConcepts(descriptionText)
+        addWords(title, selected)
+        addWords(description, selected)
+
+        // If a phrase was found in the summary, keep its canonical label; no AI is involved.
+        return selected.asSequence()
+            .map { normalize(it) }
+            .filter { it.length >= 3 && it !in stopWords }
+            .distinct()
+            .take(limit.coerceAtLeast(1))
+            .toList()
+    }
+
+    private fun addWords(source: String, output: MutableSet<String>) {
+        Regex("[\\p{L}\\p{N}]{3,}").findAll(normalize(source)).forEach { match ->
+            val word = match.value
+            if (word.length >= 3 && word !in stopWords && word !in conceptAliasWords &&
+                !word.all(Char::isDigit)
+            ) {
+                output += singularize(word)
+            }
+        }
+    }
+
+    private fun singularize(word: String): String {
+        if (word.length > 5 && word.endsWith("ies")) return word.dropLast(3) + "y"
+        if (word.length > 4 && word.endsWith("s") && !word.endsWith("ss") &&
+            word !in setOf("news", "species", "series", "analysis", "business")
+        ) return word.dropLast(1)
+        return word
+    }
+
+    private fun normalize(value: String): String {
+        val decomposed = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        return decomposed.replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+    }
+
+    private fun containsPhrase(text: String, phrase: String): Boolean {
+        if (phrase.isBlank()) return false
+        return Regex("(?<![\\p{L}\\p{N}])" + Regex.escape(phrase) + "(?![\\p{L}\\p{N}])")
+            .containsMatchIn(text)
+    }
+}
+
+/** Backwards-compatible image query generator, now using the same offline dictionary. */
+object ImageKeywordGenerator {
+    fun generate(title: String, description: String): String =
+        ArticleKeywordExtractor.extract(title, description, limit = 12)
+            .joinToString(" ")
+            .take(120)
+            .ifBlank { title.trim().take(100) }
 }

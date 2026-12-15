@@ -220,6 +220,7 @@ fun DiscoverScreen(
         val freshRanked = deck.firstOrNull { it.article.id == current.article.id } ?: current
         ArticleReaderScreen(
             article = freshRanked.article,
+            darkMode = settings.darkArticleReader,
             onDismiss = { selectedDetail = null },
             onLoadArticleText = onLoadArticleText
         )
