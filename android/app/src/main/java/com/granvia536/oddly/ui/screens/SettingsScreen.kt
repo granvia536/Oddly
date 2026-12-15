@@ -386,13 +386,18 @@ fun SettingsScreen(
                         }
                     }
 
+                    Text(
+                        "Rebuilds keywords and local classifications for every article already stored on this phone. Saved stories, downloaded images, likes, dislikes and learned preferences are kept. Processing runs in the background in batches.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     OutlinedButton(
                         onClick = onReanalyzeAll,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Outlined.Refresh, null, Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Re-apply Exclusion Rules Locally")
+                        Text("Reprocess All Existing Articles")
                     }
                 }
             }
