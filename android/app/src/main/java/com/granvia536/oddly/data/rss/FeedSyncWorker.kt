@@ -14,7 +14,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.granvia536.oddly.OddlyApplication
 import com.granvia536.oddly.data.ai.FastArticleProcessor
-import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -41,60 +40,27 @@ class FeedSyncWorker(
                 return Result.success()
             }
 
-            var shouldContinueCuration = false
-            if (!GEMMA_ENABLED) {
-                // No model verification, loading, or inference. Apply local rules and
-                // generate image keywords from RSS text in a small batch.
-                val articleDao = container.database.articleDao()
-                val legacyReset = articleDao.resetLegacyPerformanceTestArticles()
-                if (legacyReset > 0) {
-                    Log.i(TAG, "fast_curation requeued_legacy=$legacyReset")
-                }
-                val processor = FastArticleProcessor(
-                    articleDao = articleDao,
-                    preferenceWeightDao = container.database.preferenceWeightDao(),
-                    preferences = container.preferences,
-                    monitor = container.developerMonitor
-                )
-                val processed = processor.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
-                val pendingAi = articleDao.countUnprocessedArticles()
-                container.developerMonitor.updateQueues(
-                    pendingAi,
-                    articleDao.countArticlesNeedingImages()
-                )
-                Log.i(TAG, "fast_curation processed=$processed pending=$pendingAi")
-                if (pendingAi > 0 && processed > 0) {
-                    shouldContinueCuration = true
-                }
-            } else {
-                val modelReady = container.aiEngineManager.ensureReadyIfModelInstalled()
-                val pendingAiBeforeAnalysis = container.database.articleDao().countUnprocessedArticles()
-                val pendingImagesBeforeAnalysis = container.database.articleDao().countArticlesNeedingImages()
-                container.developerMonitor.updateQueues(pendingAiBeforeAnalysis, pendingImagesBeforeAnalysis)
-                val hasPendingBeforeAnalysis = pendingAiBeforeAnalysis > 0
-
-                if (!modelReady && hasPendingBeforeAnalysis &&
-                    container.modelDownloadManager.isModelFilePresent()
-                ) {
-                    return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) Result.retry() else Result.failure()
-                }
-
-                if (modelReady) {
-                    val analysisStarted = System.currentTimeMillis()
-                    val processed = container.articleAnalyzer.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
-                    Log.i(TAG, "curation_batch processed=$processed max=$ARTICLES_PER_WORKER durationMs=${System.currentTimeMillis() - analysisStarted}")
-                    val pendingAiAfterAnalysis = container.database.articleDao().countUnprocessedArticles()
-                    container.developerMonitor.updateQueues(
-                        pendingAiAfterAnalysis,
-                        container.database.articleDao().countArticlesNeedingImages()
-                    )
-                    if (pendingAiAfterAnalysis > 0 && processed > 0) {
-                        shouldContinueCuration = true
-                    } else if (pendingAiAfterAnalysis > 0 && processed == 0) {
-                        return if (runAttemptCount < MAX_ZERO_PROGRESS_RETRIES) Result.retry() else Result.failure()
-                    }
-                }
+            // All article classification is deterministic and on-device. No model
+            // verification, model loading, or AI inference is part of this worker.
+            val articleDao = container.database.articleDao()
+            val legacyReset = articleDao.resetLegacyPerformanceTestArticles()
+            if (legacyReset > 0) {
+                Log.i(TAG, "fast_curation requeued_legacy=$legacyReset")
             }
+            val processor = FastArticleProcessor(
+                articleDao = articleDao,
+                preferenceWeightDao = container.database.preferenceWeightDao(),
+                preferences = container.preferences,
+                monitor = container.developerMonitor
+            )
+            val processed = processor.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
+            val pendingAi = articleDao.countUnprocessedArticles()
+            container.developerMonitor.updateQueues(
+                pendingAi,
+                articleDao.countArticlesNeedingImages()
+            )
+            Log.i(TAG, "rule_curation processed=$processed pending=$pendingAi")
+            val shouldContinueCuration = pendingAi > 0 && processed > 0
 
             val imageBatchStarted = System.currentTimeMillis()
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
