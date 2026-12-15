@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
@@ -25,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Dialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.ai.SelfTestResult
@@ -95,6 +100,7 @@ fun SettingsScreen(
         mutableStateOf(settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() })
     }
     var newStrictKeyword by remember { mutableStateOf("") }
+    var showLearnedExclusions by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -242,22 +248,9 @@ fun SettingsScreen(
             Card(shape = RoundedCornerShape(1.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Learned Exclusions", style = MaterialTheme.typography.headlineSmall)
-                    Text("A phrase is blocked after five different rejected articles within 60 days. Mixed-topic articles remain eligible if they contain another subject keyword. You can allow a phrase again below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (learnedKeywordStrikes.isEmpty()) {
-                        Text("No rejection patterns learned yet.", style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        learnedKeywordStrikes.toList().sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).forEach { (phrase, count) ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(phrase, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                    Text("$count rejected articles" + if (count >= 5) " · automatic block" else " · learning", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                TextButton(onClick = { onToggleLearnedKeywordAllowed(phrase) }) {
-                                    Text(if (settings.learnedAllowedKeywords.split(",").any { it.trim().equals(phrase, true) }) "Block again" else "Allow")
-                                }
-                            }
-                            HorizontalDivider()
-                        }
+                    Text("${learnedKeywordStrikes.size} phrases learned from your rejected articles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { showLearnedExclusions = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("View and manage learned exclusions")
                     }
                 }
             }
@@ -570,6 +563,58 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
+                }
+            }
+        }
+    }
+
+    if (showLearnedExclusions) {
+        Dialog(
+            onDismissRequest = { showLearnedExclusions = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconButton(onClick = { showLearnedExclusions = false }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Text("Learned Exclusions", style = MaterialTheme.typography.headlineSmall)
+                }
+                Text(
+                    "A phrase is blocked after five different rejected articles within 60 days. Mixed-topic articles remain eligible if they contain another subject keyword.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (learnedKeywordStrikes.isEmpty()) {
+                    Text("No rejection patterns learned yet.", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    learnedKeywordStrikes.toList()
+                        .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+                        .forEach { (phrase, count) ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(phrase, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "$count rejected articles" + if (count >= 5) " · automatic block" else " · learning",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(onClick = { onToggleLearnedKeywordAllowed(phrase) }) {
+                                    Text(if (settings.learnedAllowedKeywords.split(",").any { it.trim().equals(phrase, true) }) "Block again" else "Allow")
+                                }
+                            }
+                            HorizontalDivider()
+                        }
                 }
             }
         }
