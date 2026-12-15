@@ -44,13 +44,15 @@ class PreferenceEngine(
                 humourType = article.effectiveHumour,
                 action = action,
                 previousSwipeState = previousState,
-                timestampEpochMs = nowMs
+                timestampEpochMs = nowMs,
+                keywordsCsv = article.keywords.joinToString(",")
             )
         )
 
         applyWeightUpdates(
             subject = article.effectiveSubject,
             subcategories = article.subcategories,
+            keywords = article.keywords,
             tone = article.effectiveTone,
             humourType = article.effectiveHumour,
             liked = liked,
@@ -77,6 +79,7 @@ class PreferenceEngine(
         applyWeightUpdates(
             subject = latest.subject,
             subcategories = subcategories,
+            keywords = latest.keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() },
             tone = latest.tone,
             humourType = latest.humourType,
             liked = wasLiked,
@@ -100,6 +103,7 @@ class PreferenceEngine(
                 subcategories = entry.subcategoriesCsv.split(",")
                     .map { it.trim() }
                     .filter { it.isNotEmpty() },
+                keywords = entry.keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() },
                 tone = entry.tone,
                 humourType = entry.humourType,
                 liked = entry.action == ArticleEntity.SWIPE_LIKED,
@@ -151,6 +155,7 @@ class PreferenceEngine(
     private suspend fun applyWeightUpdates(
         subject: String,
         subcategories: List<String>,
+        keywords: List<String>,
         tone: String,
         humourType: String,
         liked: Boolean,
@@ -187,6 +192,17 @@ class PreferenceEngine(
                 (if (liked) HUMOUR_LIKE_DELTA else HUMOUR_DISLIKE_DELTA) * sign * dir
             )
         }
+        // Keyword weights let likes and dislikes teach the matcher about specific subjects.
+        keywords.distinct().take(8).forEach { keyword ->
+            if (keyword.isNotBlank()) {
+                targets += Triple(
+                    PreferenceWeightEntity.DIM_KEYWORD,
+                    keyword,
+                    (if (liked) KEYWORD_LIKE_DELTA else KEYWORD_DISLIKE_DELTA) * sign * dir
+                )
+            }
+        }
+
         // Interaction pair distinguishes e.g. "Animals | Witty" from "Animals | Serious"
         targets += Triple(
             PreferenceWeightEntity.DIM_SUBJECT_TONE,
@@ -285,6 +301,11 @@ class PreferenceEngine(
             val freshnessBoost = (1.1f * exp(-ageHours / 72f))
             val imageBoost = if (!article.imageUrl.isNullOrBlank()) 0.35f else 0f
             val curiosityBoost = article.aiUnusualnessScore * 1.4f
+            val keywordBoost = article.keywords.take(8)
+                .map { decayedWeight(PreferenceWeightEntity.DIM_KEYWORD, it).first }
+                .average()
+                .let { if (it.isNaN()) 0.0 else it }
+                .toFloat() * 0.7f
 
             // Under-explored topics receive a soft exploration uplift so 1 dislike never permanently bans a topic
             val isUnexplored = subjCount <= 1 && weights.isNotEmpty()
@@ -296,6 +317,7 @@ class PreferenceEngine(
                 (humourW * 0.75f) +
                 (pairW * 1.15f) +
                 curiosityBoost +
+                keywordBoost +
                 freshnessBoost +
                 imageBoost +
                 explorationBonus
@@ -387,6 +409,8 @@ class PreferenceEngine(
         private const val HUMOUR_DISLIKE_DELTA = 0.22f
         private const val PAIR_LIKE_DELTA = 0.50f
         private const val PAIR_DISLIKE_DELTA = 0.35f
+        private const val KEYWORD_LIKE_DELTA = 0.18f
+        private const val KEYWORD_DISLIKE_DELTA = 0.13f
 
         private const val MIN_WEIGHT = -2.4f
         private const val MAX_WEIGHT = 4.5f
