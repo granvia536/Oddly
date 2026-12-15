@@ -21,5 +21,6 @@ data class SwipeHistoryEntity(
     val humourType: String,
     val action: Int,
     val previousSwipeState: Int,
-    val timestampEpochMs: Long
+    val timestampEpochMs: Long,
+    val keywordsCsv: String = ""
 )
