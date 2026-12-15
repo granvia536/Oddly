@@ -217,5 +217,21 @@ object DefaultSources {
         ),
 
 
+
+        FeedSourceEntity(
+            id = "guardian_culture", name = "The Guardian — Culture", publisher = "The Guardian",
+            feedUrl = "https://www.theguardian.com/culture/rss", language = "en",
+            categoryHint = "Culture & Arts", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "guardian_science", name = "The Guardian — Science", publisher = "The Guardian",
+            feedUrl = "https://www.theguardian.com/science/rss", language = "en",
+            categoryHint = "Science & Discoveries", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "la_times", name = "Los Angeles Times", publisher = "Los Angeles Times",
+            feedUrl = "https://www.latimes.com/rss2.0.xml", language = "en",
+            categoryHint = "News & Features", enabled = true
+        ),
     ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time", "aquarium_coop", "skinnytaste", "cnet", "cracked") }
 }

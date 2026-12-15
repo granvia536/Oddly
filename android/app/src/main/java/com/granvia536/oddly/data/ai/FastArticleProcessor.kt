@@ -5,18 +5,20 @@ import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.PreferenceWeightDao
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
+import com.granvia536.oddly.data.ai.GemmaKeywordStore
 import com.granvia536.oddly.data.prefs.OddlySettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Normalizer
 import java.util.Locale
 
-/** Fast deterministic curation used while Gemma is disabled. */
+/** Fast deterministic curation. Gemma inference is reserved for the overnight worker. */
 class FastArticleProcessor(
     private val articleDao: ArticleDao,
     private val preferenceWeightDao: PreferenceWeightDao,
     private val preferences: AppPreferences,
-    private val monitor: DeveloperMonitor
+    private val monitor: DeveloperMonitor,
+    private val gemmaKeywordStore: GemmaKeywordStore? = null
 ) {
     suspend fun processPendingBatch(maxItems: Int = 40): Int = withContext(Dispatchers.IO) {
         val pending = articleDao.getUnprocessedArticles(maxItems)
@@ -33,7 +35,18 @@ class FastArticleProcessor(
             monitor.start("Rule-based article processing", article.title)
             val text = "${article.title} ${article.description}"
             val extractedKeywords = ArticleKeywordExtractor.extract(article.title, article.description)
-            val exclusion = findExclusionReason(text, settings)
+            // Gemma inference never runs in normal feed curation. Only its saved overnight
+            // phrase list is applied here as a deterministic local exclusion rule.
+            val gemmaMatch = gemmaKeywordStore?.findMatch(text)
+            val otherMeaningfulKeyword = if (gemmaMatch == null) false else extractedKeywords.any { keyword ->
+                keyword.length > 3 && !keyword.equals(gemmaMatch, ignoreCase = true) &&
+                    !gemmaKeywordStore.blockedKeywords().any { it.equals(keyword, ignoreCase = true) }
+            }
+            val exclusion = if (gemmaMatch != null && !otherMeaningfulKeyword) {
+                "Gemma overnight keyword: $gemmaMatch"
+            } else {
+                findExclusionReason(text, settings)
+            }
             if (exclusion != null) {
                 articleDao.update(article.copy(
                     aiProcessed = true,

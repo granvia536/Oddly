@@ -2,6 +2,7 @@ package com.granvia536.oddly
 
 import android.app.Application
 import com.granvia536.oddly.data.rss.FeedSyncWorker
+import com.granvia536.oddly.data.ai.GemmaNightWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,6 +17,7 @@ class OddlyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        GemmaNightWorker.scheduleNext(this)
 
         appScope.launch {
             container.feedCollector.ensureDefaultSourcesSeeded()
@@ -164,6 +166,15 @@ class OddlyApplication : Application() {
                 if (container.modelDownloadManager.isModelFilePresent()) {
                     FeedSyncWorker.enqueueCurationOnly(this@OddlyApplication)
                 }
+            }
+
+            // One-time restore of the requested English-language publishers.
+            if (!migrationPrefs.getBoolean("guardian_la_times_sources_v1", false)) {
+                listOf("guardian_culture", "guardian_science", "la_times").forEach { sourceId ->
+                    container.database.feedSourceDao().setEnabled(sourceId, true)
+                }
+                migrationPrefs.edit().putBoolean("guardian_la_times_sources_v1", true).apply()
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
             }
 
             // Restore Spanish and Catalan newspaper feeds. Keep the publishers enabled;

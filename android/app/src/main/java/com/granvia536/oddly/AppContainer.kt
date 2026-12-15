@@ -2,6 +2,7 @@ package com.granvia536.oddly
 
 import android.content.Context
 import com.granvia536.oddly.data.ai.ArticleAnalyzer
+import com.granvia536.oddly.data.ai.GemmaKeywordStore
 import com.granvia536.oddly.data.ai.LocalAiEngineManager
 import com.granvia536.oddly.data.ai.ModelDownloadManager
 import com.granvia536.oddly.data.debug.DeveloperMonitor
@@ -19,6 +20,7 @@ class AppContainer(context: Context) {
 
     val developerMonitor: DeveloperMonitor = DeveloperMonitor()
     val preferences: AppPreferences = AppPreferences(appContext)
+    val gemmaKeywordStore: GemmaKeywordStore = GemmaKeywordStore(appContext)
     val database: OddlyDatabase = OddlyDatabase.build(appContext)
 
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()
