@@ -95,6 +95,26 @@ fun ArticleReaderScreen(
                 }
             }
 
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = "EXTRACTED KEYWORDS",
+                    color = mutedColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    text = article.keywords.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+                        ?: "No keywords extracted yet",
+                    color = mutedColor,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp
+                )
+            }
+
             Text(
                 text = article.title,
                 color = titleColor,
