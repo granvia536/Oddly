@@ -257,7 +257,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 it, settings.excludeWarsAndTerrorism,
                                 settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -268,7 +268,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, it,
                                 settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -279,7 +279,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
                                 it, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -290,7 +290,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
                                 settings.excludeDisastersAndTragedies, it,
-                                settings.excludeRoutineFinance, customKeywordsDraft
+                                settings.excludeRoutineFinance, settings.customBlockedKeywords
                             )
                         }
                     )
@@ -301,7 +301,7 @@ fun SettingsScreen(
                             onUpdateExclusions(
                                 settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
                                 settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                it, customKeywordsDraft
+                                it, settings.customBlockedKeywords
                             )
                         }
                     )
