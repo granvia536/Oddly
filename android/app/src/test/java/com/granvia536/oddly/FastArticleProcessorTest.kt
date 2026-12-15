@@ -1,5 +1,6 @@
 package com.granvia536.oddly
 
+import com.granvia536.oddly.data.ai.ArticleKeywordExtractor
 import com.granvia536.oddly.data.ai.FastArticleProcessor
 import com.granvia536.oddly.data.ai.ImageKeywordGenerator
 import com.granvia536.oddly.data.prefs.OddlySettings
@@ -27,6 +28,40 @@ class FastArticleProcessorTest {
         assertTrue(keywords.contains("maine"))
         assertTrue(keywords.contains("crustacean") || keywords.contains("divers"))
         assertFalse(keywords.contains("discovered"))
+    }
+
+    @Test
+    fun dictionaryRecognisesPhrasesAndRelatedTermsWithoutAi() {
+        val keywords = ArticleKeywordExtractor.extract(
+            "Rare angelfish discovered around coral reefs",
+            "Marine biologists found unusual fish living in the deep sea."
+        )
+
+        assertTrue(keywords.contains("coral reef"))
+        assertTrue(keywords.contains("marine life"))
+        assertTrue(keywords.contains("fish"))
+        assertTrue(keywords.contains("deep sea"))
+        assertFalse(keywords.contains("discovered"))
+        assertFalse(keywords.contains("around"))
+    }
+
+    @Test
+    fun dictionaryNormalisesSpanishAndCatalanAliases() {
+        val spanish = ArticleKeywordExtractor.extract(
+            "Tiburones y tortugas marinas en arrecifes de coral",
+            ""
+        )
+        val catalan = ArticleKeywordExtractor.extract(
+            "Peixos i taurons observen esculls de coral",
+            ""
+        )
+
+        assertTrue(spanish.contains("shark"))
+        assertTrue(spanish.contains("sea turtle"))
+        assertTrue(spanish.contains("coral reef"))
+        assertTrue(catalan.contains("fish"))
+        assertTrue(catalan.contains("shark"))
+        assertTrue(catalan.contains("coral reef"))
     }
 
     @Test
