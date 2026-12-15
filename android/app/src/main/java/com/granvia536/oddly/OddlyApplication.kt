@@ -184,6 +184,13 @@ class OddlyApplication : Application() {
                 FeedSyncWorker.enqueueNow(this@OddlyApplication)
             }
 
+            // Add GQ for existing installations as well as fresh installs.
+            if (!migrationPrefs.getBoolean("gq_rss_enabled_v1", false)) {
+                container.database.feedSourceDao().setEnabled("gq", true)
+                migrationPrefs.edit().putBoolean("gq_rss_enabled_v1", true).apply()
+                FeedSyncWorker.enqueueNow(this@OddlyApplication)
+            }
+
             // Restore Spanish and Catalan newspaper feeds. Keep the publishers enabled;
             // the article-level classifier removes political stories before Discover.
             if (!migrationPrefs.getBoolean("restore_spanish_newspapers_v3", false)) {
