@@ -10,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.granvia536.oddly.OddlyApplication
 import com.granvia536.oddly.data.db.ArticleEntity
+import com.granvia536.oddly.data.prefs.OVERNIGHT_GEMMA_ENABLED
 import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.time.ZonedDateTime
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit
 /** The only path that asks Gemma to learn exclusions; normal feed processing remains Kotlin-only. */
 class GemmaNightWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        if (!OVERNIGHT_GEMMA_ENABLED) return Result.success()
         val app = applicationContext as? OddlyApplication ?: return Result.failure()
         val container = app.container
         val started = System.currentTimeMillis()
@@ -52,7 +54,7 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
                 userPrompt = prompt,
                 jsonSchema = schema
             ).getOrThrow()
-            val json = JSONObject(ArticleAnalyzer.extractJsonObject(response))
+            val json = JSONObject(extractJsonObject(response))
             val array = json.optJSONArray("blockedKeywords") ?: error("Gemma response missing blockedKeywords")
             val safe = buildList {
                 for (i in 0 until array.length()) {
@@ -87,7 +89,15 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
         private const val UNIQUE_WORK_NAME = "oddly_gemma_overnight_0400"
         private val GENERIC_WORDS = setOf("news", "story", "stories", "article", "articles", "people", "person", "thing", "things", "new", "latest", "report", "reports", "study", "research")
 
+        private fun extractJsonObject(raw: String): String {
+            val cleaned = raw.replace("```json", "").replace("```", "").trim()
+            val start = cleaned.indexOf('{')
+            val end = cleaned.lastIndexOf('}')
+            return if (start >= 0 && end > start) cleaned.substring(start, end + 1) else "{}"
+        }
+
         fun scheduleNext(context: Context, append: Boolean = false) {
+            if (!OVERNIGHT_GEMMA_ENABLED) return
             val now = ZonedDateTime.now()
             var next = now.withHour(4).withMinute(0).withSecond(0).withNano(0)
             if (!next.isAfter(now)) next = next.plusDays(1)

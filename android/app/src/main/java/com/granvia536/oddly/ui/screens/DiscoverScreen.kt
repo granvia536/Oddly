@@ -43,10 +43,8 @@ import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.prefs.OddlySettings
-import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import com.granvia536.oddly.domain.learning.RankedArticle
 import com.granvia536.oddly.ui.components.ArticleReaderScreen
-import com.granvia536.oddly.ui.components.ModelSetupCard
 import com.granvia536.oddly.ui.components.SwipeDeck
 import com.granvia536.oddly.ui.viewmodel.DiscoverStats
 
@@ -87,37 +85,7 @@ fun DiscoverScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         when {
-            // Model missing & no curated articles yet -> Show clear Model Setup Screen
-            GEMMA_ENABLED && downloadState !is ModelDownloadState.Ready && deck.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    ModelSetupCard(
-                        downloadState = downloadState,
-                        engineStatus = engineStatus,
-                        initialUrl = settings.modelDownloadUrl,
-                        initialToken = settings.huggingFaceToken,
-                        onStartDownload = onStartModelDownload,
-                        onCancelDownload = onCancelModelDownload,
-                        onImportLocalModel = onImportLocalModel
-                    )
-
-                    if (stats.pendingAiCount > 0) {
-                        Text(
-                            text = "${stats.pendingAiCount} fresh RSS articles are downloaded and waiting in Room. Once Gemma 3 1B is verified, Oddly will filter out gloomy news and rank the best curiosities.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                        )
-                    }
-                }
-            }
-
-            // Active Swipe Deck
+            // Model missing & no curated articles yet -> Show clear Model Setup Screen            // Active Swipe Deck
             deck.isNotEmpty() -> {
                 SwipeDeck(
                     deck = deck,
@@ -162,7 +130,7 @@ fun DiscoverScreen(
                         Text(
                             text = when {
                                 analysisProgress.isRunning -> "Getting stories ready…"
-                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Ready for Local AI"
+                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Waiting for Local Rules"
                                 else -> "You're All Caught Up"
                             },
                             style = MaterialTheme.typography.headlineSmall,
@@ -173,7 +141,7 @@ fun DiscoverScreen(
                                 analysisProgress.isRunning ->
                                     "New stories will appear here as soon as they are downloaded."
                                 stats.pendingAiCount > 0 ->
-                                    "Tap below to analyze the next batch on-device with LiteRT-LM."
+                                    "Tap below to process the next batch using local Kotlin rules."
                                 else ->
                                     "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
                             },

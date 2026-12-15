@@ -1,6 +1,5 @@
 package com.granvia536.oddly
 
-import com.granvia536.oddly.data.ai.ArticleAnalyzer
 import com.granvia536.oddly.data.ai.ModelVerifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,52 +33,5 @@ class ModelVerifierAndAiParsingTest {
         assertTrue(validResult.sha256Prefix.length == 16)
     }
 
-    @Test
-    fun parsesStructuredGemmaAnalysisJsonEvenWithMarkdownFences() {
-        val rawModelOutput = """
-            ```json
-            {
-              "mainSubject": "Archaeology",
-              "subcategories": ["Ancient Rome", "Food History"],
-              "humourType": "Deadpan",
-              "editorialTone": "Wonder-filled",
-              "unusualnessScore": 0.89,
-              "qualities": ["fascinating", "absurd"],
-              "violatesExclusions": false,
-              "exclusionReason": null,
-              "similaritySummary": "Matches your interest in quirky ancient discoveries",
-              "confidence": 0.94
-            }
-            ```
-        """.trimIndent()
 
-        val parsed = ArticleAnalyzer.parseAnalysisJson(rawModelOutput)
-        assertEquals("Archaeology", parsed.mainSubject)
-        assertEquals(listOf("Ancient Rome", "Food History"), parsed.subcategories)
-        assertEquals("Deadpan", parsed.humourType)
-        assertEquals("Wonder-filled", parsed.editorialTone)
-        assertEquals(0.89f, parsed.unusualnessScore, 0.01f)
-        assertFalse(parsed.violatesExclusions)
-    }
-
-    @Test
-    fun parsesExclusionFlagCorrectly() {
-        val raw = """
-            {
-              "mainSubject": "Politics",
-              "subcategories": ["Elections"],
-              "humourType": "None",
-              "editorialTone": "Serious",
-              "unusualnessScore": 0.15,
-              "qualities": [],
-              "violatesExclusions": true,
-              "exclusionReason": "National election coverage",
-              "similaritySummary": "Filtered out by strict exclusions"
-            }
-        """.trimIndent()
-
-        val parsed = ArticleAnalyzer.parseAnalysisJson(raw)
-        assertTrue(parsed.violatesExclusions)
-        assertEquals("National election coverage", parsed.exclusionReason)
-    }
 }

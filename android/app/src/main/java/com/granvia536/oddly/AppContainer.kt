@@ -1,7 +1,6 @@
 package com.granvia536.oddly
 
 import android.content.Context
-import com.granvia536.oddly.data.ai.ArticleAnalyzer
 import com.granvia536.oddly.data.ai.GemmaKeywordStore
 import com.granvia536.oddly.data.ai.LocalAiEngineManager
 import com.granvia536.oddly.data.ai.ModelDownloadManager
@@ -56,14 +55,6 @@ class AppContainer(context: Context) {
         okHttpClient = okHttpClient,
         articleDao = database.articleDao(),
         feedSourceDao = database.feedSourceDao(),
-        preferences = preferences,
-        monitor = developerMonitor
-    )
-
-    val articleAnalyzer: ArticleAnalyzer = ArticleAnalyzer(
-        engineManager = aiEngineManager,
-        articleDao = database.articleDao(),
-        preferenceWeightDao = database.preferenceWeightDao(),
         preferences = preferences,
         monitor = developerMonitor
     )

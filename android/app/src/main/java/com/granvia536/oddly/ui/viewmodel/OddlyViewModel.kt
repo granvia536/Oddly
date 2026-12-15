@@ -19,7 +19,6 @@ import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.data.db.SwipeHistoryEntity
 import com.granvia536.oddly.data.prefs.AiBackendPreference
-import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import com.granvia536.oddly.data.prefs.LanguageFilter
 import com.granvia536.oddly.data.prefs.OddlySettings
 import com.granvia536.oddly.data.prefs.LocalTasteBackup
@@ -67,7 +66,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val settings: StateFlow<OddlySettings> = container.preferences.settings
     val modelDownloadState: StateFlow<ModelDownloadState> = container.modelDownloadManager.state
     val aiEngineStatus: StateFlow<AiEngineStatus> = container.aiEngineManager.status
-    val analysisProgress: StateFlow<AnalysisProgress> = container.articleAnalyzer.progress
+    val analysisProgress: StateFlow<AnalysisProgress> = MutableStateFlow(AnalysisProgress())
     val developerSnapshot: StateFlow<DeveloperSnapshot> = container.developerMonitor.snapshot
     val gemmaNightStatus = container.gemmaKeywordStore.status
 
@@ -250,16 +249,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun analyzeMorePending(batchLimit: Int = 12) {
-        if (!GEMMA_ENABLED) {
-            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
-            return
-        }
-        if (!container.modelDownloadManager.isModelFilePresent()) {
-            _snackbarMessages.tryEmit("Import Gemma 3 1B first to enable local curation.")
-            return
-        }
         FeedSyncWorker.enqueueCurationOnly(app)
-        _snackbarMessages.tryEmit("Local AI curation queued in the background.")
+        _snackbarMessages.tryEmit("Rule-based feed processing queued. Gemma is reserved for the overnight task.")
     }
 
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
@@ -357,22 +348,15 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startModelDownload(url: String, hfToken: String) {
-        if (!GEMMA_ENABLED) {
-            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
-            return
-        }
-        viewModelScope.launch {
+    fun startModelDownload(url: String, hfToken: String) {        viewModelScope.launch {
             container.preferences.update {
                 it.copy(
                     modelDownloadUrl = url.trim().ifBlank { OddlySettings.DEFAULT_MODEL_URL },
                     huggingFaceToken = hfToken.trim()
                 )
             }
-            val result = container.modelDownloadManager.startDownload(url, hfToken)
-            if (result.isSuccess) {
-                _snackbarMessages.tryEmit("Gemma 3 1B downloaded. Local curation will start in the background.")
-                FeedSyncWorker.enqueueNow(app)
+            val result = container.modelDownloadManager.startDownload(url, hfToken)            if (result.isSuccess) {
+                _snackbarMessages.tryEmit("Gemma 3 1B downloaded for overnight keyword learning.")
             }
         }
     }
@@ -387,10 +371,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            val result = container.modelDownloadManager.importLocalModel(uri)
-            if (result.isSuccess) {
-                _snackbarMessages.tryEmit("Model imported. Local curation will start in the background.")
-                FeedSyncWorker.enqueueNow(app)
+            val result = container.modelDownloadManager.importLocalModel(uri)            if (result.isSuccess) {
+                _snackbarMessages.tryEmit("Model imported for overnight keyword learning.")
             } else {
                 _snackbarMessages.tryEmit(
                     result.exceptionOrNull()?.message ?: "Could not verify selected file"
@@ -408,11 +390,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun runAiSelfTest() {
-        if (!GEMMA_ENABLED) {
-            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
-            return
-        }
+    fun runAiSelfTest() {        _snackbarMessages.tryEmit("Gemma is reserved for overnight keyword learning at 04:00.")
+        return
         if (_isRunningSelfTest.value) return
         viewModelScope.launch {
             _isRunningSelfTest.value = true
@@ -479,7 +458,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBackendPreference(pref: AiBackendPreference) {
-        if (!GEMMA_ENABLED) return
         container.preferences.update { it.copy(backendPreference = pref) }
         viewModelScope.launch {
             container.aiEngineManager.reloadWithNewSettings()

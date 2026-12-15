@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** AI inference is disabled; article curation uses deterministic local Kotlin rules. */
-const val GEMMA_ENABLED = false
+/** Gemma inference is enabled only for the scheduled overnight keyword-learning task. */
+const val OVERNIGHT_GEMMA_ENABLED = true
 
 val DEFAULT_STRICT_BLOCK_KEYWORDS = listOf(
     "trump", "barca", "soccer", "football", "padel", "futbol", "puigdemont",
