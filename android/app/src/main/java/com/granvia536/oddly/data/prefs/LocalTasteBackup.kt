@@ -138,18 +138,21 @@ class LocalTasteBackup(
             // A file can appear between the lookup and insert. If Android rejects
             // the name as already present, look it up again before making a
             // timestamped fallback so the previous backup is never overwritten.
-            uri = runCatching { resolver.insert(collection, values) }.getOrNull()
-                ?: findExistingBackup()
-            if (uri == null) {
-                val fallbackName = "${FILE_NAME.removeSuffix(".json")}-${System.currentTimeMillis()}.json"
-                val fallbackValues = ContentValues(values).apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, fallbackName)
-                }
-                uri = resolver.insert(collection, fallbackValues)
-                    ?: error("Android could not create the backup file.")
+            val insertedUri = runCatching { resolver.insert(collection, values) }.getOrNull()
+            if (insertedUri != null) {
+                uri = insertedUri
                 isNewFile = true
             } else {
-                isNewFile = true
+                uri = findExistingBackup()
+                if (uri == null) {
+                    val fallbackName = "${FILE_NAME.removeSuffix(".json")}-${System.currentTimeMillis()}.json"
+                    val fallbackValues = ContentValues(values).apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fallbackName)
+                    }
+                    uri = resolver.insert(collection, fallbackValues)
+                        ?: error("Android could not create the backup file.")
+                    isNewFile = true
+                }
             }
         }
 
