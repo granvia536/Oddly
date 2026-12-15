@@ -421,6 +421,13 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.update { it.copy(darkArticleReader = enabled) }
     }
 
+    fun updateStrictKeywords(keywords: String) {
+        val cleaned = keywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }.joinToString(",")
+        container.preferences.update { it.copy(customBlockedKeywords = cleaned) }
+        FeedSyncWorker.enqueueCurationOnly(app)
+    }
+
     fun setLanguageFilter(lang: LanguageFilter) {
         container.preferences.update { it.copy(languageFilter = lang) }
     }
