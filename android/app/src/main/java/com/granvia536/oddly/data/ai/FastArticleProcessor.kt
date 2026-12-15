@@ -32,6 +32,7 @@ class FastArticleProcessor(
             val started = System.currentTimeMillis()
             monitor.start("Rule-based article processing", article.title)
             val text = "${article.title} ${article.description}"
+            val extractedKeywords = ArticleKeywordExtractor.extract(article.title, article.description)
             val exclusion = findExclusionReason(text, settings)
             if (exclusion != null) {
                 articleDao.update(article.copy(
@@ -40,7 +41,8 @@ class FastArticleProcessor(
                     aiExcluded = true,
                     aiExclusionReason = exclusion,
                     aiSimilaritySummary = "Excluded by local content rules",
-                    aiConfidence = 1f
+                    aiConfidence = 1f,
+                    keywordsCsv = extractedKeywords.joinToString(",")
                 ))
             } else {
                 val topics = (listOfNotNull(article.aiMainSubject?.takeIf { it.isNotBlank() }) +
@@ -62,7 +64,6 @@ class FastArticleProcessor(
 
                 // Extract and save keywords for every story, including stories that already
                 // have a publisher image. They are also used by the local taste engine.
-                val extractedKeywords = ArticleKeywordExtractor.extract(article.title, article.description)
                 val imageTerms = if (article.imageUrl.isNullOrBlank()) {
                     extractedKeywords.take(8).joinToString(" ").take(120)
                 } else article.imageSearchTerms.ifBlank {
