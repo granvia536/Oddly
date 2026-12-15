@@ -116,12 +116,7 @@ class FastArticleProcessor(
             "Culture" to listOf("art", "arte", "artista", "artist", "museum", "museo", "museu", "music", "musica", "música", "film", "pelicula", "película", "pel·lícula", "book", "libro", "llibre", "literature", "literatura", "festival", "tradition", "tradicion", "tradición", "tradicio", "tradició", "culture", "cultura")
         )
 
-        // These exclusions are permanent and cannot be disabled in Settings.
-        private val PERMANENT_STRICT_BLOCK_TERMS = listOf(
-            "trump", "barca", "soccer", "football", "padel", "futbol", "puigdemont"
-        )
-
-        private val POLITICAL_TERMS = listOf(
+remove hard-coded strict terms        private val POLITICAL_TERMS = listOf(
             "politics", "political", "election", "elections", "electoral", "referendum", "parliament",
             "politician", "politicians", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe", "gobierno", "presidente del gobierno", "president del govern", "ministro", "ministra", "ministerio", "parlamento", "partido politico", "partido político", "campana electoral", "campaña electoral", "alcalde", "alcaldesa", "govern", "conseller", "consellera", "parlament", "eleccions municipals",
             "vox", "partido popular", "pedro sanchez", "salvador illa", "oriol junqueras",
@@ -147,9 +142,7 @@ class FastArticleProcessor(
 
         fun findExclusionReason(text: String, settings: OddlySettings): String? {
             val normalized = normalize(text)
-            PERMANENT_STRICT_BLOCK_TERMS.firstOrNull { containsNormalized(normalized, normalize(it)) }
-                ?.let { return "Permanent strict exclusion: $it" }
-            fun match(terms: List<String>) = terms.firstOrNull {
+remove permanent check            fun match(terms: List<String>) = terms.firstOrNull {
                 containsNormalized(normalized, normalize(it))
             }
             if (settings.excludePoliticsAndElections) match(POLITICAL_TERMS)?.let { return "Politics/elections: $it" }
@@ -157,9 +150,9 @@ class FastArticleProcessor(
             if (settings.excludeDisastersAndTragedies) match(DISASTER_TERMS)?.let { return "Disaster/tragedy: $it" }
             if (settings.excludeSeriousCrime) match(CRIME_TERMS)?.let { return "Serious crime: $it" }
             if (settings.excludeRoutineFinance) match(FINANCE_TERMS)?.let { return "Routine finance: $it" }
-            val custom = settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            custom.firstOrNull { containsNormalized(normalized, normalize(it)) }
-                ?.let { return "Blocked keyword: $it" }
+            val strictTerms = settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            strictTerms.firstOrNull { containsNormalized(normalized, normalize(it)) }
+                ?.let { return "Strict exclusion: $it" }
             return null
         }
 
