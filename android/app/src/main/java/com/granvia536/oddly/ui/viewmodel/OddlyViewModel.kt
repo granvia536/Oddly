@@ -425,7 +425,11 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         val cleaned = keywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
             .distinctBy { it.lowercase() }.joinToString(",")
         container.preferences.update { it.copy(customBlockedKeywords = cleaned) }
-        FeedSyncWorker.enqueueCurationOnly(app)
+        viewModelScope.launch {
+            articleDao.markAllForReanalysis()
+            FeedSyncWorker.enqueueCurationOnly(app)
+            _snackbarMessages.tryEmit("Strict filters updated. Stories are being checked again.")
+        }
     }
 
     fun setLanguageFilter(lang: LanguageFilter) {
