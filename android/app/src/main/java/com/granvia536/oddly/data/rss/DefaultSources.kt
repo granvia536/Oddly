@@ -238,5 +238,11 @@ object DefaultSources {
             feedUrl = "https://ximitime.com/feed/", language = "en",
             categoryHint = "Xiaomi & HyperOS", enabled = true
         ),
+
+        FeedSourceEntity(
+            id = "gq", name = "GQ", publisher = "GQ",
+            feedUrl = "https://www.gq.com/feed/rss", language = "en",
+            categoryHint = "Style, Culture & Grooming", enabled = true
+        ),
     ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time", "aquarium_coop", "skinnytaste", "cnet", "cracked") }
 }
