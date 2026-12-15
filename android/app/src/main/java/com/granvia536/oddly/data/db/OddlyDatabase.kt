@@ -37,6 +37,8 @@ abstract class OddlyDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE articles ADD COLUMN keywordsCsv TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE swipe_history ADD COLUMN keywordsCsv TEXT NOT NULL DEFAULT ''")
+                // Re-run existing stories once so their keywords are populated by the new extractor.
+                db.execSQL("UPDATE articles SET aiProcessed = 0, aiExcluded = 0, aiExclusionReason = NULL")
             }
         }
 
