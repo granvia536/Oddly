@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.prefs
 
 import android.annotation.SuppressLint
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -85,28 +86,78 @@ class LocalTasteBackup(
 
         val resolver = context.contentResolver
         val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        val existing = resolver.query(
-            collection,
-            arrayOf(MediaStore.MediaColumns._ID),
-            "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-            arrayOf(FILE_NAME, relativePath),
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) Uri.withAppendedPath(collection, cursor.getLong(0).toString()) else null
+        val filesCollection = MediaStore.Files.getContentUri("external")
+
+        // Search the broader Files collection as well as Downloads. Some device
+        // media providers expose a Downloads file here even when the Downloads
+        // collection lookup misses it.
+        fun findExistingBackup(): Uri? {
+            var exactMatch: Uri? = null
+            var newestFallback: Uri? = null
+            var newestModified = Long.MIN_VALUE
+            resolver.query(
+                filesCollection,
+                arrayOf(
+                    MediaStore.MediaColumns._ID,
+                    MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.DATE_MODIFIED
+                ),
+                "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+                arrayOf(relativePath, "oddly-taste-backup%.json"),
+                null
+            )?.use { cursor ->
+                val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+                val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+                val modifiedColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                while (cursor.moveToNext()) {
+                    val itemUri = ContentUris.withAppendedId(filesCollection, cursor.getLong(idColumn))
+                    val name = cursor.getString(nameColumn)
+                    if (name == FILE_NAME) {
+                        exactMatch = itemUri
+                        break
+                    }
+                    val modified = if (cursor.isNull(modifiedColumn)) 0L else cursor.getLong(modifiedColumn)
+                    if (modified > newestModified) {
+                        newestModified = modified
+                        newestFallback = itemUri
+                    }
+                }
+            }
+            return exactMatch ?: newestFallback
         }
 
-        val uri = existing ?: resolver.insert(collection, ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, FILE_NAME)
-            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }) ?: error("Android could not create the backup file.")
+        var uri = findExistingBackup()
+        var isNewFile = false
+        if (uri == null) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, FILE_NAME)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            // A file can appear between the lookup and insert. If Android rejects
+            // the name as already present, look it up again before making a
+            // timestamped fallback so the previous backup is never overwritten.
+            uri = runCatching { resolver.insert(collection, values) }.getOrNull()
+                ?: findExistingBackup()
+            if (uri == null) {
+                val fallbackName = "${FILE_NAME.removeSuffix(".json")}-${System.currentTimeMillis()}.json"
+                val fallbackValues = ContentValues(values).apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, fallbackName)
+                }
+                uri = resolver.insert(collection, fallbackValues)
+                    ?: error("Android could not create the backup file.")
+                isNewFile = true
+            } else {
+                isNewFile = true
+            }
+        }
 
         resolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
             it.write(root.toString())
         } ?: error("Could not write the backup file.")
 
-        if (existing == null) {
+        if (isNewFile) {
             resolver.update(uri, ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }, null, null)
