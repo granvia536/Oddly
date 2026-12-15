@@ -109,7 +109,9 @@ class FastArticleProcessorTest {
     @Test
     fun defaultStrictTopicsIncludeOriginalAndNewRequestedTerms() {
         val blockedStories = listOf(
+            "Donald Trump announces a new policy",
             "Trump announces a new policy",
+            "Gaza ceasefire talks resume",
             "Barça reveals its new stadium plans",
             "A soccer club opens a museum",
             "Football fans visit a historic ground",
