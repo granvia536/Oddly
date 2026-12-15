@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.OddlyDatabase
+import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.domain.learning.PreferenceEngine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
