@@ -116,7 +116,7 @@ class FastArticleProcessor(
             "Culture" to listOf("art", "arte", "artista", "artist", "museum", "museo", "museu", "music", "musica", "música", "film", "pelicula", "película", "pel·lícula", "book", "libro", "llibre", "literature", "literatura", "festival", "tradition", "tradicion", "tradición", "tradicio", "tradició", "culture", "cultura")
         )
 
-remove hard-coded strict terms        private val POLITICAL_TERMS = listOf(
+        private val POLITICAL_TERMS = listOf(
             "politics", "political", "election", "elections", "electoral", "referendum", "parliament",
             "politician", "politicians", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe", "gobierno", "presidente del gobierno", "president del govern", "ministro", "ministra", "ministerio", "parlamento", "partido politico", "partido político", "campana electoral", "campaña electoral", "alcalde", "alcaldesa", "govern", "conseller", "consellera", "parlament", "eleccions municipals",
             "vox", "partido popular", "pedro sanchez", "salvador illa", "oriol junqueras",
@@ -142,7 +142,7 @@ remove hard-coded strict terms        private val POLITICAL_TERMS = listOf(
 
         fun findExclusionReason(text: String, settings: OddlySettings): String? {
             val normalized = normalize(text)
-remove permanent check            fun match(terms: List<String>) = terms.firstOrNull {
+            fun match(terms: List<String>) = terms.firstOrNull {
                 containsNormalized(normalized, normalize(it))
             }
             if (settings.excludePoliticsAndElections) match(POLITICAL_TERMS)?.let { return "Politics/elections: $it" }
