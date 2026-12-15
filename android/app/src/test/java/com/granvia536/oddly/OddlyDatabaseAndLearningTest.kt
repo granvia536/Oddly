@@ -138,6 +138,33 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
+    fun dislikedArticleTeachesKeywordWeightsAndUndoReversesThem() = runTest {
+        val article = sampleArticle(
+            "reef-1",
+            "Rare coral reef fish",
+            "Animals",
+            "Intriguing",
+            "None"
+        ).copy(keywordsCsv = "coral reef,marine life,fish")
+
+        db.articleDao().insertIgnore(listOf(article))
+        engine.recordSwipe(article, liked = false, nowMs = 1_765_410_000_000L)
+
+        val learned = db.preferenceWeightDao().getAll()
+            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
+        assertEquals(3, learned.size)
+        assertTrue(learned.all { it.weight < 0f && it.negativeCount == 1 })
+
+        val history = db.swipeHistoryDao().getAllForBackup().single()
+        assertEquals("coral reef,marine life,fish", history.keywordsCsv)
+
+        engine.undoLastSwipe()
+        val afterUndo = db.preferenceWeightDao().getAll()
+            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
+        assertTrue(afterUndo.all { it.weight == 0f && it.negativeCount == 0 })
+    }
+
+    @Test
     fun oneNegativeSwipeDoesNotPermanentlyBanCategory() = runTest {
         val dislikedScience = sampleArticle("d1", "Dry chemistry paper", "Science", "Serious", "None")
         val freshScience = sampleArticle("d2", "Bioluminescent mushrooms glow in neon green", "Science", "Wonder-filled", "None", 0.92f)
