@@ -85,8 +85,8 @@ class LocalTasteBackup(
         root.put("history", history)
 
         val resolver = context.contentResolver
-        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-        val filesCollection = MediaStore.Files.getContentUri("external")
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val filesCollection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
         // Search the broader Files collection as well as Downloads. Some device
         // media providers expose a Downloads file here even when the Downloads
