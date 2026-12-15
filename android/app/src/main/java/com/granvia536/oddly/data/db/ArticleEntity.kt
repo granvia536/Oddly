@@ -24,6 +24,7 @@ data class ArticleEntity(
     val description: String,
     val imageUrl: String?,
     @ColumnInfo(defaultValue = "''") val imageSearchTerms: String = "",
+    @ColumnInfo(defaultValue = "''") val keywordsCsv: String = "",
     val imageCredit: String? = null,
     val imageLicense: String? = null,
     val imagePageUrl: String? = null,
@@ -78,6 +79,9 @@ data class ArticleEntity(
 
     val subcategories: List<String>
         get() = aiSubcategoriesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    val keywords: List<String>
+        get() = keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     val qualities: List<String>
         get() = aiQualitiesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
