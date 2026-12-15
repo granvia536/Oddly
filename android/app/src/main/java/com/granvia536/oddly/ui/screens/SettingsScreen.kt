@@ -47,7 +47,6 @@ import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.ai.SelfTestResult
 import com.granvia536.oddly.data.prefs.AiBackendPreference
-import com.granvia536.oddly.data.prefs.GEMMA_ENABLED
 import com.granvia536.oddly.data.prefs.LanguageFilter
 import com.granvia536.oddly.data.prefs.OddlySettings
 import com.granvia536.oddly.data.prefs.ThemeMode
@@ -113,7 +112,10 @@ fun SettingsScreen(
             }
         }
 
-        if (GEMMA_ENABLED) {
+        // Model setup is visible even while normal feed curation remains Kotlin-only.
+        item {
+            Text("Gemma is used only for the separate overnight keyword-learning task. Normal feed curation continues to use Kotlin rules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         // On-device AI Model Status & Live Self-Test
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -234,7 +236,6 @@ fun SettingsScreen(
             }
         }
 
-        }
 
         // Strict Content Exclusions
         item {

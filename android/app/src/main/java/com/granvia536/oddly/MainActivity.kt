@@ -141,6 +141,18 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
         }
     }
 
+    // Ask once after this update for the on-device Gemma model file. The user can
+    // cancel and import it later from Settings, or use the download option there.
+    LaunchedEffect(downloadState) {
+        if (downloadState is com.granvia536.oddly.data.ai.ModelDownloadState.NotInstalled) {
+            val promptPrefs = context.getSharedPreferences("oddly_migrations", android.content.Context.MODE_PRIVATE)
+            if (!promptPrefs.getBoolean("gemma_model_picker_prompt_v1", false)) {
+                promptPrefs.edit().putBoolean("gemma_model_picker_prompt_v1", true).apply()
+                modelPickerLauncher.launch(arrayOf("*/*"))
+            }
+        }
+    }
+
     OddlyTheme(themeMode = settings.themeMode) {
         Box(
             modifier = Modifier.fillMaxSize().background(LivingGradientBackground())

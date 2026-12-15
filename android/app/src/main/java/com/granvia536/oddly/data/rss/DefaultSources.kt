@@ -233,5 +233,10 @@ object DefaultSources {
             feedUrl = "https://www.latimes.com/rss2.0.xml", language = "en",
             categoryHint = "News & Features", enabled = true
         ),
+        FeedSourceEntity(
+            id = "xiaomitime", name = "XiaomiTime", publisher = "XiaomiTime",
+            feedUrl = "https://ximitime.com/feed/", language = "en",
+            categoryHint = "Xiaomi & HyperOS", enabled = true
+        ),
     ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time", "aquarium_coop", "skinnytaste", "cnet", "cracked") }
 }
