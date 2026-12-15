@@ -68,6 +68,10 @@ class FeedCollector(
             articleDao.markAllForReanalysis()
             feedCachePreferences.edit().putBoolean("strict_exclusions_v1_applied", true).apply()
         }
+        if (!feedCachePreferences.getBoolean("strict_trump_gaza_v1_applied", false)) {
+            articleDao.markAllForReanalysis()
+            feedCachePreferences.edit().putBoolean("strict_trump_gaza_v1_applied", true).apply()
+        }
     }
 
     suspend fun syncAllEnabledFeeds(
