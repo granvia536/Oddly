@@ -87,6 +87,8 @@ fun SettingsScreen(
     onSetSaveTasteBackupLocally: (Boolean) -> Unit,
     onSaveTasteBackup: () -> Unit,
     onLoadTasteBackup: () -> Unit,
+    learnedKeywordStrikes: Map<String, Int> = emptyMap(),
+    onToggleLearnedKeywordAllowed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var strictKeywordsDraft by remember(settings.customBlockedKeywords) {
@@ -234,6 +236,31 @@ fun SettingsScreen(
         }
 
         // Strict Content Exclusions
+        item {
+            Card(shape = RoundedCornerShape(1.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Learned Exclusions", style = MaterialTheme.typography.headlineSmall)
+                    Text("A phrase is blocked after five different rejected articles within 60 days. Mixed-topic articles remain eligible if they contain another subject keyword. You can allow a phrase again below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (learnedKeywordStrikes.isEmpty()) {
+                        Text("No rejection patterns learned yet.", style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        learnedKeywordStrikes.toList().sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first }).forEach { (phrase, count) ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(phrase, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                                    Text("$count rejected articles" + if (count >= 5) " · automatic block" else " · learning", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                TextButton(onClick = { onToggleLearnedKeywordAllowed(phrase) }) {
+                                    Text(if (settings.learnedAllowedKeywords.split(",").any { it.trim().equals(phrase, true) }) "Block again" else "Allow")
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Card(
                 shape = RoundedCornerShape(1.dp),

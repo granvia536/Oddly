@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.granvia536.oddly.LivingGradientBackground
 import com.granvia536.oddly.data.db.ArticleEntity
 import kotlinx.coroutines.CancellationException
 
@@ -66,7 +67,7 @@ fun ArticleReaderScreen(
         }
     }
 
-    val pageColor = if (darkMode) Color(0xFF121212) else Color.White
+    val pageBrush = if (darkMode) LivingGradientBackground(darken = 0.5f) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White, Color.White))
     val titleColor = if (darkMode) Color.White else Color(0xFF171717)
     val bodyColor = if (darkMode) Color(0xFFE0E0E0) else Color(0xFF252525)
     val mutedColor = if (darkMode) Color(0xFFBDBDBD) else Color(0xFF555555)
@@ -83,7 +84,7 @@ fun ArticleReaderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(pageColor)
+                .background(pageBrush)
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 22.dp),

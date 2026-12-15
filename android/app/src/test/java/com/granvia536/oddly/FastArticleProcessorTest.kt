@@ -46,6 +46,19 @@ class FastArticleProcessorTest {
     }
 
     @Test
+    fun dictionaryRecognisesMultiwordConceptsAndDropsGenericFiller() {
+        val keywords = ArticleKeywordExtractor.extract(
+            "Chipotle says it will drop nonstick surface after social media outrage",
+            "Even though the grill surface is changing, the company said it is responding to feedback."
+        )
+        assertTrue(keywords.contains("nonstick surface"))
+        assertTrue(keywords.contains("social media"))
+        assertFalse(keywords.contains("drop"))
+        assertFalse(keywords.contains("even"))
+        assertFalse(keywords.contains("though"))
+    }
+
+    @Test
     fun dictionaryNormalisesSpanishAndCatalanAliases() {
         val spanish = ArticleKeywordExtractor.extract(
             "Tiburones y tortugas marinas en arrecifes de coral",

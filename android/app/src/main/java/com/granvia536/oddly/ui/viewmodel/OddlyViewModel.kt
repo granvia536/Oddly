@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,6 +85,33 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val swipeHistory: StateFlow<List<SwipeHistoryEntity>> = swipeHistoryDao.observeRecent(40)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    // Distinct rejected articles per keyword, limited to a rolling 60-day window.
+    val learnedKeywordStrikes: StateFlow<Map<String, Int>> = swipeHistoryDao.observeRecent(10000)
+        .map { entries ->
+            val cutoff = System.currentTimeMillis() - 60L * 24L * 60L * 60L * 1000L
+            entries.asSequence()
+                .filter { it.action == ArticleEntity.SWIPE_DISLIKED && it.timestampEpochMs >= cutoff }
+                .flatMap { entry -> entry.keywordsCsv.split(",").asSequence().map { it.trim().lowercase() to entry.articleId } }
+                .filter { it.first.isNotBlank() }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, articleIds) -> articleIds.distinct().size }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    val blockedLearnedKeywords: StateFlow<Set<String>> = combine(learnedKeywordStrikes, settings) { strikes, prefs ->
+        val allowed = prefs.learnedAllowedKeywords.split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+        strikes.filter { (phrase, count) -> count >= 5 && phrase !in allowed }.keys
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    fun toggleLearnedKeywordAllowed(keyword: String) {
+        val normalized = keyword.trim().lowercase()
+        container.preferences.update { current ->
+            val allowed = current.learnedAllowedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableSet()
+            if (!allowed.add(normalized)) allowed.remove(normalized)
+            current.copy(learnedAllowedKeywords = allowed.joinToString(","))
+        }
+    }
+
     val discoverStats: StateFlow<DiscoverStats> = combine(
         articleDao.observePendingAiCount(),
         articleDao.observeAnalyzedCount(),
@@ -130,13 +158,20 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         verifiedDiscoverCandidates,
         preferenceWeightDao.observeAll(),
         settings,
-        feedSources
-    ) { candidates, weights, prefs, sources ->
+        feedSources,
+        blockedLearnedKeywords
+    ) { candidates, weights, prefs, sources, blockedKeywords ->
         // Take up to forty unseen, AI-approved stories from every enabled publisher.
         // Rank that balanced pool, then interleave publishers to prevent source blocks.
         val enabledSourceIds = sources.filter { it.enabled }.map { it.id }.toSet()
         val balancedCandidates = candidates
-            .filter { it.publisherId in enabledSourceIds }
+            .filter { article ->
+                if (article.publisherId !in enabledSourceIds) return@filter false
+                val keywords = article.keywords.map { it.trim().lowercase() }.filter { it.isNotBlank() }
+                val matchingBlocked = keywords.any { it in blockedKeywords }
+                // Do not discard mixed-subject stories when they also contain another topic.
+                !matchingBlocked || keywords.any { it !in blockedKeywords && it.length > 3 }
+            }
             .groupBy { it.publisherId }
             .values
             .flatMap { publisherArticles -> publisherArticles.take(50) }

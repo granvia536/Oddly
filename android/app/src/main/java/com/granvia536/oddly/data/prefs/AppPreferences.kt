@@ -50,7 +50,8 @@ data class OddlySettings(
     val verifiedModelSizeBytes: Long = 0L,
     val lastSyncEpochMs: Long = 0L,
     val saveTasteBackupLocally: Boolean = true,
-    val darkArticleReader: Boolean = false
+    val darkArticleReader: Boolean = false,
+    val learnedAllowedKeywords: String = ""
 ) {
     val activeExclusionTopics: List<String>
         get() = buildList {
@@ -121,7 +122,8 @@ class AppPreferences(context: Context) {
             verifiedModelSizeBytes = prefs.getLong("model_size_bytes", 0L),
             lastSyncEpochMs = prefs.getLong("last_sync_epoch_ms", 0L),
             saveTasteBackupLocally = prefs.getBoolean("save_taste_backup_locally", true),
-            darkArticleReader = prefs.getBoolean("dark_article_reader", false)
+            darkArticleReader = prefs.getBoolean("dark_article_reader", false),
+            learnedAllowedKeywords = prefs.getString("learned_allowed_keywords", "") ?: ""
         )
     }
 
@@ -147,6 +149,7 @@ class AppPreferences(context: Context) {
             .putLong("last_sync_epoch_ms", next.lastSyncEpochMs)
             .putBoolean("save_taste_backup_locally", next.saveTasteBackupLocally)
             .putBoolean("dark_article_reader", next.darkArticleReader)
+            .putString("learned_allowed_keywords", next.learnedAllowedKeywords)
             .apply()
         _settings.value = next
     }
