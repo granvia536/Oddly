@@ -100,6 +100,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val engineStatus by viewModel.aiEngineStatus.collectAsStateWithLifecycle()
     val analysisProgress by viewModel.analysisProgress.collectAsStateWithLifecycle()
     val developerSnapshot by viewModel.developerSnapshot.collectAsStateWithLifecycle()
+    val gemmaNightStatus by viewModel.gemmaNightStatus.collectAsStateWithLifecycle()
     val isSyncingFeeds by viewModel.isSyncingFeeds.collectAsStateWithLifecycle()
     val selfTestResult by viewModel.selfTestResult.collectAsStateWithLifecycle()
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsStateWithLifecycle()
@@ -290,6 +291,19 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                 Text("Publisher image URLs found: ${developerSnapshot.publisherImagesFound}", color = Color.White, fontSize = 12.sp)
                 Text("Images downloaded locally: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 12.sp)
                 Text("Gemma articles processed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
+                Text("OVERNIGHT GEMMA — 04:00 · CHARGING ONLY", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Completed nights: ${gemmaNightStatus.completedNights}", color = Color.White, fontSize = 12.sp)
+                Text("Attempts: ${gemmaNightStatus.attemptedNights}", color = Color.White, fontSize = 12.sp)
+                Text("Last run: ${if (gemmaNightStatus.lastRunAtEpochMs > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(gemmaNightStatus.lastRunAtEpochMs)) else "Not run yet"}", color = Color.White, fontSize = 10.sp)
+                Text("Last result: ${gemmaNightStatus.lastResult}", color = Color.LightGray, fontSize = 10.sp)
+                Text("Gemma-blocked keywords: ${gemmaNightStatus.blockedKeywords.size}", color = Color.White, fontSize = 12.sp)
+                if (gemmaNightStatus.blockedKeywords.isEmpty()) {
+                    Text("No Gemma keywords blocked yet.", color = Color.LightGray, fontSize = 10.sp)
+                } else {
+                    gemmaNightStatus.blockedKeywords.sorted().forEach { keyword ->
+                        Text("• $keyword", color = Color.White, fontSize = 11.sp)
+                    }
+                }
                 Text("Rule-based stories processed: ${developerSnapshot.stages.firstOrNull { it.name == "Rule-based article processing" }?.completed ?: 0}", color = Color.White, fontSize = 12.sp)
                 Text("Waiting for curation: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
                 Text("Waiting for images: ${developerSnapshot.pendingImages}", color = Color.White, fontSize = 12.sp)

@@ -69,6 +69,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val aiEngineStatus: StateFlow<AiEngineStatus> = container.aiEngineManager.status
     val analysisProgress: StateFlow<AnalysisProgress> = container.articleAnalyzer.progress
     val developerSnapshot: StateFlow<DeveloperSnapshot> = container.developerMonitor.snapshot
+    val gemmaNightStatus = container.gemmaKeywordStore.status
 
     fun resetDeveloperMonitor() = container.developerMonitor.reset()
     fun developerReport(): String = container.developerMonitor.report()

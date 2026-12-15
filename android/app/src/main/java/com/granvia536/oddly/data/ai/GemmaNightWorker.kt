@@ -1,0 +1,110 @@
+package com.granvia536.oddly.data.ai
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.granvia536.oddly.OddlyApplication
+import com.granvia536.oddly.data.db.ArticleEntity
+import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+
+/** The only path that asks Gemma to learn exclusions; normal feed processing remains Kotlin-only. */
+class GemmaNightWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as? OddlyApplication ?: return Result.failure()
+        val container = app.container
+        val started = System.currentTimeMillis()
+        val stage = "Overnight Gemma keyword refinement"
+        container.developerMonitor.start(stage, "Reviewing liked and disliked stories")
+        return try {
+            if (!container.modelDownloadManager.isModelFilePresent()) error("Gemma model is not installed")
+            val history = container.database.swipeHistoryDao().getAllForBackup()
+            val rejected = history.filter { it.action == ArticleEntity.SWIPE_DISLIKED }
+                .sortedByDescending { it.timestampEpochMs }.take(80)
+            val liked = history.filter { it.action == ArticleEntity.SWIPE_LIKED }
+                .sortedByDescending { it.timestampEpochMs }.take(40)
+            if (rejected.size < 5) error("Not enough rejected stories yet; at least five are required")
+
+            fun examples(rows: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>) =
+                rows.joinToString("\n") { "- ${it.articleTitle.take(130)} | keywords: ${it.keywordsCsv.take(130)}" }
+
+            val prompt = """
+                Identify recurring, specific SUBJECTS the user consistently rejects.
+                DISLIKED STORIES:
+                ${examples(rejected)}
+                LIKED STORIES (protect these subjects from blocking):
+                ${examples(liked)}
+                Return only meaningful subject words or short phrases supported by repeated dislikes.
+                Avoid generic words, publishers, people, political topics, one-off events and broad subjects.
+                Prefer precise multi-word phrases. Return at most 20 phrases.
+                If there is no reliable pattern, return an empty array.
+            """.trimIndent().take(7600)
+            val schema = """{"type":"object","properties":{"blockedKeywords":{"type":"array","items":{"type":"string"}}},"required":["blockedKeywords"]}"""
+            val response = container.aiEngineManager.generateStructuredJson(
+                systemInstruction = "You are a cautious personal content-preference analyst. Learn only recurring topic exclusions from the supplied swipe examples. Do not infer more than the evidence supports. Return valid JSON only.",
+                userPrompt = prompt,
+                jsonSchema = schema
+            ).getOrThrow()
+            val json = JSONObject(ArticleAnalyzer.extractJsonObject(response))
+            val array = json.optJSONArray("blockedKeywords") ?: error("Gemma response missing blockedKeywords")
+            val safe = buildList {
+                for (i in 0 until array.length()) {
+                    val phrase = array.optString(i).trim().lowercase()
+                    val words = phrase.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    if (phrase.length in 3..48 && words.size in 1..4 &&
+                        words.none { it in GENERIC_WORDS } &&
+                        !phrase.contains(",") && !phrase.contains("\n")
+                    ) add(phrase)
+                }
+            }.distinct().take(20)
+            container.gemmaKeywordStore.recordRun(
+                success = true, keywords = safe,
+                result = "Completed · reviewed ${rejected.size} dislikes and ${liked.size} likes"
+            )
+            container.developerMonitor.gemmaProcessed()
+            container.developerMonitor.finish(stage, true, System.currentTimeMillis() - started, "Added ${safe.size} keyword candidates")
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            container.developerMonitor.finish(stage, false, System.currentTimeMillis() - started, error = "Cancelled")
+            throw cancelled
+        } catch (error: Exception) {
+            container.gemmaKeywordStore.recordRun(false, emptyList(), "Failed · ${error.message ?: "unknown error"}")
+            container.developerMonitor.finish(stage, false, System.currentTimeMillis() - started, error = error.message ?: "Unknown error")
+            Result.failure()
+        } finally {
+            scheduleNext(applicationContext, append = true)
+        }
+    }
+
+    companion object {
+        private const val UNIQUE_WORK_NAME = "oddly_gemma_overnight_0400"
+        private val GENERIC_WORDS = setOf("news", "story", "stories", "article", "articles", "people", "person", "thing", "things", "new", "latest", "report", "reports", "study", "research")
+
+        fun scheduleNext(context: Context, append: Boolean = false) {
+            val now = ZonedDateTime.now()
+            var next = now.withHour(4).withMinute(0).withSecond(0).withNano(0)
+            if (!next.isAfter(now)) next = next.plusDays(1)
+            val delayMs = java.time.Duration.between(now, next).toMillis().coerceAtLeast(0L)
+            val request = OneTimeWorkRequestBuilder<GemmaNightWorker>()
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiresCharging(true)
+                        .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
+                        .build()
+                ).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                UNIQUE_WORK_NAME,
+                if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP,
+                request
+            )
+        }
+    }
+}
