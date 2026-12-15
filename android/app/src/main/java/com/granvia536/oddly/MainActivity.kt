@@ -313,6 +313,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onUpdateExclusions = { pol, war, dis, cri, fin, kw ->
                         viewModel.updateExclusions(pol, war, dis, cri, fin, kw)
                     },
+                    onUpdateStrictKeywords = viewModel::updateStrictKeywords,
                     onReanalyzeAll = viewModel::reanalyzeAllWithUpdatedRules,
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
