@@ -22,6 +22,7 @@ data class PreferenceWeightEntity(
         const val DIM_TONE = "TONE"
         const val DIM_HUMOUR = "HUMOUR"
         const val DIM_SUBJECT_TONE = "SUBJECT_TONE_PAIR"
+        const val DIM_KEYWORD = "KEYWORD"
 
         fun makeKey(dimension: String, label: String): String =
             "$dimension:${label.trim().lowercase()}"
