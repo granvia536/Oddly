@@ -71,7 +71,7 @@ fun ArticleReaderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(Color(0xFF121212))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -84,14 +84,14 @@ fun ArticleReaderScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color(0xFF202020)
+                        tint = Color.White
                     )
                 }
             }
 
             Text(
                 text = article.title,
-                color = Color(0xFF171717),
+                color = Color.White,
                 fontSize = 27.sp,
                 lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold
@@ -102,19 +102,19 @@ fun ArticleReaderScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = Color(0xFF55534A))
+                    CircularProgressIndicator(color = Color.White)
                 }
 
                 articleText != null -> Text(
                     text = articleText.orEmpty(),
-                    color = Color(0xFF252525),
+                    color = Color(0xFFE0E0E0),
                     fontSize = 17.sp,
                     lineHeight = 28.sp
                 )
 
                 else -> Text(
                     text = loadError ?: "The full article text is not available.",
-                    color = Color(0xFF555555),
+                    color = Color(0xFFBDBDBD),
                     fontSize = 16.sp,
                     lineHeight = 25.sp
                 )
