@@ -472,9 +472,13 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun reanalyzeAllWithUpdatedRules() {
         viewModelScope.launch {
-            articleDao.markAllForReanalysis()
-            FeedSyncWorker.enqueueCurationOnly(app)
-            _snackbarMessages.tryEmit("Stories queued for re-curation in the background.")
+            val queued = articleDao.markAllForReanalysis()
+            if (queued > 0) {
+                FeedSyncWorker.enqueueCurationOnly(app)
+                _snackbarMessages.tryEmit("Reprocessing $queued existing articles in the background.")
+            } else {
+                _snackbarMessages.tryEmit("There are no stored articles to reprocess.")
+            }
         }
     }
 }
