@@ -348,14 +348,16 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startModelDownload(url: String, hfToken: String) {        viewModelScope.launch {
+    fun startModelDownload(url: String, hfToken: String) {
+        viewModelScope.launch {
             container.preferences.update {
                 it.copy(
                     modelDownloadUrl = url.trim().ifBlank { OddlySettings.DEFAULT_MODEL_URL },
                     huggingFaceToken = hfToken.trim()
                 )
             }
-            val result = container.modelDownloadManager.startDownload(url, hfToken)            if (result.isSuccess) {
+            val result = container.modelDownloadManager.startDownload(url, hfToken)
+            if (result.isSuccess) {
                 _snackbarMessages.tryEmit("Gemma 3 1B downloaded for overnight keyword learning.")
             }
         }
@@ -366,12 +368,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun importLocalModel(uri: Uri) {
-        if (!GEMMA_ENABLED) {
-            _snackbarMessages.tryEmit("Gemma is disabled in this performance-test build.")
-            return
-        }
         viewModelScope.launch {
-            val result = container.modelDownloadManager.importLocalModel(uri)            if (result.isSuccess) {
+            val result = container.modelDownloadManager.importLocalModel(uri)
+            if (result.isSuccess) {
                 _snackbarMessages.tryEmit("Model imported for overnight keyword learning.")
             } else {
                 _snackbarMessages.tryEmit(
@@ -385,22 +384,12 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             container.aiEngineManager.closeEngine()
             container.modelDownloadManager.deleteModel()
-            _selfTestResult.value = null
             _snackbarMessages.tryEmit("On-device model removed")
         }
     }
 
-    fun runAiSelfTest() {        _snackbarMessages.tryEmit("Gemma is reserved for overnight keyword learning at 04:00.")
-        return
-        if (_isRunningSelfTest.value) return
-        viewModelScope.launch {
-            _isRunningSelfTest.value = true
-            try {
-                _selfTestResult.value = container.aiEngineManager.runLiveSelfTest()
-            } finally {
-                _isRunningSelfTest.value = false
-            }
-        }
+    fun runAiSelfTest() {
+        _snackbarMessages.tryEmit("Gemma is reserved for overnight keyword learning at 04:00.")
     }
 
     fun toggleSource(sourceId: String, enabled: Boolean) {
