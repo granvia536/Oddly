@@ -216,8 +216,22 @@ interface ArticleDao {
     @Query("UPDATE articles SET swipeState = 0, swipedAtEpochMs = NULL WHERE swipeState != 0")
     suspend fun resetSwipeStatesKeepSaved()
 
-    @Query("UPDATE articles SET aiProcessed = 0, aiExcluded = 0, aiExclusionReason = NULL")
-    suspend fun markAllForReanalysis()
+    @Query("""
+        UPDATE articles
+        SET aiProcessed = 0,
+            aiProcessedAtEpochMs = NULL,
+            aiMainSubject = NULL,
+            aiSubcategoriesCsv = '',
+            aiHumourType = NULL,
+            aiEditorialTone = NULL,
+            aiUnusualnessScore = 0.0,
+            aiQualitiesCsv = '',
+            aiExcluded = 0,
+            aiExclusionReason = NULL,
+            aiSimilaritySummary = NULL,
+            aiConfidence = 0.0
+    """)
+    suspend fun markAllForReanalysis(): Int
 
     @Query("DELETE FROM articles WHERE isSaved = 0 AND fetchedAtEpochMs < :cutoffEpochMs AND swipeState != 0")
     suspend fun pruneOldUnbookmarked(cutoffEpochMs: Long)
