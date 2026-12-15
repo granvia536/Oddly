@@ -271,9 +271,12 @@ object ArticleKeywordExtractor {
             }
         }
 
+        // Collect every dictionary concept from both fields before adding loose words.
+        // This prevents early headline filler terms pushing useful summary concepts out
+        // of the keyword limit.
         addConcepts(titleText)
-        addWords(title, selected)
         addConcepts(descriptionText)
+        addWords(title, selected)
         addWords(description, selected)
 
         // If a phrase was found in the summary, keep its canonical label; no AI is involved.
@@ -322,7 +325,7 @@ object ArticleKeywordExtractor {
 /** Backwards-compatible image query generator, now using the same offline dictionary. */
 object ImageKeywordGenerator {
     fun generate(title: String, description: String): String =
-        ArticleKeywordExtractor.extract(title, description, limit = 8)
+        ArticleKeywordExtractor.extract(title, description, limit = 12)
             .joinToString(" ")
             .take(120)
             .ifBlank { title.trim().take(100) }
