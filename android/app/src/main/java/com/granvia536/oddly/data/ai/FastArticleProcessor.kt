@@ -234,6 +234,10 @@ object ArticleKeywordExtractor {
         Concept("geology", listOf("geology", "geologist", "geologists", "geologia", "geología", "geòleg"), listOf("science"))
     )
 
+    private val conceptAliasWords = concepts
+        .flatMap { concept -> concept.aliases.flatMap { normalize(it).split(" ") } }
+        .toSet()
+
     private val stopWords = setOf(
         "the", "and", "for", "with", "from", "that", "this", "about", "into", "how", "why",
         "what", "when", "where", "who", "new", "one", "two", "after", "before", "over",
@@ -256,7 +260,6 @@ object ArticleKeywordExtractor {
     fun extract(title: String, description: String, limit: Int = 12): List<String> {
         val titleText = normalize(title)
         val descriptionText = normalize(description)
-        val combined = "$titleText $descriptionText"
         val selected = linkedSetOf<String>()
 
         fun addConcepts(source: String) {
@@ -285,7 +288,9 @@ object ArticleKeywordExtractor {
     private fun addWords(source: String, output: MutableSet<String>) {
         Regex("[\\p{L}\\p{N}]{3,}").findAll(normalize(source)).forEach { match ->
             val word = match.value
-            if (word.length >= 3 && word !in stopWords && !word.all(Char::isDigit)) {
+            if (word.length >= 3 && word !in stopWords && word !in conceptAliasWords &&
+                !word.all(Char::isDigit)
+            ) {
                 output += singularize(word)
             }
         }
