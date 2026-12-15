@@ -84,7 +84,9 @@ class PreferenceEngine(
             humourType = latest.humourType,
             liked = wasLiked,
             reverse = true,
-            nowMs = System.currentTimeMillis()
+            // Reverse at the original swipe timestamp so elapsed time does not
+            // decay the stored weight before its contribution is removed.
+            nowMs = latest.timestampEpochMs
         )
         articleDao.getById(latest.articleId)
     }
