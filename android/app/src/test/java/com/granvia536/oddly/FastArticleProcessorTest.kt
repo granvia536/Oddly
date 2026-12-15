@@ -55,7 +55,7 @@ class FastArticleProcessorTest {
             defaults.copy(customBlockedKeywords = "deep-sea creatures")
         )
         assertNotNull(custom)
-        assertTrue(custom!!.contains("Blocked keyword"))
+        assertTrue(custom!!.contains("Strict exclusion"))
     }
 
     @Test
