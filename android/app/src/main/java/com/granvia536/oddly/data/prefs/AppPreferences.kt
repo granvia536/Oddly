@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 const val OVERNIGHT_GEMMA_ENABLED = true
 
 val DEFAULT_STRICT_BLOCK_KEYWORDS = listOf(
-    "trump", "barca", "soccer", "football", "padel", "futbol", "puigdemont",
+    "trump", "donald trump", "gaza", "barca", "soccer", "football", "padel", "futbol", "puigdemont",
     "elon musk", "futbolistas", "baloncesto", "ada colau"
 )
 
@@ -77,6 +77,31 @@ data class OddlySettings(
 class AppPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("oddly_prefs", Context.MODE_PRIVATE)
+
+    init {
+        // Add these requested permanent exclusions to existing installations exactly once.
+        if (!prefs.getBoolean("strict_block_trump_gaza_migration_v1", false)) {
+            val existing = if (prefs.contains("strict_blocked_v2")) {
+                prefs.getString("strict_blocked_v2", "") ?: ""
+            } else {
+                (DEFAULT_STRICT_BLOCK_KEYWORDS +
+                    (prefs.getString("custom_blocked", "") ?: "").split(",")
+                        .map { it.trim() }.filter { it.isNotBlank() })
+                    .distinctBy { it.lowercase() }
+                    .joinToString(",")
+            }
+            val updated = (existing.split(",").map { it.trim() } +
+                listOf("trump", "donald trump", "gaza"))
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase() }
+                .joinToString(",")
+            prefs.edit()
+                .putString("strict_blocked_v2", updated)
+                .putString("custom_blocked", updated)
+                .putBoolean("strict_block_trump_gaza_migration_v1", true)
+                .apply()
+        }
+    }
 
     private val _settings = MutableStateFlow(readFromPrefs())
     val settings: StateFlow<OddlySettings> = _settings.asStateFlow()
