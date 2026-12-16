@@ -76,38 +76,24 @@ class OddlyDatabaseAndLearningTest {
     )
 
     @Test
-    fun distinguishesFunnyAnimalsFromSeriousAnimals() = runTest {
-        val funnyAnimal = sampleArticle("a1", "Parrot wins local chess tournament", "Animals", "Witty", "Deadpan")
-        val seriousAnimal = sampleArticle("a2", "Habitat shift in deep ocean eels", "Animals", "Serious", "None")
-        val candidateFunny = sampleArticle("a3", "Penguin steals zoologist clipboard", "Animals", "Witty", "Deadpan")
-        val candidateSerious = sampleArticle("a4", "Annual migratory bird census report", "Animals", "Serious", "None")
+    fun likedKeywordsRankMatchingArticlesAboveUnmatchedArticles() = runTest {
+        val liked = sampleArticle("a1", "Parrot chess tournament", "Animals", "Witty", "Deadpan")
+            .copy(keywordsCsv = "parrots,chess,animal games,competition")
+        val disliked = sampleArticle("a2", "Deep ocean eel habitat", "Animals", "Serious", "None")
+            .copy(keywordsCsv = "deep sea,eels,marine biology,habitat change")
+        val matching = sampleArticle("a3", "Parrots learn to play chess", "Animals", "Serious", "None")
+            .copy(keywordsCsv = "parrots,chess,bird intelligence,animal games")
+        val unmatched = sampleArticle("a4", "New deep-sea eel census", "Animals", "Witty", "Playful")
+            .copy(keywordsCsv = "deep sea,eels,marine biology,habitat change")
+        db.articleDao().insertIgnore(listOf(liked, disliked, matching, unmatched))
 
-        db.articleDao().insertIgnore(listOf(funnyAnimal, seriousAnimal, candidateFunny, candidateSerious))
-
-        // User likes funny Animals, dislikes serious Animals
-        engine.recordSwipe(funnyAnimal, liked = true, nowMs = 1_765_410_000_000L)
-        engine.recordSwipe(funnyAnimal, liked = true, nowMs = 1_765_410_001_000L)
-        engine.recordSwipe(seriousAnimal, liked = false, nowMs = 1_765_410_002_000L)
+        engine.recordSwipe(liked, liked = true, nowMs = 1_765_410_000_000L)
+        engine.recordSwipe(disliked, liked = false, nowMs = 1_765_410_001_000L)
 
         val candidates = db.articleDao().observeDiscoverCandidates().first()
-        val weights = db.preferenceWeightDao().getAll()
-        val ranked = engine.rankCandidates(
-            candidates = candidates,
-            weights = weights,
-            languageCode = "all",
-            explorationRate = 0.18f,
-            nowMs = 1_765_410_005_000L
-        )
-
-        // Liked stories remain in Discover; only the explicitly disliked story is removed.
-        assertEquals(3, ranked.size)
-        val rankedIds = ranked.map { it.article.id }.toSet()
-        assertTrue(rankedIds.containsAll(setOf("a1", "a3", "a4")))
-        assertTrue("The disliked story must not return to Discover", "a2" !in rankedIds)
-
-        val funnyScore = ranked.first { it.article.id == "a3" }.score
-        val seriousScore = ranked.first { it.article.id == "a4" }.score
-        assertTrue("Funny animal stories should rank above serious animal stories", funnyScore > seriousScore)
+        val ranked = engine.rankCandidates(candidates, db.preferenceWeightDao().getAll(), "all", 0.18f, 1_765_410_005_000L)
+        assertTrue(ranked.indexOfFirst { it.article.id == "a3" } < ranked.indexOfFirst { it.article.id == "a4" })
+        assertTrue(db.preferenceWeightDao().getAll().all { it.dimension == PreferenceWeightEntity.DIM_KEYWORD })
     }
 
     @Test
@@ -139,35 +125,31 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
-    fun dislikedArticleLearnsEditorialCategoriesWithoutKeywordWeights() = runTest {
-        val article = sampleArticle(
-            "reef-1",
-            "Rare coral reef fish",
-            "Animals",
-            "Intriguing",
-            "None"
-        ).copy(keywordsCsv = "coral reef,marine life,fish")
-
+    fun swipeLearnsOnlyFourArticleKeywordsAndUndoReversesThem() = runTest {
+        val article = sampleArticle("reef-1", "Rare coral reef fish", "Animals", "Intriguing", "None")
+            .copy(keywordsCsv = "coral reefs,marine life,fish,conservation")
         db.articleDao().insertIgnore(listOf(article))
         engine.recordSwipe(article, liked = false, nowMs = 1_765_410_000_000L)
 
         val learned = db.preferenceWeightDao().getAll()
-        assertTrue(learned.none { it.dimension == PreferenceWeightEntity.DIM_KEYWORD })
-        assertTrue(learned.any { it.dimension == PreferenceWeightEntity.DIM_SUBJECT && it.weight < 0f })
-
+        assertEquals(4, learned.size)
+        assertTrue(learned.all { it.dimension == PreferenceWeightEntity.DIM_KEYWORD && it.weight < 0f })
         val history = db.swipeHistoryDao().getAllForBackup().single()
-        assertEquals("", history.keywordsCsv)
+        assertEquals("coral reefs,marine life,fish,conservation", history.keywordsCsv)
+        assertEquals("", history.subject)
+        assertEquals("", history.tone)
 
         engine.undoLastSwipe()
         val afterUndo = db.preferenceWeightDao().getAll()
-        assertTrue(afterUndo.none { it.dimension == PreferenceWeightEntity.DIM_KEYWORD })
         assertTrue(afterUndo.all { it.weight == 0f && it.positiveCount == 0 && it.negativeCount == 0 })
     }
 
     @Test
-    fun oneNegativeSwipeDoesNotPermanentlyBanCategory() = runTest {
+    fun oneNegativeSwipeDoesNotPermanentlyBanKeyword() = runTest {
         val dislikedScience = sampleArticle("d1", "Dry chemistry paper", "Science", "Serious", "None")
+            .copy(keywordsCsv = "chemistry,chemical reactions,lab research,molecules")
         val freshScience = sampleArticle("d2", "Bioluminescent mushrooms glow in neon green", "Science", "Wonder-filled", "None", 0.92f)
+            .copy(keywordsCsv = "glowing fungi,bioluminescence,mushrooms,nature")
         db.articleDao().insertIgnore(listOf(dislikedScience, freshScience))
 
         engine.recordSwipe(dislikedScience, liked = false, nowMs = 1_765_410_000_000L)
