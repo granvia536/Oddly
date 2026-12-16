@@ -55,7 +55,7 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
             val systemInstruction = "Learn cautious recurring topic exclusions from keyword lists only. Return valid JSON only."
             container.gemmaDiagnostics.event("PROMPT_BUILT", "dislikedSets=${rejected.size}; likedSets=${liked.size}; keywordChars=${(rejected + liked).sumOf { it.keywordsCsv.take(80).length }}; systemChars=${systemInstruction.length}; promptChars=${prompt.length}; promptUtf8Bytes=${prompt.toByteArray().size}; schemaChars=${schema.length}; schemaUtf8Bytes=${schema.toByteArray().size}; titlesIncluded=false; rawPromptLogged=false")
             val response = container.aiEngineManager.generateStructuredJson(
-                systemInstruction = "Learn cautious recurring topic exclusions from keyword lists only. Return valid JSON only.",
+                systemInstruction = systemInstruction,
                 userPrompt = prompt,
                 jsonSchema = schema
             ).getOrThrow()
