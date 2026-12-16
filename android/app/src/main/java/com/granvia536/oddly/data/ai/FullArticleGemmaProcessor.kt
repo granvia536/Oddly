@@ -198,7 +198,7 @@ class FullArticleGemmaProcessor(
                 val chunks = splitArticleTextIntoChunks(fullText)
                 traceLogger.record(
                     "ARTICLE CHUNK PLAN",
-                    "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: ${chunks.size}\nChunk maximum: 1400 characters; overlap: 180 characters\nChunk sizes: ${chunks.mapIndexed { index, chunk -> "${index + 1}=${chunk.length}" }.joinToString(", ")}"
+                    "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: ${chunks.size}\nChunk maximum: 1400 characters; overlap: 0 characters\nChunk sizes: ${chunks.mapIndexed { index, chunk -> "${index + 1}=${chunk.length}" }.joinToString(", ")}"
                 )
                 val assessment = try {
                     assessCompleteArticle(article.title, article.publisherName, chunks)
@@ -243,6 +243,10 @@ class FullArticleGemmaProcessor(
                         aiChunkCount = chunks.size,
                         keywordsCsv = ""
                     )
+                )
+                traceLogger.record(
+                    "ASSESSMENT COMPLETE",
+                    "Title: ${article.title} | Chunks: ${chunks.size} | Subject: ${assessment.subject} | Summary: ${assessment.summary}"
                 )
                 monitor.gemmaProcessed()
                 monitor.finish(
