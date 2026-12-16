@@ -97,6 +97,40 @@ fun ArticleReaderScreen(
                 fontWeight = FontWeight.Bold
             )
 
+            if (article.aiProcessed && !article.aiExcluded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFFF1EFE8))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text(
+                        text = "ODDLY CLASSIFICATION",
+                        color = Color(0xFF55534A),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp
+                    )
+                    ReaderClassificationRow("Main subject", article.effectiveSubject)
+                    if (article.subcategories.isNotEmpty()) {
+                        ReaderClassificationRow(
+                            "Also covers",
+                            article.subcategories.joinToString(" · ")
+                        )
+                    }
+                    ReaderClassificationRow("Editorial tone", article.effectiveTone)
+                    ReaderClassificationRow("Humour", article.effectiveHumour)
+                    if (article.qualities.isNotEmpty()) {
+                        ReaderClassificationRow("Qualities", article.qualities.joinToString(" · "))
+                    }
+                    ReaderClassificationRow(
+                        "Unusualness",
+                        "${(article.aiUnusualnessScore.coerceIn(0f, 1f) * 100).toInt()}%"
+                    )
+                }
+            }
+
             when {
                 isLoading -> Box(
                     modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
@@ -120,5 +154,29 @@ fun ArticleReaderScreen(
                 )
             }
         }
+    }
+}
+
+
+@Composable
+private fun ReaderClassificationRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            color = Color(0xFF66645D),
+            fontSize = 14.sp,
+            modifier = Modifier.weight(0.9f)
+        )
+        Text(
+            text = value,
+            color = Color(0xFF202020),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1.1f)
+        )
     }
 }
