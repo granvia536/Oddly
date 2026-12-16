@@ -359,7 +359,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             }
             val result = container.modelDownloadManager.startDownload(url, hfToken)
             if (result.isSuccess) {
-                _snackbarMessages.tryEmit("Gemma 3 1B downloaded for overnight keyword learning.")
+                container.aiEngineManager.reloadWithNewSettings()
+                _snackbarMessages.tryEmit("Gemma 3 1B downloaded and ready for testing.")
             }
         }
     }
@@ -372,7 +373,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = container.modelDownloadManager.importLocalModel(uri)
             if (result.isSuccess) {
-                _snackbarMessages.tryEmit("Model imported for overnight keyword learning.")
+                container.aiEngineManager.reloadWithNewSettings()
+                _snackbarMessages.tryEmit("Model imported and ready for testing.")
             } else {
                 _snackbarMessages.tryEmit(
                     result.exceptionOrNull()?.message ?: "Could not verify selected file"
@@ -390,7 +392,31 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun runAiSelfTest() {
-        _snackbarMessages.tryEmit("Gemma is reserved for overnight keyword learning at 04:00.")
+        if (container.preferences.settings.value.gemmaIntervalMinutes <= 0L) {
+            _snackbarMessages.tryEmit(
+                "Set Gemma Learning Schedule to a testing interval to run the live AI test."
+            )
+            return
+        }
+        if (_isRunningSelfTest.value) return
+
+        viewModelScope.launch {
+            _isRunningSelfTest.value = true
+            _selfTestResult.value = null
+            try {
+                val result = container.aiEngineManager.runLiveSelfTest()
+                _selfTestResult.value = result
+                _snackbarMessages.tryEmit(
+                    if (result.success) "Gemma live AI test passed."
+                    else "Gemma live AI test failed: ${result.outputPreview}"
+                )
+            } catch (error: Exception) {
+                val message = error.message ?: "Unknown AI test error"
+                _snackbarMessages.tryEmit("Gemma live AI test failed: $message")
+            } finally {
+                _isRunningSelfTest.value = false
+            }
+        }
     }
 
     fun toggleSource(sourceId: String, enabled: Boolean) {
