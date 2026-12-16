@@ -78,7 +78,8 @@ class GemmaTraceLogger(context: Context) {
             "CHUNK NOTE RETRY" -> short(lines.firstOrNull(), 240)
             "CHUNK NOTE RETRY SUCCESS",
             "NOTE COMPACTION RETRY SUCCESS",
-            "FINAL SUBJECT RETRY" -> short(lines.firstOrNull(), 240)
+            "FINAL SUBJECT RETRY",
+            "FINAL ASSESSMENT RETRY" -> short(lines.firstOrNull(), 240)
             "NOTE COMPACTION RETRY" -> short(lines.firstOrNull(), 220)
             "ASSESSMENT COMPLETE" -> short(details.replace('\n', ' '), 520)
 
