@@ -39,7 +39,7 @@ interface ArticleDao {
     )
     suspend fun getUnprocessedArticles(limit: Int, nowEpochMs: Long): List<ArticleEntity>
 
-    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0 OR (aiExcluded = 0 AND keywordsCsv = '')")
     suspend fun countUnprocessedArticles(): Int
 
     @Query("""
@@ -147,7 +147,7 @@ interface ArticleDao {
     """)
     suspend fun clearInvalidLocalArticleImage(articleId: String, expectedImageUrl: String)
 
-    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0 OR (aiExcluded = 0 AND keywordsCsv = '')")
     fun observePendingAiCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 1 AND aiExcluded = 0")
