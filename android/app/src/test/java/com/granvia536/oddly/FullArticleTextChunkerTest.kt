@@ -37,4 +37,18 @@ class FullArticleTextChunkerTest {
         assertEquals(1, chunks.size)
         assertEquals(article.trim(), chunks.single())
     }
+    @Test
+    fun rejectsChunkNotesAboutAnUnrelatedArticle() {
+        val source = "Action has Christmas lights and festive decorations for the home before Christmas Eve."
+        val unrelated = "This article analyzes various Switch cases and charging grips for a console."
+        assertTrue(!com.granvia536.oddly.data.ai.isGroundedInSource(unrelated, source))
+    }
+
+    @Test
+    fun acceptsChunkNotesThatRetainTheActualArticleSubjects() {
+        val source = "Action has Christmas lights and festive decorations for the home before Christmas Eve."
+        val relevant = "The article describes Christmas lights sold by Action and festive home decorations."
+        assertTrue(com.granvia536.oddly.data.ai.isGroundedInSource(relevant, source))
+    }
+
 }
