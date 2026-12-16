@@ -24,35 +24,32 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
         val container = app.container
         val started = System.currentTimeMillis()
         val stage = "Overnight Gemma keyword refinement"
-        container.developerMonitor.start(stage, "Reviewing liked and disliked stories")
+        container.developerMonitor.start(stage, "Reviewing liked and disliked keyword sets")
         return try {
             if (!container.modelDownloadManager.isModelFilePresent()) error("Gemma model is not installed")
             val history = container.database.swipeHistoryDao().getAllForBackup()
-            // Keep the complete request comfortably below the model's context limit.
-            // Character counts are not token counts, so use very short examples.
+            // Send keyword metadata only. Article titles and other article text must never reach Gemma.
             val rejected = history.filter { it.action == ArticleEntity.SWIPE_DISLIKED }
                 .sortedByDescending { it.timestampEpochMs }.take(3)
             val liked = history.filter { it.action == ArticleEntity.SWIPE_LIKED }
                 .sortedByDescending { it.timestampEpochMs }.take(1)
             if (rejected.size < 3) error("Not enough rejected stories yet; at least three are required")
 
-            fun examples(rows: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>) =
-                rows.joinToString("\n") {
-                    "- ${it.articleTitle.take(38)}: ${it.keywordsCsv.take(18)}"
-                }
+            fun keywordExamples(rows: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>) =
+                rows.joinToString("\n") { "- ${it.keywordsCsv.take(80)}" }
 
             val prompt = """
-                Find a repeated specific topic in DISLIKED, absent from LIKED.
-                DISLIKED:
-                ${examples(rejected)}
-                LIKED (never block):
-                ${examples(liked)}
-                Ignore people, publishers, politics and generic terms.
-                Return at most 5 short keywords. If uncertain, return an empty array.
-            """.trimIndent().take(650)
+                Identify recurring specific topics in DISLIKED keywords, excluding topics in LIKED.
+                DISLIKED KEYWORDS:
+                ${keywordExamples(rejected)}
+                LIKED KEYWORDS (never block):
+                ${keywordExamples(liked)}
+                Ignore generic terms. Return at most 5 short topic keywords.
+                If there is no clear repeated pattern, return an empty array.
+            """.trimIndent()
             val schema = """{"type":"object","properties":{"blockedKeywords":{"type":"array","items":{"type":"string"}}},"required":["blockedKeywords"]}"""
             val response = container.aiEngineManager.generateStructuredJson(
-                systemInstruction = "You are a cautious personal content-preference analyst. Learn only recurring topic exclusions from the supplied swipe examples. Do not infer more than the evidence supports. Return valid JSON only.",
+                systemInstruction = "Learn cautious recurring topic exclusions from keyword lists only. Return valid JSON only.",
                 userPrompt = prompt,
                 jsonSchema = schema
             ).getOrThrow()
@@ -70,7 +67,7 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
             }.distinct().take(20)
             container.gemmaKeywordStore.recordRun(
                 success = true, keywords = safe,
-                result = "Completed · reviewed ${rejected.size} dislikes and ${liked.size} likes"
+                result = "Completed · reviewed ${rejected.size} disliked and ${liked.size} liked keyword sets"
             )
             container.developerMonitor.gemmaProcessed()
             container.developerMonitor.finish(stage, true, System.currentTimeMillis() - started, "Added ${safe.size} keyword candidates")
