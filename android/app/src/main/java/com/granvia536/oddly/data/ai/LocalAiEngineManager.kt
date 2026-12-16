@@ -193,6 +193,75 @@ class LocalAiEngineManager(
         }
     }
 
+    /**
+     * Runs one ordinary text-generation request. No response format, JSON schema,
+     * fallback request, JSON validation, or response parsing is involved.
+     */
+    suspend fun generatePlainText(
+        systemInstruction: String,
+        userPrompt: String,
+        maxOutputTokens: Int = 320
+    ): Result<String> = withContext(Dispatchers.Default) {
+        if (!ensureReadyIfModelInstalled()) {
+            val detail = (status.value as? AiEngineStatus.Error)?.message
+                ?: "Current model status: ${status.value}"
+            return@withContext Result.failure(
+                IllegalStateException("Gemma model initialisation failed: $detail")
+            )
+        }
+
+        engineMutex.withLock {
+            val activeEngine = engine
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Gemma engine is not available after successful readiness check.")
+                )
+            val started = System.currentTimeMillis()
+            try {
+                val config = ConversationConfig(
+                    systemInstruction = Contents.of(systemInstruction),
+                    samplerConfig = SamplerConfig(
+                        topK = 20,
+                        topP = 0.9,
+                        temperature = 0.1,
+                        seed = 42
+                    ),
+                    maxOutputToken = maxOutputTokens.coerceIn(64, 768),
+                    enableResponseFormat = false
+                )
+                traceLogger.record(
+                    "PLAIN-TEXT INFERENCE REQUEST",
+                    "Backend: $activeBackendLabel\\nMaximum output tokens: $maxOutputTokens\\nJSON response format: disabled\\nSystem instruction:\\n$systemInstruction\\n\\nUser prompt:\\n$userPrompt"
+                )
+                val raw = activeEngine.createConversation(config).use { conversation ->
+                    extractText(conversation.sendMessage(userPrompt))
+                }.trim()
+                traceLogger.record(
+                    "PLAIN-TEXT INFERENCE RESPONSE",
+                    "Duration: ${System.currentTimeMillis() - started} ms\\nCharacters: ${raw.length}\\nRaw response:\\n$raw"
+                )
+                check(raw.isNotBlank()) { "Gemma returned an empty plain-text response." }
+                Result.success(raw)
+            } catch (cancelled: CancellationException) {
+                traceLogger.record(
+                    "PLAIN-TEXT INFERENCE CANCELLED",
+                    "Backend: $activeBackendLabel\\nDuration: ${System.currentTimeMillis() - started} ms"
+                )
+                throw cancelled
+            } catch (error: Exception) {
+                traceLogger.record(
+                    "PLAIN-TEXT INFERENCE FAILURE",
+                    "Backend: $activeBackendLabel\\nDuration: ${System.currentTimeMillis() - started} ms\\n${error.stackTraceToString()}"
+                )
+                Result.failure(
+                    IllegalStateException(
+                        "Gemma plain-text inference failed on $activeBackendLabel: ${error.message ?: error.javaClass.simpleName}",
+                        error
+                    )
+                )
+            }
+        }
+    }
+
     suspend fun generateStructuredJson(
         systemInstruction: String,
         userPrompt: String,
