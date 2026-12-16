@@ -71,7 +71,7 @@ internal fun parseGemmaKeywords(raw: String): List<String> {
     }
     val keywords = entries.map {
         it.replace(Regex("^\\s*(?:[-*•]+|\\d+[.)])\\s*"), "")
-            .trim().trim('"', '\'', '.', ';', ':').replace(Regex("\\s+"), " ")
+            .trim().trim('"', '\'', '.', ',', ';', ':').replace(Regex("\\s+"), " ")
     }.filter { it.isNotBlank() }
     val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }
     require(distinct.size == 4) {
@@ -274,7 +274,7 @@ class FullArticleGemmaProcessor(
 
                 traceLogger.record(
                     "KEYWORD RESPONSE",
-                    "Title: ${article.title}\nRaw response characters: ${rawResponse.length}\nRaw response:\n$rawResponse"
+                    "Title: ${article.title}\nDuration: ${System.currentTimeMillis() - analysisStarted} ms\nRaw response characters: ${rawResponse.length}\nRaw response:\n$rawResponse"
                 )
 
                 val keywords = try {
