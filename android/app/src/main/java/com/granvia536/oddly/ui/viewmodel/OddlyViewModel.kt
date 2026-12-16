@@ -72,9 +72,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val gemmaNightStatus = container.gemmaKeywordStore.status
     val gemmaDiagnosticReport = container.gemmaDiagnostics.report
 
-    fun resetDeveloperMonitor() = container.developerMonitor.reset()
     fun developerReport(): String = container.gemmaDiagnostics.report.value
-    fun resetDeveloperMonitor() = container.gemmaDiagnostics.clear()
     fun resetDeveloperMonitor() = container.gemmaDiagnostics.clear()
 
     val feedSources: StateFlow<List<FeedSourceEntity>> = feedSourceDao.observeAll()
