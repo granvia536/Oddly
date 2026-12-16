@@ -170,7 +170,6 @@ fun SwipeDeck(
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
     onOpenDetails: (RankedArticle) -> Unit,
-    onOpenEditTags: (RankedArticle) -> Unit,
     headerStatus: String,
     isSyncingFeeds: Boolean,
     onSyncFeeds: () -> Unit,
