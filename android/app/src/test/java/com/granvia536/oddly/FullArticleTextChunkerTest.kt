@@ -19,7 +19,7 @@ class FullArticleTextChunkerTest {
 
         chunks.zipWithNext().forEach { (first, second) ->
             val shared = first.takeLast(35)
-            assertTrue("Adjacent chunks should overlap", second.contains(shared.take(15)))
+            assertTrue("Adjacent chunks should overlap", second.contains(shared.trimStart().take(15)))
         }
     }
 
