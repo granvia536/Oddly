@@ -20,16 +20,17 @@ import java.util.Locale
 internal fun splitArticleTextIntoChunks(
     text: String,
     maxChars: Int = 1_400,
-    overlap: Int = 0
+    overlap: Int = 0,
+    maxChunks: Int = Int.MAX_VALUE
 ): List<String> {
-    require(maxChars > overlap && overlap >= 0) { "Invalid chunk sizing." }
+    require(maxChars > overlap && overlap >= 0 && maxChunks > 0) { "Invalid chunk sizing." }
     val clean = text.replace(Regex("[\t ]+"), " ")
         .replace(Regex("\n{3,}"), "\n\n")
         .trim()
     require(clean.length >= 400) { "Publisher article text is too short to assess as a full article." }
     val chunks = mutableListOf<String>()
     var start = 0
-    while (start < clean.length) {
+    while (start < clean.length && chunks.size < maxChunks) {
         val hardEnd = (start + maxChars).coerceAtMost(clean.length)
         var end = hardEnd
         if (hardEnd < clean.length) {
@@ -195,13 +196,14 @@ class FullArticleGemmaProcessor(
 
                 val analysisStarted = System.currentTimeMillis()
                 monitor.start("Gemma full-text assessment", article.title)
-                val chunks = splitArticleTextIntoChunks(fullText)
+                val chunks = splitArticleTextIntoChunks(fullText, maxChars = 1_800, overlap = 0, maxChunks = 3)
+                val partialAssessment = fullText.length > 1_800 * 3
                 traceLogger.record(
                     "ARTICLE CHUNK PLAN",
-                    "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: ${chunks.size}\nChunk maximum: 1400 characters; overlap: 0 characters\nChunk sizes: ${chunks.mapIndexed { index, chunk -> "${index + 1}=${chunk.length}" }.joinToString(", ")}"
+                    "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: ${chunks.size}\nChunk maximum: 1800 characters; maximum chunks: 3; overlap: 0 characters\nCoverage: ${if (partialAssessment) "first 3 sections only; later text not analysed" else "entire extracted text"}\nChunk sizes: ${chunks.mapIndexed { index, chunk -> "${index + 1}=${chunk.length}" }.joinToString(", ")}"
                 )
                 val assessment = try {
-                    assessCompleteArticle(article.title, article.publisherName, chunks)
+                    assessCompleteArticle(article.title, article.publisherName, chunks, fullTextCoverage = !partialAssessment)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -234,7 +236,9 @@ class FullArticleGemmaProcessor(
                         aiQualitiesCsv = assessment.qualities.distinct().take(3).joinToString(","),
                         aiExcluded = false,
                         aiExclusionReason = null,
-                        aiSimilaritySummary = assessment.summary,
+                        aiSimilaritySummary = if (partialAssessment) {
+                            (assessment.summary.take(400).trimEnd() + " [Partial assessment: first 3 sections only.]").take(500)
+                        } else assessment.summary,
                         aiConfidence = assessment.confidence.coerceIn(0f, 1f),
                         aiAttemptCount = article.aiAttemptCount + 1,
                         aiNextAttemptAtEpochMs = null,
@@ -268,7 +272,8 @@ class FullArticleGemmaProcessor(
     private suspend fun assessCompleteArticle(
         title: String,
         publisher: String,
-        chunks: List<String>
+        chunks: List<String>,
+        fullTextCoverage: Boolean
     ): Assessment {
         val notes = mutableListOf<String>()
         chunks.forEachIndexed { index, chunk ->
@@ -288,21 +293,16 @@ class FullArticleGemmaProcessor(
                     "Chunk ${index + 1}/${chunks.size}", error.message ?: "Chunk assessment failed.")
                 throw error
             }
-            if (notes.size >= 6) {
-                val compacted = compactNotes(notes)
-                notes.clear()
-                notes += compacted
-            }
         }
 
         suspend fun requestFinalAssessment(correction: String): String =
             aiEngine.generateStructuredJson(
                 systemInstruction = FINAL_SYSTEM,
                 userPrompt = buildString {
-                    appendLine("Assess the article using the complete sequence of section notes below.")
+                    appendLine("Assess the article using only the supplied section notes. Never assume they cover sections that were not supplied.")
                     appendLine("Title: $title")
                     appendLine("Publisher: $publisher")
-                    appendLine("The notes cover every extracted section in order. Do not invent details.")
+                    appendLine(if (fullTextCoverage) "The notes cover the entire extracted article in order." else "These notes cover only the first three sections of a longer article. Do not imply you reviewed the omitted text.")
                     appendLine("MAIN SUBJECT: return a general topic/category of 1–4 words, not a headline, sentence, or description of what happens.")
                     appendLine("Never copy or shorten the headline. For example, for a headline beginning 'My AI Agents Are Starting...', use a category such as 'AI agents', not 'My AI Agents Are Starting'.")
                     appendLine("SUMMARY: write 2–4 informative sentences (about 60–80 words) covering the article's key facts and distinct points.")
@@ -312,7 +312,7 @@ class FullArticleGemmaProcessor(
                     notes.forEachIndexed { index, note -> appendLine("${index + 1}. $note") }
                 },
                 jsonSchema = ASSESSMENT_SCHEMA,
-                maxOutputTokens = 512
+                maxOutputTokens = 640
             ).getOrThrow()
 
         fun parseAssessment(finalResult: String): Assessment {
@@ -338,19 +338,24 @@ class FullArticleGemmaProcessor(
             require(isGroundedInSource("$subject $summary", notes.joinToString(" "))) {
                 "Gemma final subject/summary appears unrelated to the analysed article notes. Output: ${finalResult.take(220)}"
             }
+            val unusualnessValue = json.optDouble("unusualness_score", Double.NaN)
+            val confidenceValue = json.optDouble("confidence", Double.NaN)
+            require(unusualnessValue.isFinite() && unusualnessValue >= 0.0 && unusualnessValue <= 100.0) {
+                "Gemma returned an unusable unusualness score: $unusualnessValue"
+            }
+            require(confidenceValue.isFinite() && confidenceValue >= 0.0 && confidenceValue <= 100.0) {
+                "Gemma returned an unusable confidence score: $confidenceValue"
+            }
+            fun normalizedScore(value: Double): Float = (if (value > 1.0) value / 100.0 else value).toFloat().coerceIn(0f, 1f)
             return Assessment(
                 subject = subject.take(60),
                 subcategories = json.optJSONArray("subcategories").toStringList().take(3),
                 humour = humour.take(50),
                 tone = tone.take(50),
-                unusualness = json.optDouble("unusualness_score", -1.0).toFloat().also {
-                    require(it in 0f..1f) { "Gemma returned an invalid unusualness score." }
-                },
+                unusualness = normalizedScore(unusualnessValue),
                 qualities = json.optJSONArray("qualities").toStringList().take(3),
                 summary = summary.take(500),
-                confidence = json.optDouble("confidence", -1.0).toFloat().also {
-                    require(it in 0f..1f) { "Gemma returned an invalid confidence score." }
-                }
+                confidence = normalizedScore(confidenceValue)
             )
         }
 
@@ -360,12 +365,22 @@ class FullArticleGemmaProcessor(
 
         val firstError = firstAssessment.exceptionOrNull()?.message ?: "Invalid final assessment."
         traceLogger.record(
-            "FINAL SUBJECT RETRY",
-            "Title: $title | Rejected assessment: ${firstError.take(180)}"
+            "FINAL ASSESSMENT RETRY",
+            "Title: $title | Rejected field: ${firstError.take(180)}"
         )
-        val retryResult = requestFinalAssessment(
-            "CORRECTION REQUIRED: Your previous assessment was rejected because its main_subject was not a concise general category. Return a genuinely different 1–4 word topic label. Do not reuse the headline wording. Keep the summary factual and 2–4 sentences."
-        )
+        val correction = when {
+            firstError.contains("main subject", ignoreCase = true) || firstError.contains("main_subject", ignoreCase = true) ->
+                "CORRECTION: Fix only main_subject. Return a general 1–4 word topic category, not a headline or sentence."
+            firstError.contains("grounded", ignoreCase = true) || firstError.contains("unrelated", ignoreCase = true) ->
+                "CORRECTION: Ensure the subject and summary use concrete facts and terms present in the supplied notes."
+            firstError.contains("unusualness", ignoreCase = true) ->
+                "CORRECTION: unusualness_score must be a number from 0 to 1 (not a percentage)."
+            firstError.contains("confidence", ignoreCase = true) ->
+                "CORRECTION: confidence must be a number from 0 to 1 (not a percentage)."
+            else ->
+                "CORRECTION: Return every required field with the exact JSON types in the schema. Keep the subject concise and summary factual."
+        }
+        val retryResult = requestFinalAssessment(correction)
         return try {
             parseAssessment(retryResult)
         } catch (error: Exception) {
@@ -403,7 +418,7 @@ class FullArticleGemmaProcessor(
                     appendLine(chunk)
                 },
                 jsonSchema = NOTES_SCHEMA,
-                maxOutputTokens = 160
+                maxOutputTokens = 256
             ).getOrThrow()
             val json = parseJson(result)
             require(json.has("notes") && json.opt("notes") is String) {
@@ -427,40 +442,6 @@ class FullArticleGemmaProcessor(
         }
         traceLogger.record("CHUNK NOTE RETRY SUCCESS", "Chunk $chunkNumber/$totalChunks: $retry")
         return retry.take(1_200)
-    }
-
-    private suspend fun compactNotes(notes: List<String>): String {
-        suspend fun request(extraInstruction: String): String {
-            val result = aiEngine.generateStructuredJson(
-                systemInstruction = "Compress sequential article notes without adding facts. Preserve named entities, products, numbers, measurements, and important distinctions. Use the same language as the notes. Do not invent humour or tone.",
-                userPrompt = buildString {
-                    appendLine("Combine these notes into one compact note of at most 65 words.")
-                    appendLine("Keep concrete names and numbers exactly as written.")
-                    appendLine("Do not remove a section's distinct subject or introduce interpretation.")
-                    appendLine(extraInstruction)
-                    notes.forEachIndexed { index, note -> appendLine("${index + 1}. $note") }
-                },
-                jsonSchema = NOTES_SCHEMA,
-                maxOutputTokens = 128
-            ).getOrThrow()
-            val json = parseJson(result)
-            require(json.has("notes") && json.opt("notes") is String) {
-                "Gemma returned an invalid note while combining article sections."
-            }
-            return json.optString("notes").trim()
-        }
-
-        val sourceNotes = notes.joinToString(" ")
-        val first = request("")
-        if (first.isNotBlank() && isGroundedInSource(first, sourceNotes)) return first
-
-        traceLogger.record("NOTE COMPACTION RETRY", "Compacted note lacked a clear anchor. First note: $first")
-        val retry = request("RETRY: Include exact names, model names, numbers, or concrete subject terms from the original notes.")
-        require(retry.isNotBlank() && isGroundedInSource(retry, sourceNotes)) {
-            "Gemma could not preserve source anchors while combining article section notes."
-        }
-        traceLogger.record("NOTE COMPACTION RETRY SUCCESS", retry)
-        return retry
     }
 
     private suspend fun recordRetry(article: ArticleEntity, message: String) {
