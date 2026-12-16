@@ -6,9 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Gemma inference is enabled only for the scheduled overnight keyword-learning task. */
-const val OVERNIGHT_GEMMA_ENABLED = true
-
 private val LEGACY_KOTLIN_BLOCK_TERMS = listOf(
     "politics",
     "political",
