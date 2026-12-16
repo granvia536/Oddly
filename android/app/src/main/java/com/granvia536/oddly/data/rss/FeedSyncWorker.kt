@@ -51,8 +51,7 @@ class FeedSyncWorker(
                 articleDao = articleDao,
                 preferenceWeightDao = container.database.preferenceWeightDao(),
                 preferences = container.preferences,
-                monitor = container.developerMonitor,
-                gemmaKeywordStore = container.gemmaKeywordStore
+                monitor = container.developerMonitor
             )
             val processed = processor.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
             val pendingAi = articleDao.countUnprocessedArticles()
