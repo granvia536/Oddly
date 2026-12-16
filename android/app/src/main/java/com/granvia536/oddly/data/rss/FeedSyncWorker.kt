@@ -51,7 +51,10 @@ class FeedSyncWorker(
                 articleDao.countArticlesNeedingImages()
             )
             Log.i(TAG, "full_text_gemma processed=$processed pending=$pendingAi")
-            var shouldContinueCuration = pendingAi > 0 && processed > 0
+            val pendingEligibleAi = articleDao.countEligibleUnprocessedArticles(System.currentTimeMillis())
+            var shouldContinueCuration =
+                container.aiEngineManager.status.value is com.granvia536.oddly.data.ai.AiEngineStatus.Ready &&
+                    pendingEligibleAi > 0
 
             val imageBatchStarted = System.currentTimeMillis()
             val imagesAdded = container.commonsImageRepository.fillMissingArticleImages(limit = IMAGES_PER_WORKER)
