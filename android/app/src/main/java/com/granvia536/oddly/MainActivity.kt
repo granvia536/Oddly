@@ -99,7 +99,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val downloadState by viewModel.modelDownloadState.collectAsStateWithLifecycle()
     val engineStatus by viewModel.aiEngineStatus.collectAsStateWithLifecycle()
     val analysisProgress by viewModel.analysisProgress.collectAsStateWithLifecycle()
-    val developerSnapshot by viewModel.developerSnapshot.collectAsStateWithLifecycle()
+    val gemmaDiagnosticReport by viewModel.gemmaDiagnosticReport.collectAsStateWithLifecycle()
     val gemmaNightStatus by viewModel.gemmaNightStatus.collectAsStateWithLifecycle()
     val isSyncingFeeds by viewModel.isSyncingFeeds.collectAsStateWithLifecycle()
     val selfTestResult by viewModel.selfTestResult.collectAsStateWithLifecycle()
@@ -294,69 +294,28 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     .background(Color(0xF20B0D10)).verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("ODDLY — DEVELOPER MONITOR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("This app session · updates live", color = Color.LightGray, fontSize = 10.sp)
-                Text("Publisher feed fetches: ${developerSnapshot.stages.firstOrNull { it.name == "Publisher fetch" }?.completed ?: 0} done", color = Color.White, fontSize = 12.sp)
-                Text("Feed items received: ${developerSnapshot.feedItemsReceived}", color = Color.White, fontSize = 12.sp)
-                Text("New articles saved: ${developerSnapshot.articlesAdded}", color = Color.White, fontSize = 12.sp)
-                Text("Duplicates skipped: ${developerSnapshot.duplicateArticlesSkipped}", color = Color.White, fontSize = 12.sp)
-                Text("Invalid feed entries: ${developerSnapshot.invalidFeedEntries}", color = Color.White, fontSize = 12.sp)
-                Text("Publisher image URLs found: ${developerSnapshot.publisherImagesFound}", color = Color.White, fontSize = 12.sp)
-                Text("Images downloaded locally: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 12.sp)
-                Text("Gemma articles processed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
+                Text("ODDLY — GEMMA MODEL DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Text(
-                    if (settings.gemmaIntervalMinutes == 0L) "OVERNIGHT GEMMA — 04:00 · CHARGING ONLY"
-                    else "GEMMA TEST MODE — EVERY ${settings.gemmaIntervalMinutes} MINUTES",
+                    if (settings.gemmaIntervalMinutes == 0L) "SCHEDULE: DAILY 04:00 · CHARGING ONLY"
+                    else "TEST MODE: EVERY ${settings.gemmaIntervalMinutes} MINUTES",
                     color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp
                 )
-                Text("Completed nights: ${gemmaNightStatus.completedNights}", color = Color.White, fontSize = 12.sp)
-                Text("Attempts: ${gemmaNightStatus.attemptedNights}", color = Color.White, fontSize = 12.sp)
+                Text("Gemma attempts: ${gemmaNightStatus.attemptedNights} · successful: ${gemmaNightStatus.completedNights}", color = Color.White, fontSize = 12.sp)
                 Text("Last run: ${if (gemmaNightStatus.lastRunAtEpochMs > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(gemmaNightStatus.lastRunAtEpochMs)) else "Not run yet"}", color = Color.White, fontSize = 10.sp)
                 Text("Last result: ${gemmaNightStatus.lastResult}", color = Color.LightGray, fontSize = 10.sp)
-                Text("Gemma-blocked keywords: ${gemmaNightStatus.blockedKeywords.size}", color = Color.White, fontSize = 12.sp)
-                if (gemmaNightStatus.blockedKeywords.isEmpty()) {
-                    Text("No Gemma keywords blocked yet.", color = Color.LightGray, fontSize = 10.sp)
-                } else {
-                    gemmaNightStatus.blockedKeywords.sorted().forEach { keyword ->
-                        Text("• $keyword", color = Color.White, fontSize = 11.sp)
-                    }
-                }
-                Text("Rule-based stories processed: ${developerSnapshot.stages.firstOrNull { it.name == "Rule-based article processing" }?.completed ?: 0}", color = Color.White, fontSize = 12.sp)
-                Text("Waiting for curation: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
-                Text("Waiting for images: ${developerSnapshot.pendingImages}", color = Color.White, fontSize = 12.sp)
-                Text("PROCESS COUNTS & TIMINGS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.stages.forEach { stage ->
-                    val activeFor = if (stage.active > 0 && stage.activeSinceMs > 0) developerClock - stage.activeSinceMs else 0L
-                    val stalled = activeFor >= 30000
-                    Text(
-                        text = "${stage.name}: ${stage.completed} done · ${stage.failed} failed · ${stage.active} active",
-                        color = if (stalled) Color(0xFFFFB36B) else Color.White,
-                        fontSize = 11.sp
-                    )
-                    Text(
-                        text = "Avg ${stage.averageDurationMs}ms · last ${stage.lastDurationMs}ms" +
-                            (if (activeFor > 0) " · running ${activeFor / 1000}s" else "") +
-                            (if (stage.currentDetail.isNotBlank()) " · ${stage.currentDetail.take(90)}" else "") +
-                            (if (stage.lastError.isNotBlank()) " · Error: ${stage.lastError}" else ""),
-                        color = Color.LightGray,
-                        fontSize = 10.sp
-                    )
-                }
-                Text("PUBLISHERS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.publishers.forEach { (name, status) ->
-                    Text("$name — $status", color = Color.White, fontSize = 10.sp)
-                }
+                Text("Accepted blocked keywords: ${gemmaNightStatus.blockedKeywords.joinToString(", ").ifBlank { "none" }}", color = Color.White, fontSize = 11.sp)
+                Text("FULL GEMMA EVENT LOG", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(gemmaDiagnosticReport, color = Color.White, fontSize = 9.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text("COPY REPORT", modifier = Modifier.clickable {
+                    Text("COPY GEMMA REPORT", modifier = Modifier.clickable {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Oddly developer report", viewModel.developerReport()))
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Oddly Gemma diagnostics", viewModel.developerReport()))
                     }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("RESET COUNTERS", modifier = Modifier.clickable {
+                    Text("CLEAR GEMMA LOG", modifier = Modifier.clickable {
                         viewModel.resetDeveloperMonitor()
                     }, color = Color(0xFFFFC58A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("CLOSE", modifier = Modifier.clickable { developerOpen = false }, color = Color.White, fontSize = 11.sp)
                 }
-                Text("An operation running for 30 seconds or more is highlighted. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 9.sp)
             }
         }
         }
