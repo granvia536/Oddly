@@ -36,6 +36,8 @@ data class OddlySettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val languageFilter: LanguageFilter = LanguageFilter.ALL,
     val refreshIntervalHours: Long = 8L,
+    // 0 = daily at 04:00; positive values run at a testing interval in minutes.
+    val gemmaIntervalMinutes: Long = 0L,
     val excludePoliticsAndElections: Boolean = true,
     val excludeWarsAndTerrorism: Boolean = true,
     val excludeDisastersAndTragedies: Boolean = true,
@@ -132,6 +134,7 @@ class AppPreferences(context: Context) {
             themeMode = theme,
             languageFilter = lang,
             refreshIntervalHours = prefs.getLong("refresh_hours", 8L),
+            gemmaIntervalMinutes = prefs.getLong("gemma_interval_minutes", 0L).coerceIn(0L, 60L),
             excludePoliticsAndElections = prefs.getBoolean("excl_politics", true),
             excludeWarsAndTerrorism = prefs.getBoolean("excl_wars", true),
             excludeDisastersAndTragedies = prefs.getBoolean("excl_disasters", true),
@@ -158,6 +161,7 @@ class AppPreferences(context: Context) {
             .putString("theme_mode", next.themeMode.name)
             .putString("language_filter", next.languageFilter.name)
             .putLong("refresh_hours", next.refreshIntervalHours)
+            .putLong("gemma_interval_minutes", next.gemmaIntervalMinutes.coerceIn(0L, 60L))
             .putBoolean("excl_politics", next.excludePoliticsAndElections)
             .putBoolean("excl_wars", next.excludeWarsAndTerrorism)
             .putBoolean("excl_disasters", next.excludeDisastersAndTragedies)
