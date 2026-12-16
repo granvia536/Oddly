@@ -96,7 +96,7 @@ class FastArticleProcessorTest {
             defaults
         )
         assertNotNull(politics)
-        assertTrue(politics!!.contains("Politics"))
+        assertTrue(politics!!.contains("Strict exclusion"))
 
         val custom = FastArticleProcessor.findExclusionReason(
             "A new documentary about unusual deep-sea creatures",
@@ -130,15 +130,29 @@ class FastArticleProcessorTest {
 
     @Test
     fun strictTopicsCanBeEditedOrRemovedFromSettings() {
-        val removed = OddlySettings(
-            customBlockedKeywords = "",
-            excludePoliticsAndElections = false
-        )
+        val removed = OddlySettings(customBlockedKeywords = "")
         assertNull(FastArticleProcessor.findExclusionReason("Elon Musk launches a new project", removed))
 
         val edited = removed.copy(customBlockedKeywords = "space tourism")
         assertNotNull(FastArticleProcessor.findExclusionReason("Space tourism takes off", edited))
         assertNull(FastArticleProcessor.findExclusionReason("Elon Musk launches a new project", edited))
+    }
+
+    @Test
+    fun formerKotlinToggleRulesAreNowEditableListEntries() {
+        val defaults = OddlySettings()
+        listOf(
+            "The election campaign enters its final week",
+            "A new armed conflict is reported",
+            "A major earthquake strikes the region",
+            "A murder trial begins",
+            "The stock market closes higher"
+        ).forEach { headline ->
+            assertNotNull("Must match the migrated editable list: $headline", FastArticleProcessor.findExclusionReason(headline, defaults))
+        }
+        val edited = defaults.copy(customBlockedKeywords = "deep sea, space tourism")
+        assertNotNull(FastArticleProcessor.findExclusionReason("Space tourism takes off", edited))
+        assertNull(FastArticleProcessor.findExclusionReason("A political debate takes place", edited))
     }
 
     @Test

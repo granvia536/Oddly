@@ -9,11 +9,158 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Gemma inference is enabled only for the scheduled overnight keyword-learning task. */
 const val OVERNIGHT_GEMMA_ENABLED = true
 
-val DEFAULT_STRICT_BLOCK_KEYWORDS = listOf(
-    "trump", "donald trump", "gaza", "barca", "soccer", "football", "padel", "futbol", "puigdemont",
-    "elon musk", "futbolistas", "baloncesto", "ada colau"
+private val LEGACY_KOTLIN_BLOCK_TERMS = listOf(
+    "politics",
+    "political",
+    "election",
+    "elections",
+    "electoral",
+    "referendum",
+    "parliament",
+    "politician",
+    "politicians",
+    "political party",
+    "puigdemont",
+    "junts per catalunya",
+    "erc",
+    "psc",
+    "psoe",
+    "gobierno",
+    "presidente del gobierno",
+    "president del govern",
+    "ministro",
+    "ministra",
+    "ministerio",
+    "parlamento",
+    "partido politico",
+    "partido político",
+    "campana electoral",
+    "campaña electoral",
+    "alcalde",
+    "alcaldesa",
+    "govern",
+    "conseller",
+    "consellera",
+    "parlament",
+    "eleccions municipals",
+    "vox",
+    "partido popular",
+    "pedro sanchez",
+    "salvador illa",
+    "oriol junqueras",
+    "independentismo",
+    "procés",
+    "legislation",
+    "congreso de los diputados",
+    "senado español",
+    "elecciones",
+    "política",
+    "político",
+    "partidos políticos",
+    "referéndum",
+    "eleccions",
+    "congrés",
+    "war",
+    "armed conflict",
+    "military strike",
+    "airstrike",
+    "missile attack",
+    "invasion",
+    "invasión",
+    "invasio",
+    "invasió",
+    "terrorism",
+    "terrorist attack",
+    "hostage",
+    "bombing",
+    "guerra",
+    "conflicto armado",
+    "conflicte armat",
+    "bombardeo",
+    "bombardeig",
+    "rehén",
+    "ostatge",
+    "ataque militar",
+    "atac militar",
+    "terrorismo",
+    "terrorisme",
+    "atentado",
+    "atemptat",
+    "earthquake",
+    "tsunami",
+    "hurricane",
+    "wildfire",
+    "flood",
+    "landslide",
+    "fatal accident",
+    "plane crash",
+    "train crash",
+    "tragedy",
+    "terremoto",
+    "terratrèmol",
+    "inundación",
+    "inundacio",
+    "inundació",
+    "huracan",
+    "huracán",
+    "huracà",
+    "incendio forestal",
+    "incendi forestal",
+    "accidente mortal",
+    "accident mortal",
+    "accidente de tren",
+    "accidente aéreo",
+    "tragedia",
+    "tragèdia",
+    "murder",
+    "homicide",
+    "manslaughter",
+    "rape",
+    "sexual assault",
+    "kidnapping",
+    "violent crime",
+    "court trial",
+    "abuse",
+    "robbery",
+    "asesinato",
+    "assassinat",
+    "homicidio",
+    "homicidi",
+    "violación",
+    "violacio",
+    "violació",
+    "secuestro",
+    "segrest",
+    "agresión sexual",
+    "agressió sexual",
+    "robo violento",
+    "robatori violent",
+    "juicio penal",
+    "stock market",
+    "quarterly earnings",
+    "share price",
+    "interest rates",
+    "central bank",
+    "inflation report",
+    "market close",
+    "earnings report",
+    "bolsa",
+    "inflacion",
+    "inflación",
+    "inflacio",
+    "inflació",
+    "tipos de interés",
+    "tipus d interes",
+    "resultados trimestrales",
+    "resultats trimestrals"
 )
 
+val DEFAULT_STRICT_BLOCK_KEYWORDS = (
+    listOf(
+        "trump", "donald trump", "gaza", "barca", "soccer", "football", "padel", "futbol",
+        "futbolistas", "baloncesto", "ada colau", "elon musk"
+    ) + LEGACY_KOTLIN_BLOCK_TERMS
+).distinct()
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
     LIGHT("Editorial Cream"),
@@ -36,11 +183,6 @@ data class OddlySettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     val languageFilter: LanguageFilter = LanguageFilter.ALL,
     val refreshIntervalHours: Long = 8L,
-    val excludePoliticsAndElections: Boolean = true,
-    val excludeWarsAndTerrorism: Boolean = true,
-    val excludeDisastersAndTragedies: Boolean = true,
-    val excludeSeriousCrime: Boolean = true,
-    val excludeRoutineFinance: Boolean = true,
     val customBlockedKeywords: String = DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(","),
     val explorationRate: Float = 0.18f,
     val backendPreference: AiBackendPreference = AiBackendPreference.AUTO_CPU_FIRST,
@@ -53,19 +195,6 @@ data class OddlySettings(
     val darkArticleReader: Boolean = true,
     val learnedAllowedKeywords: String = ""
 ) {
-    val activeExclusionTopics: List<String>
-        get() = buildList {
-            if (excludePoliticsAndElections) add("politics, elections, legislation, partisan disputes")
-            if (excludeWarsAndTerrorism) add("wars, armed conflict, military strikes, terrorism")
-            if (excludeDisastersAndTragedies) add("natural disasters, fatal accidents, tragedies, depressing grief")
-            if (excludeSeriousCrime) add("murder, violent crime, court trials, abuse")
-            if (excludeRoutineFinance) add("stock markets, quarterly earnings, interest rates, routine financial news")
-            customBlockedKeywords.split(",")
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .forEach { add(it) }
-        }
-
     companion object {
         const val DEFAULT_MODEL_URL =
             "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.litertlm"
@@ -79,27 +208,31 @@ class AppPreferences(context: Context) {
         context.applicationContext.getSharedPreferences("oddly_prefs", Context.MODE_PRIVATE)
 
     init {
-        // Add these requested permanent exclusions to existing installations exactly once.
-        if (!prefs.getBoolean("strict_block_trump_gaza_migration_v1", false)) {
+        // Migrate every former hard-coded Kotlin exclusion into the editable list once.
+        if (!prefs.getBoolean("strict_kotlin_terms_migrated_v1", false)) {
             val existing = if (prefs.contains("strict_blocked_v2")) {
                 prefs.getString("strict_blocked_v2", "") ?: ""
             } else {
                 (DEFAULT_STRICT_BLOCK_KEYWORDS +
-                    (prefs.getString("custom_blocked", "") ?: "").split(",")
-                        .map { it.trim() }.filter { it.isNotBlank() })
-                    .distinctBy { it.lowercase() }
+                    (prefs.getString("custom_blocked", "") ?: "").split(",").map { it.trim() })
+                    .filter { it.isNotBlank() }
                     .joinToString(",")
             }
-            val updated = (existing.split(",").map { it.trim() } +
-                listOf("trump", "donald trump", "gaza"))
+            val migrated = (existing.split(",").map { it.trim() } + LEGACY_KOTLIN_BLOCK_TERMS)
                 .filter { it.isNotBlank() }
                 .distinctBy { it.lowercase() }
                 .joinToString(",")
             prefs.edit()
-                .putString("strict_blocked_v2", updated)
-                .putString("custom_blocked", updated)
-                .putBoolean("strict_block_trump_gaza_migration_v1", true)
+                .putString("strict_blocked_v2", migrated)
+                .putString("custom_blocked", migrated)
+                .putBoolean("strict_kotlin_terms_migrated_v1", true)
                 .apply()
+        }
+        // Keep a recoverable on-device snapshot for the Settings Load button.
+        if (!prefs.contains("strict_blocked_saved_v1")) {
+            val current = prefs.getString("strict_blocked_v2", null)
+                ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
+            prefs.edit().putString("strict_blocked_saved_v1", current).apply()
         }
     }
 
@@ -132,11 +265,6 @@ class AppPreferences(context: Context) {
             themeMode = theme,
             languageFilter = lang,
             refreshIntervalHours = prefs.getLong("refresh_hours", 8L),
-            excludePoliticsAndElections = prefs.getBoolean("excl_politics", true),
-            excludeWarsAndTerrorism = prefs.getBoolean("excl_wars", true),
-            excludeDisastersAndTragedies = prefs.getBoolean("excl_disasters", true),
-            excludeSeriousCrime = prefs.getBoolean("excl_crime", true),
-            excludeRoutineFinance = prefs.getBoolean("excl_finance", true),
             customBlockedKeywords = strictKeywords,
             explorationRate = prefs.getFloat("exploration_rate", 0.18f),
             backendPreference = backend,
@@ -158,11 +286,6 @@ class AppPreferences(context: Context) {
             .putString("theme_mode", next.themeMode.name)
             .putString("language_filter", next.languageFilter.name)
             .putLong("refresh_hours", next.refreshIntervalHours)
-            .putBoolean("excl_politics", next.excludePoliticsAndElections)
-            .putBoolean("excl_wars", next.excludeWarsAndTerrorism)
-            .putBoolean("excl_disasters", next.excludeDisastersAndTragedies)
-            .putBoolean("excl_crime", next.excludeSeriousCrime)
-            .putBoolean("excl_finance", next.excludeRoutineFinance)
             .putString("custom_blocked", next.customBlockedKeywords)
             .putString("strict_blocked_v2", next.customBlockedKeywords)
             .putFloat("exploration_rate", next.explorationRate)
@@ -178,4 +301,10 @@ class AppPreferences(context: Context) {
             .apply()
         _settings.value = next
     }
+
+    fun saveStrictKeywordsSnapshot(keywords: String) {
+        prefs.edit().putString("strict_blocked_saved_v1", keywords).apply()
+    }
+
+    fun loadStrictKeywordsSnapshot(): String? = prefs.getString("strict_blocked_saved_v1", null)
 }

@@ -427,13 +427,24 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateStrictKeywords(keywords: String) {
         val cleaned = keywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            .distinctBy { it.lowercase() }.joinToString(",")
+            .distinctBy { it.lowercase() }.joinToString(", ")
         container.preferences.update { it.copy(customBlockedKeywords = cleaned) }
+        container.preferences.saveStrictKeywordsSnapshot(cleaned)
         viewModelScope.launch {
             articleDao.markAllForReanalysis()
             FeedSyncWorker.enqueueCurationOnly(app)
-            _snackbarMessages.tryEmit("Strict filters updated. Stories are being checked again.")
+            _snackbarMessages.tryEmit("Blocked list saved to this phone. Existing stories are being checked again.")
         }
+    }
+
+    fun loadSavedStrictKeywords() {
+        val saved = container.preferences.loadStrictKeywordsSnapshot()
+        if (saved.isNullOrBlank()) {
+            _snackbarMessages.tryEmit("No saved blocked list was found on this phone.")
+            return
+        }
+        updateStrictKeywords(saved)
+        _snackbarMessages.tryEmit("Saved blocked list loaded from this phone.")
     }
 
     fun setLanguageFilter(lang: LanguageFilter) {
@@ -453,25 +464,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateExclusions(
-        politics: Boolean = settings.value.excludePoliticsAndElections,
-        wars: Boolean = settings.value.excludeWarsAndTerrorism,
-        disasters: Boolean = settings.value.excludeDisastersAndTragedies,
-        crime: Boolean = settings.value.excludeSeriousCrime,
-        finance: Boolean = settings.value.excludeRoutineFinance,
-        customKeywords: String = settings.value.customBlockedKeywords
-    ) {
-        container.preferences.update {
-            it.copy(
-                excludePoliticsAndElections = politics,
-                excludeWarsAndTerrorism = wars,
-                excludeDisastersAndTragedies = disasters,
-                excludeSeriousCrime = crime,
-                excludeRoutineFinance = finance,
-                customBlockedKeywords = customKeywords
-            )
-        }
-    }
 
     fun reanalyzeAllWithUpdatedRules() {
         viewModelScope.launch {

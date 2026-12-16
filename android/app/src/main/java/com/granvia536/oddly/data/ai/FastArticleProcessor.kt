@@ -135,44 +135,14 @@ class FastArticleProcessor(
             "Culture" to listOf("art", "arte", "artista", "artist", "museum", "museo", "museu", "music", "musica", "música", "film", "pelicula", "película", "pel·lícula", "book", "libro", "llibre", "literature", "literatura", "festival", "tradition", "tradicion", "tradición", "tradicio", "tradició", "culture", "cultura")
         )
 
-        private val POLITICAL_TERMS = listOf(
-            "politics", "political", "election", "elections", "electoral", "referendum", "parliament",
-            "politician", "politicians", "political party", "puigdemont", "junts per catalunya", "erc", "psc", "psoe", "gobierno", "presidente del gobierno", "president del govern", "ministro", "ministra", "ministerio", "parlamento", "partido politico", "partido político", "campana electoral", "campaña electoral", "alcalde", "alcaldesa", "govern", "conseller", "consellera", "parlament", "eleccions municipals",
-            "vox", "partido popular", "pedro sanchez", "salvador illa", "oriol junqueras",
-            "independentismo", "procés", "legislation", "congreso de los diputados", "senado español",
-            "elecciones", "política", "político", "partidos políticos", "referéndum", "eleccions", "congrés"
-        )
-        private val WAR_TERMS = listOf(
-            "war", "armed conflict", "military strike", "airstrike", "missile attack", "invasion", "invasión", "invasio", "invasió",
-            "terrorism", "terrorist attack", "hostage", "bombing", "guerra", "conflicto armado", "conflicte armat", "bombardeo", "bombardeig", "rehén", "ostatge", "ataque militar", "atac militar", "terrorismo", "terrorisme", "atentado", "atemptat"
-        )
-        private val DISASTER_TERMS = listOf(
-            "earthquake", "tsunami", "hurricane", "wildfire", "flood", "landslide", "fatal accident",
-            "plane crash", "train crash", "tragedy", "terremoto", "terratrèmol", "inundación", "inundacio", "inundació", "huracan", "huracán", "huracà", "incendio forestal", "incendi forestal", "accidente mortal", "accident mortal", "accidente de tren", "accidente aéreo", "tragedia", "tragèdia"
-        )
-        private val CRIME_TERMS = listOf(
-            "murder", "homicide", "manslaughter", "rape", "sexual assault", "kidnapping", "violent crime",
-            "court trial", "abuse", "robbery", "asesinato", "assassinat", "homicidio", "homicidi", "violación", "violacio", "violació", "secuestro", "segrest", "agresión sexual", "agressió sexual", "robo violento", "robatori violent", "juicio penal"
-        )
-        private val FINANCE_TERMS = listOf(
-            "stock market", "quarterly earnings", "share price", "interest rates", "central bank",
-            "inflation report", "market close", "earnings report", "bolsa", "inflacion", "inflación", "inflacio", "inflació", "tipos de interés", "tipus d interes", "resultados trimestrales", "resultats trimestrals"
-        )
-
         fun findExclusionReason(text: String, settings: OddlySettings): String? {
             val normalized = normalize(text)
-            fun match(terms: List<String>) = terms.firstOrNull {
-                containsNormalized(normalized, normalize(it))
-            }
-            if (settings.excludePoliticsAndElections) match(POLITICAL_TERMS)?.let { return "Politics/elections: $it" }
-            if (settings.excludeWarsAndTerrorism) match(WAR_TERMS)?.let { return "War/terrorism: $it" }
-            if (settings.excludeDisastersAndTragedies) match(DISASTER_TERMS)?.let { return "Disaster/tragedy: $it" }
-            if (settings.excludeSeriousCrime) match(CRIME_TERMS)?.let { return "Serious crime: $it" }
-            if (settings.excludeRoutineFinance) match(FINANCE_TERMS)?.let { return "Routine finance: $it" }
-            val strictTerms = settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            strictTerms.firstOrNull { containsNormalized(normalized, normalize(it)) }
-                ?.let { return "Strict exclusion: $it" }
-            return null
+            val blockedTerms = settings.customBlockedKeywords
+                .split(",")
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+            return blockedTerms.firstOrNull { containsNormalized(normalized, normalize(it)) }
+                ?.let { "Strict exclusion: $it" }
         }
 
         private fun containsPhrase(text: String, phrase: String) =

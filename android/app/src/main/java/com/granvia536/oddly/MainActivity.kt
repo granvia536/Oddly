@@ -255,10 +255,8 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onSetLanguageFilter = viewModel::setLanguageFilter,
                     onSetRefreshInterval = viewModel::setRefreshIntervalHours,
                     onSetBackendPref = viewModel::setBackendPreference,
-                    onUpdateExclusions = { pol, war, dis, cri, fin, kw ->
-                        viewModel.updateExclusions(pol, war, dis, cri, fin, kw)
-                    },
-                    onUpdateStrictKeywords = viewModel::updateStrictKeywords,
+                    onSaveStrictKeywords = viewModel::updateStrictKeywords,
+                    onLoadSavedStrictKeywords = viewModel::loadSavedStrictKeywords,
                     onReanalyzeAll = viewModel::reanalyzeAllWithUpdatedRules,
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
