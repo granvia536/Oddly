@@ -28,29 +28,28 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
         return try {
             if (!container.modelDownloadManager.isModelFilePresent()) error("Gemma model is not installed")
             val history = container.database.swipeHistoryDao().getAllForBackup()
-            // The installed 1B model is configured for a 1,024-token input limit.
-            // Use a small, recent sample so Spanish titles/keywords cannot overflow it.
+            // Keep the complete request comfortably below the model's context limit.
+            // Character counts are not token counts, so use very short examples.
             val rejected = history.filter { it.action == ArticleEntity.SWIPE_DISLIKED }
-                .sortedByDescending { it.timestampEpochMs }.take(5)
-            val liked = history.filter { it.action == ArticleEntity.SWIPE_LIKED }
                 .sortedByDescending { it.timestampEpochMs }.take(3)
-            if (rejected.size < 5) error("Not enough rejected stories yet; at least five are required")
+            val liked = history.filter { it.action == ArticleEntity.SWIPE_LIKED }
+                .sortedByDescending { it.timestampEpochMs }.take(1)
+            if (rejected.size < 3) error("Not enough rejected stories yet; at least three are required")
 
             fun examples(rows: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>) =
                 rows.joinToString("\n") {
-                    "- ${it.articleTitle.take(65)} | keywords: ${it.keywordsCsv.take(35)}"
+                    "- ${it.articleTitle.take(38)}: ${it.keywordsCsv.take(18)}"
                 }
 
             val prompt = """
-                Find repeated, specific subjects in these recent dislikes.
+                Find a repeated specific topic in DISLIKED, absent from LIKED.
                 DISLIKED:
                 ${examples(rejected)}
-                LIKED (do not block):
+                LIKED (never block):
                 ${examples(liked)}
-                Return only a subject repeated across dislikes and absent from likes.
-                Ignore generic terms, publishers, people, politics and one-off events.
-                Return up to 10 short phrases, or an empty array if no clear pattern exists.
-            """.trimIndent().take(1500)
+                Ignore people, publishers, politics and generic terms.
+                Return at most 5 short keywords. If uncertain, return an empty array.
+            """.trimIndent().take(650)
             val schema = """{"type":"object","properties":{"blockedKeywords":{"type":"array","items":{"type":"string"}}},"required":["blockedKeywords"]}"""
             val response = container.aiEngineManager.generateStructuredJson(
                 systemInstruction = "You are a cautious personal content-preference analyst. Learn only recurring topic exclusions from the supplied swipe examples. Do not infer more than the evidence supports. Return valid JSON only.",
