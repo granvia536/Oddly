@@ -5,6 +5,7 @@ import com.granvia536.oddly.data.ai.GemmaKeywordStore
 import com.granvia536.oddly.data.ai.LocalAiEngineManager
 import com.granvia536.oddly.data.ai.ModelDownloadManager
 import com.granvia536.oddly.data.debug.DeveloperMonitor
+import com.granvia536.oddly.data.debug.GemmaDiagnostics
 import com.granvia536.oddly.data.db.OddlyDatabase
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.rss.FeedCollector
@@ -18,6 +19,7 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     val developerMonitor: DeveloperMonitor = DeveloperMonitor()
+    val gemmaDiagnostics: GemmaDiagnostics = GemmaDiagnostics(appContext)
     val preferences: AppPreferences = AppPreferences(appContext)
     val gemmaKeywordStore: GemmaKeywordStore = GemmaKeywordStore(appContext)
     val database: OddlyDatabase = OddlyDatabase.build(appContext)
@@ -47,7 +49,8 @@ class AppContainer(context: Context) {
     val aiEngineManager: LocalAiEngineManager = LocalAiEngineManager(
         context = appContext,
         downloadManager = modelDownloadManager,
-        preferences = preferences
+        preferences = preferences,
+        diagnostics = gemmaDiagnostics
     )
 
     val feedCollector: FeedCollector = FeedCollector(
