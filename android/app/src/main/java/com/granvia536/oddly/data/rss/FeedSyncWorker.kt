@@ -39,8 +39,8 @@ class FeedSyncWorker(
                 return Result.success()
             }
 
-            // Articles enter Discover only after full publisher text has been read
-            // and Gemma has returned a valid assessment. There is no RSS-summary fallback.
+            // Diagnostic mode stores one raw plain-text Gemma response per article.
+            // No JSON parsing, editorial assessment, or RSS-summary fallback is used.
             val articleDao = container.database.articleDao()
             val processed = container.fullArticleGemmaProcessor.processPendingBatch(
                 maxItems = ARTICLES_PER_WORKER
