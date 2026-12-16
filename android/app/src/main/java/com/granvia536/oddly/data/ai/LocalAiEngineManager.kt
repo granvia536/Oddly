@@ -195,18 +195,23 @@ class LocalAiEngineManager(
                     maxOutputToken = 112,
                     enableResponseFormat = true
                 )
-                activeEngine.createConversation(config).use { conversation ->
-                    val responseMessage: Message = try {
+                val responseMessage: Message = try {
+                    // Try constrained JSON decoding in a fresh conversation.
+                    activeEngine.createConversation(config).use { conversation ->
                         conversation.sendMessage(
                             contents = Contents.of(userPrompt),
                             responseFormat = ResponseFormat.json(jsonSchema)
                         )
-                    } catch (_: Throwable) {
-                        // Fallback if model variant does not support constrained decoding
-                        conversation.sendMessage(userPrompt)
                     }
-                    extractText(responseMessage)
+                } catch (constrainedError: Exception) {
+                    // A failed native constrained-decoding call may leave its conversation
+                    // turn state unusable. Never send a second user message to that same
+                    // conversation: create a clean conversation for the plain-text fallback.
+                    activeEngine.createConversation(config).use { fallbackConversation ->
+                        fallbackConversation.sendMessage(userPrompt)
+                    }
                 }
+                extractText(responseMessage)
             }
         }
     }
