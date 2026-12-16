@@ -229,6 +229,11 @@ class FullArticleGemmaProcessor(
                     "Title: ${article.title}\\nArticle characters: ${fullText.length}\\nChunk count: 1\\nChunk size: ${inputText.length}\\nMaximum chunks: 1\\nCoverage: ${if (partialInput) "first 1800 characters only" else "entire extracted article"}\\nJSON mode: OFF\\nCategorisation: OFF"
                 )
 
+                traceLogger.record(
+                    "KEYWORD REQUEST",
+                    "Title: ${article.title}\\nInput characters: ${inputText.length}\\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\\nRequired output: exactly four short keyword phrases, one per line; plain text; no JSON.\\nArticle preview: ${inputText.take(240)}"
+                )
+
                 val rawResponse = try {
                     aiEngine.generatePlainText(
                         systemInstruction = "Extract exactly four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON.",
@@ -258,7 +263,7 @@ class FullArticleGemmaProcessor(
                     )
                     recordRetry(article, message)
                     monitor.finish(
-                        "Gemma plain-text test",
+                        "Gemma keyword generation",
                         false,
                         System.currentTimeMillis() - analysisStarted,
                         article.title,
@@ -268,8 +273,32 @@ class FullArticleGemmaProcessor(
                 }
 
                 traceLogger.record(
-                    "RAW GEMMA ARTICLE RESPONSE",
-                    "Title: ${article.title}\\nInput characters: ${inputText.length}\\nOutput characters: ${rawResponse.length}\\nResponse stored without JSON parsing or categorisation:\\n$rawResponse"
+                    "KEYWORD RESPONSE",
+                    "Title: ${article.title}\\nRaw response characters: ${rawResponse.length}\\nRaw response:\\n$rawResponse"
+                )
+
+                val keywords = try {
+                    parseGemmaKeywords(rawResponse)
+                } catch (error: Exception) {
+                    val message = error.message ?: "Gemma did not return exactly four valid keywords."
+                    traceLogger.record(
+                        "KEYWORD PARSE FAILURE",
+                        "Title: ${article.title}\\nReason: $message\\nRaw response:\\n$rawResponse"
+                    )
+                    recordRetry(article, message)
+                    monitor.finish(
+                        "Gemma keyword generation",
+                        false,
+                        System.currentTimeMillis() - analysisStarted,
+                        "Keyword output rejected",
+                        message
+                    )
+                    continue
+                }
+
+                traceLogger.record(
+                    "KEYWORD PARSE RESULT",
+                    "Title: ${article.title}\\nValid: true\\nKeyword count: ${keywords.size}\\nKeywords: ${keywords.joinToString(" | ")}"
                 )
 
                 articleDao.update(
@@ -284,23 +313,23 @@ class FullArticleGemmaProcessor(
                         aiQualitiesCsv = "",
                         aiExcluded = false,
                         aiExclusionReason = null,
-                        aiSimilaritySummary = ArticleEntity.GEMMA_RAW_OUTPUT_PREFIX + rawResponse,
+                        aiSimilaritySummary = null,
                         aiConfidence = 0f,
                         aiAttemptCount = article.aiAttemptCount + 1,
                         aiNextAttemptAtEpochMs = null,
                         aiLastError = null,
                         aiArticleTextLength = fullText.length,
                         aiChunkCount = 1,
-                        keywordsCsv = ""
+                        keywordsCsv = keywords.joinToString(",")
                     )
                 )
 
                 monitor.gemmaProcessed()
                 monitor.finish(
-                    "Gemma plain-text test",
+                    "Gemma keyword generation",
                     true,
                     System.currentTimeMillis() - analysisStarted,
-                    "${article.title} · one plain-text request · no JSON · no categories"
+                    "Saved 4 keywords: ${keywords.joinToString(", ")}"
                 )
                 processed++
             } catch (cancelled: CancellationException) {
