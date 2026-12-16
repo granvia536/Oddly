@@ -59,8 +59,8 @@ internal fun splitArticleTextIntoChunks(
 }
 
 /**
- * Temporary diagnostic path: send one article section to Gemma as ordinary text.
- * Do not request JSON, parse a response, or assign any editorial classifications.
+ * Extract exactly four plain-text keywords from one article section.
+ * No JSON, summaries, editorial classifications or quality judgements.
  */
 class FullArticleGemmaProcessor(
     private val articleDao: ArticleDao,
@@ -181,7 +181,7 @@ class FullArticleGemmaProcessor(
                 }
 
                 val analysisStarted = System.currentTimeMillis()
-                monitor.start("Gemma plain-text test", article.title)
+                monitor.start("Gemma keyword generation", article.title)
                 val chunks = try {
                     splitArticleTextIntoChunks(
                         fullText,
@@ -192,7 +192,7 @@ class FullArticleGemmaProcessor(
                 } catch (error: Exception) {
                     recordRetry(article, error.message ?: "Could not prepare article text.")
                     monitor.finish(
-                        "Gemma plain-text test",
+                        "Gemma keyword generation",
                         false,
                         System.currentTimeMillis() - analysisStarted,
                         article.title,
@@ -210,7 +210,7 @@ class FullArticleGemmaProcessor(
 
                 val rawResponse = try {
                     aiEngine.generatePlainText(
-                        systemInstruction = "You are testing plain-text article understanding in an offline reading app. Read the supplied article extract and explain what it says in clear, factual prose. Do not classify it or assign tags, scores, tone, humour, or categories. Do not return JSON. Do not use Markdown code fences. If the supplied text is only an extract, do not pretend you have read the rest.",
+                        systemInstruction = "Extract exactly four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON.",
                         userPrompt = buildString {
                             appendLine("Article title: ${article.title}")
                             appendLine("Publisher: ${article.publisherName}")
@@ -221,11 +221,11 @@ class FullArticleGemmaProcessor(
                                     "This is the complete extracted article."
                                 }
                             )
-                            appendLine("In plain text only, explain the main information in this extract. Do not provide categories or structured fields.")
+                            appendLine("Extract exactly four keywords from the text below. Return one per line, without numbering or explanations.")
                             appendLine()
                             appendLine(inputText)
                         },
-                        maxOutputTokens = 320
+                        maxOutputTokens = 128
                     ).getOrThrow()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
