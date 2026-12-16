@@ -308,6 +308,7 @@ class FullArticleGemmaProcessor(
                     appendLine(if (fullTextCoverage) "The notes cover the entire extracted article in order." else "These notes cover only the first three sections of a longer article. Do not imply you reviewed the omitted text.")
                     appendLine("MAIN SUBJECT: return a general topic/category of 1–4 words, not a headline, sentence, or description of what happens.")
                     appendLine("Never copy or shorten the headline. For example, for a headline beginning 'My AI Agents Are Starting...', use a category such as 'AI agents', not 'My AI Agents Are Starting'.")
+                    appendLine("SCORES: unusualness_score and confidence must be numeric values from 0 to 1 inclusive, not 1–10 ratings or percentages.")
                     appendLine("SUMMARY: write 2–4 informative sentences (about 60–80 words) covering the article's key facts and distinct points.")
                     appendLine("Preserve distinct facts from every section. Do not reduce the article to a single repeated theme.")
                     appendLine("If notes mention different populations, health conditions, treatments, medicines, or research uncertainties, include those distinctions in the summary.")
