@@ -96,23 +96,45 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
             return if (start >= 0 && end > start) cleaned.substring(start, end + 1) else "{}"
         }
 
-        fun scheduleNext(context: Context, append: Boolean = false) {
+        fun scheduleNext(
+            context: Context,
+            append: Boolean = false,
+            replaceExisting: Boolean = false
+        ) {
             if (!OVERNIGHT_GEMMA_ENABLED) return
-            val now = ZonedDateTime.now()
-            var next = now.withHour(4).withMinute(0).withSecond(0).withNano(0)
-            if (!next.isAfter(now)) next = next.plusDays(1)
-            val delayMs = java.time.Duration.between(now, next).toMillis().coerceAtLeast(0L)
+
+            val intervalMinutes = context.applicationContext
+                .getSharedPreferences("oddly_prefs", Context.MODE_PRIVATE)
+                .getLong("gemma_interval_minutes", 0L)
+                .coerceIn(0L, 60L)
+            val testingInterval = intervalMinutes > 0L
+
+            val delayMs = if (testingInterval) {
+                TimeUnit.MINUTES.toMillis(intervalMinutes)
+            } else {
+                val now = ZonedDateTime.now()
+                var next = now.withHour(4).withMinute(0).withSecond(0).withNano(0)
+                if (!next.isAfter(now)) next = next.plusDays(1)
+                java.time.Duration.between(now, next).toMillis().coerceAtLeast(0L)
+            }
+
             val request = OneTimeWorkRequestBuilder<GemmaNightWorker>()
                 .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
                 .setConstraints(
                     Constraints.Builder()
-                        .setRequiresCharging(true)
+                        // Short testing intervals should work even when the phone is unplugged.
+                        .setRequiresCharging(!testingInterval)
                         .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
                         .build()
                 ).build()
+            val policy = when {
+                append -> ExistingWorkPolicy.APPEND_OR_REPLACE
+                replaceExisting -> ExistingWorkPolicy.REPLACE
+                else -> ExistingWorkPolicy.KEEP
+            }
             WorkManager.getInstance(context).enqueueUniqueWork(
                 UNIQUE_WORK_NAME,
-                if (append) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP,
+                policy,
                 request
             )
         }
