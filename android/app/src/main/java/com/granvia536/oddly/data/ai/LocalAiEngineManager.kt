@@ -259,6 +259,23 @@ class LocalAiEngineManager(
                         "Gemma returned no valid JSON object. Output preview: ${output.take(240)}"
                     )
                 }
+                val responseObject = JSONObject(output.substring(output.indexOf('{'), output.lastIndexOf('}') + 1))
+                if (jsonSchema.contains("\"notes\"") &&
+                    (!responseObject.has("notes") || responseObject.opt("notes") !is String)
+                ) {
+                    throw IllegalStateException(
+                        "Gemma response did not match the requested notes schema. Output preview: ${output.take(240)}"
+                    )
+                }
+                if (jsonSchema.contains("\"main_subject\"") &&
+                    listOf("main_subject", "editorial_tone", "humour_type", "summary").any {
+                        !responseObject.has(it) || responseObject.opt(it) !is String
+                    }
+                ) {
+                    throw IllegalStateException(
+                        "Gemma response did not match the requested assessment schema. Output preview: ${output.take(240)}"
+                    )
+                }
                 Result.success(output)
             } catch (cancelled: CancellationException) {
                 throw cancelled
