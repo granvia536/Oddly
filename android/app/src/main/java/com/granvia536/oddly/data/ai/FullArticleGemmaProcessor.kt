@@ -103,8 +103,8 @@ class FullArticleGemmaProcessor(
                 currentCoroutineContext().ensureActive()
                 val extractionStarted = System.currentTimeMillis()
                 monitor.start("Full article extraction", article.title)
-                val fullText = try {
-                    articleReader.fetchArticleText(article.url)
+                val fetchedArticle = try {
+                    articleReader.fetchArticle(article.url)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -119,11 +119,12 @@ class FullArticleGemmaProcessor(
                     )
                     continue
                 }
+                val fullText = fetchedArticle.text
                 monitor.finish(
                     "Full article extraction",
                     true,
                     System.currentTimeMillis() - extractionStarted,
-                    "${article.title} · ${fullText.length} characters"
+                    "Requested URL: ${fetchedArticle.requestedUrl} | Final URL: ${fetchedArticle.finalUrl} | ${fullText.length} chars | Preview: ${fullText.take(180)}"
                 )
 
                 val exclusion = findExclusionReason("${article.title}\n$fullText", preferences.settings.value.customBlockedKeywords)
@@ -224,14 +225,21 @@ class FullArticleGemmaProcessor(
                     jsonSchema = NOTES_SCHEMA,
                     maxOutputTokens = 128
                 ).getOrThrow()
-                val note = parseJson(result).optString("notes").trim()
+                val noteJson = parseJson(result)
+                require(noteJson.has("notes") && noteJson.opt("notes") is String) {
+                    "Gemma chunk response did not match the notes schema. Output: ${result.take(180)}"
+                }
+                val note = noteJson.optString("notes").trim()
                 require(note.isNotBlank()) { "Gemma returned an empty note for article chunk ${index + 1}." }
+                require(isGroundedInSource(note, chunk)) {
+                    "Gemma chunk ${index + 1} appears unrelated to its source text. Note: ${note.take(180)}"
+                }
                 notes += note.take(700)
                 monitor.finish(
                     "Gemma article chunk",
                     true,
                     System.currentTimeMillis() - chunkStarted,
-                    "Chunk ${index + 1}/${chunks.size}"
+                    "Chunk ${index + 1}/${chunks.size} note: ${note.take(180)}"
                 )
             } catch (cancelled: CancellationException) {
                 monitor.finish(
@@ -274,12 +282,31 @@ class FullArticleGemmaProcessor(
             maxOutputTokens = 256
         ).getOrThrow()
         val json = parseJson(finalResult)
+        val requiredStrings = listOf("main_subject", "editorial_tone", "humour_type", "summary")
+        require(requiredStrings.all { key -> json.has(key) && json.opt(key) is String }) {
+            "Gemma final response did not match the assessment schema. Output: ${finalResult.take(220)}"
+        }
+        require(json.opt("subcategories") is JSONArray && json.opt("qualities") is JSONArray &&
+            json.opt("unusualness_score") is Number && json.opt("confidence") is Number) {
+            "Gemma final response contains incorrectly typed assessment fields. Output: ${finalResult.take(220)}"
+        }
         val subject = json.optString("main_subject").trim()
         val tone = json.optString("editorial_tone").trim()
         val humour = json.optString("humour_type").trim()
+        val finalGroundingText = listOf(subject, tone, humour, json.optString("summary"))
+            .joinToString(" ")
         require(subject.isNotBlank() && tone.isNotBlank() && humour.isNotBlank()) {
             "Gemma's final assessment omitted a required classification."
         }
+        require(isGroundedInSource(finalGroundingText, notes.joinToString(" "))) {
+            "Gemma final assessment appears unrelated to the analysed article notes. Output: ${finalResult.take(220)}"
+        }
+        monitor.finish(
+            "Gemma full-text assessment",
+            true,
+            0L,
+            "Final JSON validated. Subject: ${subject.take(80)} | Summary: ${json.optString("summary").take(140)}"
+        )
         return Assessment(
             subject = subject.take(60),
             subcategories = json.optJSONArray("subcategories").toStringList().take(3),
@@ -330,6 +357,22 @@ class FullArticleGemmaProcessor(
         )
     }
 
+
+    private fun isGroundedInSource(output: String, source: String): Boolean {
+        val stopWords = setOf(
+            "about", "after", "also", "among", "because", "before", "being", "could",
+            "desde", "donde", "entre", "esta", "este", "esto", "from", "have", "into",
+            "more", "much", "over", "para", "pero", "some", "than", "that", "their",
+            "there", "these", "they", "this", "those", "through", "todo", "very",
+            "what", "when", "where", "which", "with", "would", "your"
+        )
+        fun terms(value: String): Set<String> = normalize(value).split(" ")
+            .filter { it.length >= 5 && it !in stopWords }.toSet()
+        val sourceTerms = terms(source)
+        val outputTerms = terms(output)
+        if (sourceTerms.isEmpty() || outputTerms.isEmpty()) return false
+        return outputTerms.intersect(sourceTerms).size >= 1
+    }
 
     private fun findExclusionReason(text: String, commaSeparatedTerms: String): String? {
         val normalizedText = normalize(text)
