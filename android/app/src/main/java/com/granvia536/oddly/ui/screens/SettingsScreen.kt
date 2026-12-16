@@ -35,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,15 +74,8 @@ fun SettingsScreen(
     onSetLanguageFilter: (LanguageFilter) -> Unit,
     onSetRefreshInterval: (Long) -> Unit,
     onSetBackendPref: (AiBackendPreference) -> Unit,
-    onUpdateExclusions: (
-        politics: Boolean,
-        wars: Boolean,
-        disasters: Boolean,
-        crime: Boolean,
-        finance: Boolean,
-        customKeywords: String
-    ) -> Unit,
-    onUpdateStrictKeywords: (String) -> Unit,
+    onSaveStrictKeywords: (String) -> Unit,
+    onLoadSavedStrictKeywords: () -> Unit,
     onReanalyzeAll: () -> Unit,
     onStartModelDownload: (url: String, token: String) -> Unit,
     onCancelModelDownload: () -> Unit,
@@ -98,9 +90,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     var strictKeywordsDraft by remember(settings.customBlockedKeywords) {
-        mutableStateOf(settings.customBlockedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() })
+        mutableStateOf(settings.customBlockedKeywords)
     }
-    var newStrictKeyword by remember { mutableStateOf("") }
     var showLearnedExclusions by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -273,144 +264,42 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    ExclusionToggleRow(
-                        label = "Politics & Elections",
-                        checked = settings.excludePoliticsAndElections,
-                        onCheckedChange = {
-                            onUpdateExclusions(
-                                it, settings.excludeWarsAndTerrorism,
-                                settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, settings.customBlockedKeywords
-                            )
-                        }
-                    )
-                    ExclusionToggleRow(
-                        label = "Wars & Terrorism",
-                        checked = settings.excludeWarsAndTerrorism,
-                        onCheckedChange = {
-                            onUpdateExclusions(
-                                settings.excludePoliticsAndElections, it,
-                                settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, settings.customBlockedKeywords
-                            )
-                        }
-                    )
-                    ExclusionToggleRow(
-                        label = "Disasters & Tragedies",
-                        checked = settings.excludeDisastersAndTragedies,
-                        onCheckedChange = {
-                            onUpdateExclusions(
-                                settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
-                                it, settings.excludeSeriousCrime,
-                                settings.excludeRoutineFinance, settings.customBlockedKeywords
-                            )
-                        }
-                    )
-                    ExclusionToggleRow(
-                        label = "Serious Crime & Violence",
-                        checked = settings.excludeSeriousCrime,
-                        onCheckedChange = {
-                            onUpdateExclusions(
-                                settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
-                                settings.excludeDisastersAndTragedies, it,
-                                settings.excludeRoutineFinance, settings.customBlockedKeywords
-                            )
-                        }
-                    )
-                    ExclusionToggleRow(
-                        label = "Routine Financial & Market News",
-                        checked = settings.excludeRoutineFinance,
-                        onCheckedChange = {
-                            onUpdateExclusions(
-                                settings.excludePoliticsAndElections, settings.excludeWarsAndTerrorism,
-                                settings.excludeDisastersAndTragedies, settings.excludeSeriousCrime,
-                                it, settings.customBlockedKeywords
-                            )
-                        }
-                    )
-
                     Text(
                         "Blocked words and phrases",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        "Each item is checked against story headlines and RSS descriptions. Edit an entry and press Update, or remove it. Changes are saved on this phone.",
+                        "Enter every word or phrase to block, separated by commas. These are the only strict content rules; there are no separate Kotlin-rule switches. The list is stored on this phone.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
-                    strictKeywordsDraft.forEachIndexed { index, keyword ->
-                        var editedKeyword by remember(keyword) { mutableStateOf(keyword) }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = editedKeyword,
-                                onValueChange = { editedKeyword = it },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val updated = strictKeywordsDraft.toMutableList()
-                                        val cleaned = editedKeyword.trim()
-                                        if (cleaned.isNotBlank()) {
-                                            updated[index] = cleaned
-                                            val unique = updated.distinctBy { it.lowercase() }
-                                            strictKeywordsDraft = unique
-                                            onUpdateStrictKeywords(unique.joinToString(","))
-                                        }
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text("Update")
-                                }
-                                IconButton(
-                                    onClick = {
-                                        val updated = strictKeywordsDraft.toMutableList().also { it.removeAt(index) }
-                                        strictKeywordsDraft = updated
-                                        onUpdateStrictKeywords(updated.joinToString(","))
-                                    }
-                                ) {
-                                    Icon(Icons.Outlined.Delete, contentDescription = "Remove strict filter")
-                                }
-                            }
-                        }
-                    }
-
+                    OutlinedTextField(
+                        value = strictKeywordsDraft,
+                        onValueChange = { strictKeywordsDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 5,
+                        placeholder = { Text("politics, elections, wars, serious crime, ...") },
+                        label = { Text("Comma-separated blocked list") }
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedTextField(
-                            value = newStrictKeyword,
-                            onValueChange = { newStrictKeyword = it },
-                            label = { Text("Add a blocked word or phrase") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
                         Button(
-                            onClick = {
-                                val cleaned = newStrictKeyword.trim()
-                                if (cleaned.isNotBlank() && strictKeywordsDraft.none { it.equals(cleaned, true) }) {
-                                    val updated = strictKeywordsDraft + cleaned
-                                    strictKeywordsDraft = updated
-                                    onUpdateStrictKeywords(updated.joinToString(","))
-                                    newStrictKeyword = ""
-                                }
-                            },
-                            enabled = newStrictKeyword.isNotBlank()
+                            onClick = { onSaveStrictKeywords(strictKeywordsDraft) },
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text("Add")
+                            Text("Save list")
+                        }
+                        OutlinedButton(
+                            onClick = onLoadSavedStrictKeywords,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Load saved list")
                         }
                     }
-
                     Text(
-                        "Rebuilds keywords and local classifications for every article already stored on this phone. Saved stories, downloaded images, likes, dislikes and learned preferences are kept. Processing runs in the background in batches.",
+                        "Rebuilds local classifications for articles already stored on this phone. Saved stories, downloaded images, likes, dislikes and learned preferences are kept.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -619,21 +508,5 @@ fun SettingsScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ExclusionToggleRow(
-    label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
