@@ -130,7 +130,11 @@ fun DiscoverScreen(
                         Text(
                             text = when {
                                 analysisProgress.isRunning -> "Getting stories ready…"
-                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Waiting for Local Rules"
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
+                                    "${stats.pendingAiCount} Stories Waiting for Gemma"
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.Error ->
+                                    "Gemma Could Not Start"
+                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Waiting for Gemma"
                                 else -> "You're All Caught Up"
                             },
                             style = MaterialTheme.typography.headlineSmall,
@@ -140,8 +144,12 @@ fun DiscoverScreen(
                             text = when {
                                 analysisProgress.isRunning ->
                                     "New stories will appear here as soon as they are downloaded."
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
+                                    "Import your .litertlm model in Settings. Oddly will assess stories automatically once Gemma is ready."
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.Error ->
+                                    (engineStatus as AiEngineStatus.Error).message
                                 stats.pendingAiCount > 0 ->
-                                    "Tap below to process the next batch using local Kotlin rules."
+                                    "Gemma is assessing full publisher articles automatically. Stories appear here after assessment and image preparation."
                                 else ->
                                     "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
                             },
@@ -151,11 +159,15 @@ fun DiscoverScreen(
 
                         if (stats.pendingAiCount > 0 && !analysisProgress.isRunning) {
                             Button(
-                                onClick = onAnalyzeMore,
+                                onClick = if (engineStatus is AiEngineStatus.ModelMissing) onImportLocalModel else onAnalyzeMore,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(1.dp)
                             ) {
-                                Text("Curate Next Batch (${stats.pendingAiCount} pending)", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (engineStatus is AiEngineStatus.ModelMissing) "Import Gemma Model"
+                                    else "Retry Gemma Assessment",
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         } else if (!analysisProgress.isRunning) {
                             Button(
