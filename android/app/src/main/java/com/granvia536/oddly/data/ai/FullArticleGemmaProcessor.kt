@@ -1,3 +1,20 @@
+package com.granvia536.oddly.data.ai
+
+import com.granvia536.oddly.data.debug.DeveloperMonitor
+import com.granvia536.oddly.data.db.ArticleDao
+import com.granvia536.oddly.data.db.ArticleEntity
+import com.granvia536.oddly.data.prefs.AppPreferences
+import com.granvia536.oddly.data.reader.ArticleReaderRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.Normalizer
+import java.util.Locale
+
 internal fun splitArticleTextIntoChunks(
     text: String,
     maxChars: Int = 1_400,
@@ -22,23 +39,6 @@ internal fun splitArticleTextIntoChunks(
     }
     return chunks
 }
-
-package com.granvia536.oddly.data.ai
-
-import com.granvia536.oddly.data.debug.DeveloperMonitor
-import com.granvia536.oddly.data.db.ArticleDao
-import com.granvia536.oddly.data.db.ArticleEntity
-import com.granvia536.oddly.data.prefs.AppPreferences
-import com.granvia536.oddly.data.reader.ArticleReaderRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
-import java.text.Normalizer
-import java.util.Locale
 
 /**
  * Full-text editorial assessment. RSS titles and descriptions are never used as
