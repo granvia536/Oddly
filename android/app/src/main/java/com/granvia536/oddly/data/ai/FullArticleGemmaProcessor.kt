@@ -35,7 +35,9 @@ internal fun splitArticleTextIntoChunks(
         }
         chunks += clean.substring(start, end).trim()
         if (end >= clean.length) break
-        start = (end - overlap).coerceAtLeast(start + 1)
+        val overlapTarget = (end - overlap).coerceAtLeast(start + 1)
+        val previousWordBoundary = clean.lastIndexOf(' ', overlapTarget)
+        start = if (previousWordBoundary >= start) previousWordBoundary + 1 else overlapTarget
     }
     return chunks
 }
