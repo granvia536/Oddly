@@ -6,6 +6,7 @@ import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.PreferenceWeightDao
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
+import com.granvia536.oddly.data.reader.ArticleReaderRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +44,7 @@ class ArticleAnalyzer(
     private val articleDao: ArticleDao,
     private val preferenceWeightDao: PreferenceWeightDao,
     private val preferences: AppPreferences,
+    private val articleReaderRepository: ArticleReaderRepository,
     private val monitor: DeveloperMonitor
 ) {
     private val batchMutex = Mutex()
@@ -84,8 +86,8 @@ class ArticleAnalyzer(
                         currentTitle = article.title
                     )
 
-                    // Classify from the headline alone. The feed summary and full article
-                    // are not needed to identify the subject or create image-search keywords.
+                    // Keep deterministic exclusions fast, then give Gemma the readable
+                    // publisher article whenever it is publicly available.
                     val filterText = "${article.title} ${article.description}".lowercase()
                     val matchedCustom = customKeywords.firstOrNull { filterText.contains(it) }
                     val politicalMatch = if (settings.excludePoliticsAndElections) {
@@ -124,7 +126,36 @@ class ArticleAnalyzer(
                         continue
                     }
 
-                    val prompt = buildArticlePrompt(article, exclusionsText, tasteSummary)
+                    val articleFetchStartedAt = System.currentTimeMillis()
+                    monitor.start("Full article retrieval", article.title)
+                    val fetchedArticleText = runCatching {
+                        articleReaderRepository.fetchArticleText(article.url)
+                    }
+                    val fullArticleText = fetchedArticleText.getOrNull()
+                    monitor.finish(
+                        "Full article retrieval",
+                        success = fullArticleText != null,
+                        durationMs = System.currentTimeMillis() - articleFetchStartedAt,
+                        detail = if (fullArticleText != null) {
+                            "Full article available (${fullArticleText.length} characters)"
+                        } else {
+                            "RSS fallback",
+                        },
+                        error = fetchedArticleText.exceptionOrNull()?.message.orEmpty()
+                    )
+                    val articleTextWasTruncated = fullArticleText != null &&
+                        fullArticleText.length > MAX_ARTICLE_TEXT_CHARS
+                    val articleTextForGemma = fullArticleText
+                        ?.take(MAX_ARTICLE_TEXT_CHARS)
+                        ?: article.description
+                    val prompt = buildArticlePrompt(
+                        article,
+                        exclusionsText,
+                        tasteSummary,
+                        articleTextForGemma,
+                        usingFullArticle = fullArticleText != null,
+                        articleTextWasTruncated = articleTextWasTruncated
+                    )
                     val aiCall = engineManager.generateStructuredJson(
                         systemInstruction = SYSTEM_INSTRUCTION,
                         userPrompt = prompt,
@@ -211,15 +242,28 @@ class ArticleAnalyzer(
     private fun buildArticlePrompt(
         article: ArticleEntity,
         exclusionsText: String,
-        tasteSummary: String
+        tasteSummary: String,
+        articleText: String,
+        usingFullArticle: Boolean,
+        articleTextWasTruncated: Boolean
     ): String {
+        val articleSource = when {
+            usingFullArticle && articleTextWasTruncated ->
+                "Publisher article text (trimmed to fit Gemma's context):"
+            usingFullArticle -> "Full publisher article text:"
+            else -> "RSS description (full publisher article unavailable):"
+        }
         return """
-Classify this Oddly headline for funny, bizarre, fascinating or unusual discovery.
+Evaluate this story for Oddly. Read the supplied article content, not just its headline.
+Decide whether it is genuinely interesting, funny, bizarre, fascinating, quirky or an unusual discovery. Identify its actual subject, subcategories, humour (if any), editorial tone, unusualness and useful visual search terms. Do not invent details or treat promotional language as fact.
 Exclude it if primarily about: $exclusionsText.
-Taste: $tasteSummary
+Taste context: $tasteSummary
 Publisher: ${article.publisherName}; language: ${article.language}
 Headline: ${article.title}
-Return concise JSON only. Use cautious broad labels; do not invent facts. Give 2-3 visual image keywords; include a scientific species name only if stated in the headline.
+RSS description: ${article.description}
+$articleSource
+$articleText
+Return concise JSON only. Use cautious broad labels. Include a scientific species name only if it appears in the supplied story.
         """.trimIndent()
     }
 
@@ -230,6 +274,10 @@ Return concise JSON only. Use cautious broad labels; do not invent facts. Give 2
             """(?<![A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ])(?:puigdemont|junts per catalunya|junts per|erc|psc|cup|comuns|vox|psoe|partido popular|partido socialista|salvador illa|pedro sánchez|pedro sanchez|feijóo|feijoo|isabel díaz ayuso|ayuso|santiago abascal|alberto núñez feijóo|alberto nunez feijoo|oriol junqueras|pere aragonès|pere aragones|yolanda díaz|yolanda diaz|marta rovira|política catalana|política española|política|político|partidos políticos|partido político|elecciones|electoral|referéndum|referendum|independencia de cataluña|independentismo|independentista|independentisme|procés|moción de censura|moció de censura|campaña electoral|campanya electoral|candidatura|candidato|candidata|candidat|candidata|legislatura|coalición de gobierno|pactos de gobierno|oposición política|congreso de los diputados|senado español|ley de amnistía|amnistía|amnistia|investidura|presupuestos generales|pressupostos generals|portavoz parlamentario|portavoz del gobierno|reforma constitucional|eleccions|congrés|senat|independència|referèndum)(?![A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ])""",
             RegexOption.IGNORE_CASE
         )
+
+        // Gemma 3 1B has a 1,280-token context. This conservative character ceiling
+        // leaves room for instructions, metadata and the structured response.
+        private const val MAX_ARTICLE_TEXT_CHARS = 2200
 
         private const val SYSTEM_INSTRUCTION =
             "You are Oddly's fast editorial classifier. Return concise JSON only. " +
