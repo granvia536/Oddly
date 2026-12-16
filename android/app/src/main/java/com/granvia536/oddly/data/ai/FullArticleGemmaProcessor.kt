@@ -197,7 +197,10 @@ class FullArticleGemmaProcessor(
                 val analysisStarted = System.currentTimeMillis()
                 monitor.start("Gemma full-text assessment", article.title)
                 val chunks = splitArticleTextIntoChunks(fullText, maxChars = 1_800, overlap = 0, maxChunks = 3)
-                val partialAssessment = fullText.length > 1_800 * 3
+                val normalizedTextLength = fullText.replace(Regex("[\\t ]+"), " ")
+                    .replace(Regex("\\n{3,}"), "\\n\\n").trim().length
+                val analysedTextLength = chunks.joinToString(" ").length
+                val partialAssessment = normalizedTextLength > analysedTextLength + 10
                 traceLogger.record(
                     "ARTICLE CHUNK PLAN",
                     "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: ${chunks.size}\nChunk maximum: 1800 characters; maximum chunks: 3; overlap: 0 characters\nCoverage: ${if (partialAssessment) "first 3 sections only; later text not analysed" else "entire extracted text"}\nChunk sizes: ${chunks.mapIndexed { index, chunk -> "${index + 1}=${chunk.length}" }.joinToString(", ")}"
