@@ -75,7 +75,7 @@ internal fun parseGemmaKeywords(raw: String): List<String> {
     }.filter { it.isNotBlank() }
     val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }
     require(distinct.size == 4) {
-        "Expected exactly 4 distinct keywords, received \${distinct.size}. Raw response: \${raw.take(240)}"
+        "Expected exactly 4 distinct keywords, received ${distinct.size}. Raw response: ${raw.take(240)}"
     }
     require(distinct.all { it.length <= 48 && it.split(' ').size <= 4 }) {
         "Each keyword must be at most 4 words and 48 characters."
