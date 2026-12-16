@@ -154,7 +154,6 @@ class PreferenceEngine(
     private suspend fun applyWeightUpdates(
         subject: String,
         subcategories: List<String>,
-        keywords: List<String>,
         tone: String,
         humourType: String,
         liked: Boolean,
