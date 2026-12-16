@@ -15,6 +15,7 @@ import com.google.ai.edge.litertlm.SamplerConfig
 import com.granvia536.oddly.data.debug.GemmaDiagnostics
 import com.granvia536.oddly.data.prefs.AiBackendPreference
 import com.granvia536.oddly.data.prefs.AppPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -214,6 +215,9 @@ class LocalAiEngineManager(
                             responseFormat = ResponseFormat.json(jsonSchema)
                         )
                     }.also { diagnostics.event("CONSTRAINED_JSON_SUCCESS", "elapsedMs=${System.currentTimeMillis() - inferenceStarted}") }
+                } catch (cancelled: CancellationException) {
+                    diagnostics.exception("CONSTRAINED_JSON_CANCELLED", cancelled)
+                    throw cancelled
                 } catch (constrainedError: Throwable) {
                     diagnostics.exception("CONSTRAINED_JSON_FAILURE elapsedMs=${System.currentTimeMillis() - inferenceStarted}", constrainedError)
                     // A failed native constrained-decoding call may leave its conversation
@@ -224,6 +228,9 @@ class LocalAiEngineManager(
                         activeEngine.createConversation(config).use { fallbackConversation ->
                             fallbackConversation.sendMessage(userPrompt)
                         }.also { diagnostics.event("PLAIN_TEXT_FALLBACK_SUCCESS", "elapsedMs=${System.currentTimeMillis() - fallbackStarted}") }
+                    } catch (cancelled: CancellationException) {
+                        diagnostics.exception("PLAIN_TEXT_FALLBACK_CANCELLED", cancelled)
+                        throw cancelled
                     } catch (fallbackError: Throwable) {
                         diagnostics.exception("PLAIN_TEXT_FALLBACK_FAILURE elapsedMs=${System.currentTimeMillis() - fallbackStarted}", fallbackError)
                         throw fallbackError
