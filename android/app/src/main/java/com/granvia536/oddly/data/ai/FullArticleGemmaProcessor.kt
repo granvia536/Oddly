@@ -399,7 +399,7 @@ class FullArticleGemmaProcessor(
                     appendLine("Keep concrete names and numbers exactly as written.")
                     appendLine("Do not remove a section's distinct subject or introduce interpretation.")
                     appendLine(extraInstruction)
-                    notes.forEachIndexed { index, note -> appendLine("\${index + 1}. $note") }
+                    notes.forEachIndexed { index, note -> appendLine("${index + 1}. $note") }
                 },
                 jsonSchema = NOTES_SCHEMA,
                 maxOutputTokens = 128
