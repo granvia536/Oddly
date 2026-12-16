@@ -140,21 +140,19 @@ class DeveloperMonitor {
 
     fun report(): String = synchronized(lock) {
         buildString {
-            appendLine("ODDLY DEVELOPER REPORT")
-            appendLine("Articles added: $articlesAdded")
-            appendLine("Gemma articles processed: $gemmaProcessed")
-            appendLine("Publisher image URLs found: $publisherImagesFound")
-            appendLine("Images downloaded locally: $imagesDownloaded")
-            appendLine("Feed items received: $feedItemsReceived")
-            appendLine("Duplicate articles skipped: $duplicateArticlesSkipped")
-            appendLine("Invalid feed entries skipped: $invalidFeedEntries")
-            appendLine("Pending curation: $pendingAi")
-            appendLine("Pending images: $pendingImages")
-            stageMap.values.forEach {
-                appendLine("${it.name}: started=${it.started}, completed=${it.completed}, failed=${it.failed}, active=${it.active}, avgMs=${it.averageDurationMs}, lastMs=${it.lastDurationMs}, detail=${it.currentDetail}, error=${it.lastError}")
-            }
-            appendLine("Publishers:")
-            publisherMap.forEach { (name, status) -> appendLine("$name: $status") }
+            appendLine("ODDLY AI DIAGNOSTICS")
+            appendLine("Gemma assessments completed: $gemmaProcessed")
+            appendLine("Pending AI assessment: $pendingAi")
+            stageMap.values
+                .filter { stage ->
+                    val name = stage.name.lowercase()
+                    name.contains("ai") || name.contains("gemma") ||
+                        name.contains("article") || name.contains("curat") ||
+                        name.contains("extract") || name.contains("model")
+                }
+                .forEach { stage ->
+                    appendLine("${stage.name}: started=${stage.started}, completed=${stage.completed}, failed=${stage.failed}, active=${stage.active}, avgMs=${stage.averageDurationMs}, lastMs=${stage.lastDurationMs}, detail=${stage.currentDetail}, error=${stage.lastError}")
+                }
         }
     }
 
