@@ -7,9 +7,9 @@ import org.junit.Test
 
 class FullArticleTextChunkerTest {
     @Test
-    fun splitsLongArticleIntoBoundedOverlappingSections() {
+    fun splitsLongArticleIntoBoundedSectionsWithoutDroppingOrRepeatingText() {
         val paragraph = (1..80).joinToString(" ") { "fact$it" }
-        val chunks = splitArticleTextIntoChunks(paragraph, maxChars = 220, overlap = 35)
+        val chunks = splitArticleTextIntoChunks(paragraph, maxChars = 220, overlap = 0)
 
         assertTrue(chunks.size > 1)
         assertTrue(chunks.all { it.length <= 220 })
@@ -17,10 +17,7 @@ class FullArticleTextChunkerTest {
         assertTrue(chunks.first().startsWith("fact1"))
         assertTrue(chunks.last().endsWith("fact80"))
 
-        chunks.zipWithNext().forEach { (first, second) ->
-            val shared = first.takeLast(35)
-            assertTrue("Adjacent chunks should overlap", second.contains(shared.trimStart().take(15)))
-        }
+        assertEquals(paragraph, chunks.joinToString(" "))
     }
 
     @Test
@@ -61,9 +58,10 @@ class FullArticleTextChunkerTest {
     @Test
     fun prefersSentenceBoundariesWhenSplittingLongText() {
         val article = ("This is a complete sentence with useful facts. ").repeat(12)
-        val chunks = splitArticleTextIntoChunks(article, maxChars = 150, overlap = 25)
+        val chunks = splitArticleTextIntoChunks(article, maxChars = 150, overlap = 0)
         assertTrue(chunks.size > 1)
         assertTrue(chunks.first().endsWith("."))
+        assertEquals(article.trim(), chunks.joinToString(" "))
         assertTrue(chunks.all { it.length <= 150 })
     }
 
