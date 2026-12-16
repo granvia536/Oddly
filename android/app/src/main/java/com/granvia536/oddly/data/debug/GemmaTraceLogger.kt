@@ -49,7 +49,7 @@ class GemmaTraceLogger(context: Context) {
         return when (event) {
             "ARTICLE CHUNK PLAN" -> listOfNotNull(
                 line("Title:"), line("Article characters:"), line("Chunk count:"),
-                line("Coverage:"), line("Chunk sizes:")
+                line("Coverage:"), line("Chunk size:")
             ).joinToString(" | ").ifBlank { null }
 
             "ARTICLE ASSESSMENT REJECTED",
