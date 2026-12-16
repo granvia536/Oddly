@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.json.JSONObject
 
 sealed interface AiEngineStatus {
     data object ModelMissing : AiEngineStatus
@@ -209,39 +210,56 @@ class LocalAiEngineManager(
                     maxOutputToken = maxOutputTokens.coerceIn(64, 512),
                     enableResponseFormat = true
                 )
-                val structuredResult = try {
-                    activeEngine.createConversation(structuredConfig).use { conversation ->
-                        extractText(
-                            conversation.sendMessage(
-                                contents = Contents.of(userPrompt),
-                                responseFormat = ResponseFormat.json(jsonSchema)
+                val structuredAttempt = try {
+                    Result.success(
+                        activeEngine.createConversation(structuredConfig).use { conversation ->
+                            extractText(
+                                conversation.sendMessage(
+                                    contents = Contents.of(userPrompt),
+                                    responseFormat = ResponseFormat.json(jsonSchema)
+                                )
                             )
-                        )
-                    }
+                        }
+                    )
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    // A fresh conversation is essential: never continue a conversation
-                    // whose constrained-decoding request failed.
+                    Result.failure<String>(error)
+                }
+                val structuredResult = structuredAttempt.getOrNull()
+                val output = if (structuredResult != null && containsValidJsonObject(structuredResult)) {
+                    structuredResult
+                } else {
                     val fallbackConfig = structuredConfig.copy(enableResponseFormat = false)
+                    val fallbackPrompt = buildString {
+                        appendLine(userPrompt)
+                        appendLine()
+                        appendLine("Return exactly one JSON object matching this schema:")
+                        appendLine(jsonSchema)
+                        appendLine("Include every required property. Use JSON strings, arrays and numbers as specified.")
+                        appendLine("Do not use Markdown fences, explanations, or text outside the JSON object.")
+                    }
                     try {
                         activeEngine.createConversation(fallbackConfig).use { conversation ->
-                            extractText(
-                                conversation.sendMessage(
-                                    userPrompt + "\n\nReturn exactly one valid JSON object. Do not use Markdown fences or add commentary."
-                                )
-                            )
+                            extractText(conversation.sendMessage(fallbackPrompt))
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (fallbackError: Exception) {
+                        val firstError = structuredAttempt.exceptionOrNull()?.message
+                            ?: "Constrained decoding returned invalid JSON."
                         throw IllegalStateException(
-                            "Structured Gemma response failed (${error.message}); plain JSON fallback also failed (${fallbackError.message}).",
+                            "Structured Gemma response failed ($firstError); schema-guided JSON fallback failed (${fallbackError.message}).",
                             fallbackError
                         )
                     }
                 }
-                Result.success(structuredResult)
+                if (!containsValidJsonObject(output)) {
+                    throw IllegalStateException(
+                        "Gemma returned no valid JSON object. Output preview: ${output.take(240)}"
+                    )
+                }
+                Result.success(output)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -336,11 +354,18 @@ class LocalAiEngineManager(
         }
     }
 
+    private fun containsValidJsonObject(raw: String): Boolean {
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        if (start < 0 || end <= start) return false
+        return runCatching { JSONObject(raw.substring(start, end + 1)) }.isSuccess
+    }
+
     private fun extractText(message: Message): String {
-        val textParts = message.contents.contents
+        return message.contents.contents
             .filterIsInstance<Content.Text>()
             .joinToString("") { it.text }
-        return textParts.ifBlank { message.toString() }
+            .trim()
     }
 
     private fun computeOptimalCpuThreads(): Int {
