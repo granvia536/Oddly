@@ -88,6 +88,9 @@ data class ArticleEntity(
     val qualities: List<String>
         get() = aiQualitiesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+    val keywords: List<String>
+        get() = keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
     /** True when aiSimilaritySummary contains an unparsed diagnostic model response. */
     val isGemmaRawOutputDiagnostic: Boolean
         get() = aiSimilaritySummary?.startsWith(GEMMA_RAW_OUTPUT_PREFIX) == true
