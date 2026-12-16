@@ -213,7 +213,7 @@ class OddlyApplication : Application() {
             val syncIsStale = lastSync == 0L ||
                 System.currentTimeMillis() - lastSync >= BACKGROUND_REFRESH_AGE_MS
             val hasUnprocessedArticles = container.database.articleDao()
-                .getUnprocessedArticles(1)
+                .getUnprocessedArticles(limit = 1, nowEpochMs = System.currentTimeMillis())
                 .isNotEmpty()
 
             // Keep the first screen responsive: WorkManager fetches and curates
