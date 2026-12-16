@@ -39,7 +39,7 @@ internal fun splitArticleTextIntoChunks(
                 clean.lastIndexOf("! ", hardEnd), clean.lastIndexOf(": ", hardEnd)).maxOrNull() ?: -1
             val word = clean.lastIndexOf(' ', hardEnd)
             end = when {
-                paragraph >= minimumBoundary -> paragraph + 2
+                paragraph >= minimumBoundary -> (paragraph + 2).coerceAtMost(hardEnd)
                 sentence >= minimumBoundary -> sentence + 1
                 word >= minimumBoundary -> word
                 else -> hardEnd
@@ -268,20 +268,20 @@ class FullArticleGemmaProcessor(
     ): Assessment {
         val notes = mutableListOf<String>()
         chunks.forEachIndexed { index, chunk ->
-            monitor.start("Gemma article chunk", "Chunk \${index + 1}/\${chunks.size}: $title")
+            monitor.start("Gemma article chunk", "Chunk ${index + 1}/${chunks.size}: $title")
             val chunkStarted = System.currentTimeMillis()
             try {
                 val note = generateChunkNote(title, publisher, index + 1, chunks.size, chunk)
                 notes += note
                 monitor.finish("Gemma article chunk", true, System.currentTimeMillis() - chunkStarted,
-                    "Chunk \${index + 1}/\${chunks.size} note: \${note.take(180)}")
+                    "Chunk ${index + 1}/${chunks.size} note: ${note.take(180)}")
             } catch (cancelled: CancellationException) {
                 monitor.finish("Gemma article chunk", false, System.currentTimeMillis() - chunkStarted,
-                    "Chunk \${index + 1}/\${chunks.size}", "Cancelled")
+                    "Chunk ${index + 1}/${chunks.size}", "Cancelled")
                 throw cancelled
             } catch (error: Exception) {
                 monitor.finish("Gemma article chunk", false, System.currentTimeMillis() - chunkStarted,
-                    "Chunk \${index + 1}/\${chunks.size}", error.message ?: "Chunk assessment failed.")
+                    "Chunk ${index + 1}/${chunks.size}", error.message ?: "Chunk assessment failed.")
                 throw error
             }
             if (notes.size >= 6) {
@@ -315,14 +315,14 @@ class FullArticleGemmaProcessor(
         val subject = json.optString("main_subject").trim()
         val tone = json.optString("editorial_tone").trim()
         val humour = json.optString("humour_type").trim()
-        val finalGroundingText = "$subject \${json.optString("summary")}"
+        val finalGroundingText = "$subject ${json.optString("summary")}"
         require(subject.isNotBlank() && tone.isNotBlank() && humour.isNotBlank()) {
             "Gemma's final assessment omitted a required classification."
         }
         // Generic editorial labels such as "informative" and "None" need not
         // repeat article words. Ground the subject and summary instead.
         require(isGroundedInSource(finalGroundingText, notes.joinToString(" "))) {
-            "Gemma final subject/summary appears unrelated to the analysed article notes. Output: \${finalResult.take(220)}"
+            "Gemma final subject/summary appears unrelated to the analysed article notes. Output: ${finalResult.take(220)}"
         }
         return Assessment(
             subject = subject.take(60),
@@ -368,7 +368,7 @@ class FullArticleGemmaProcessor(
             ).getOrThrow()
             val json = parseJson(result)
             require(json.has("notes") && json.opt("notes") is String) {
-                "Gemma chunk response did not match the notes schema. Output: \${result.take(180)}"
+                "Gemma chunk response did not match the notes schema. Output: ${result.take(180)}"
             }
             return json.optString("notes").trim()
         }
@@ -377,30 +377,51 @@ class FullArticleGemmaProcessor(
         if (first.isNotBlank() && firstWordCount <= 50 && isGroundedInSource(first, chunk)) return first.take(700)
 
         traceLogger.record("CHUNK NOTE RETRY",
-            "Chunk $chunkNumber/$totalChunks failed the initial quality/anchor check. First note: \${first.take(500)}")
+            "Chunk $chunkNumber/$totalChunks failed the initial quality/anchor check. First note: ${first.take(500)}")
         val retry = requestNote(
             "You produce strictly factual article-section notes. Use only explicit details in the supplied text. Never speculate or invent humour. Preserve concrete source terms and named entities. Respond in the source language.",
             "RETRY: The previous note was too vague, too long, or lacked a clear source anchor. Write one short factual note containing at least one exact name, product, number, or subject phrase from this section. Do not add interpretation."
         )
         val retryWordCount = retry.split(Regex("\\s+")).count { it.isNotBlank() }
         require(retry.isNotBlank() && retryWordCount <= 50 && isGroundedInSource(retry, chunk)) {
-            "Gemma chunk $chunkNumber could not produce a concise, source-anchored note after one retry. First: \${first.take(140)} | Retry: \${retry.take(180)}"
+            "Gemma chunk $chunkNumber could not produce a concise, source-anchored note after one retry. First: ${first.take(140)} | Retry: ${retry.take(180)}"
         }
         traceLogger.record("CHUNK NOTE RETRY SUCCESS", "Chunk $chunkNumber/$totalChunks: $retry")
         return retry.take(700)
     }
 
     private suspend fun compactNotes(notes: List<String>): String {
-        val result = aiEngine.generateStructuredJson(
-            systemInstruction = "Compress article analysis notes without losing named subjects, important facts, unusual details, tone, or humour. Never add facts.",
-            userPrompt = "Combine these sequential notes into one concise note of at most 65 words:\n" +
-                notes.mapIndexed { index, note -> "${index + 1}. $note" }.joinToString("\n"),
-            jsonSchema = NOTES_SCHEMA,
-            maxOutputTokens = 128
-        ).getOrThrow()
-        return parseJson(result).optString("notes").trim().also {
-            require(it.isNotBlank()) { "Gemma returned empty notes while combining article sections." }
+        suspend fun request(extraInstruction: String): String {
+            val result = aiEngine.generateStructuredJson(
+                systemInstruction = "Compress sequential article notes without adding facts. Preserve named entities, products, numbers, measurements, and important distinctions. Use the same language as the notes. Do not invent humour or tone.",
+                userPrompt = buildString {
+                    appendLine("Combine these notes into one compact note of at most 65 words.")
+                    appendLine("Keep concrete names and numbers exactly as written.")
+                    appendLine("Do not remove a section's distinct subject or introduce interpretation.")
+                    appendLine(extraInstruction)
+                    notes.forEachIndexed { index, note -> appendLine("\${index + 1}. $note") }
+                },
+                jsonSchema = NOTES_SCHEMA,
+                maxOutputTokens = 128
+            ).getOrThrow()
+            val json = parseJson(result)
+            require(json.has("notes") && json.opt("notes") is String) {
+                "Gemma returned an invalid note while combining article sections."
+            }
+            return json.optString("notes").trim()
         }
+
+        val sourceNotes = notes.joinToString(" ")
+        val first = request("")
+        if (first.isNotBlank() && isGroundedInSource(first, sourceNotes)) return first
+
+        traceLogger.record("NOTE COMPACTION RETRY", "Compacted note lacked a clear anchor. First note: $first")
+        val retry = request("RETRY: Include exact names, model names, numbers, or concrete subject terms from the original notes.")
+        require(retry.isNotBlank() && isGroundedInSource(retry, sourceNotes)) {
+            "Gemma could not preserve source anchors while combining article section notes."
+        }
+        traceLogger.record("NOTE COMPACTION RETRY SUCCESS", retry)
+        return retry
     }
 
     private suspend fun recordRetry(article: ArticleEntity, message: String) {
