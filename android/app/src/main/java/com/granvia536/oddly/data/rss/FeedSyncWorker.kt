@@ -113,9 +113,15 @@ class FeedSyncWorker(
 
         /** Continue local curation without downloading the feeds again. */
         fun enqueueCurationOnly(context: Context) {
+            // Publisher full-text extraction requires network access. Do not start
+            // curation while offline; keep the work queued until connectivity returns.
             val request = OneTimeWorkRequestBuilder<FeedSyncWorker>()
                 .setInputData(workDataOf(INPUT_SKIP_FEED_SYNC to true))
-                .setConstraints(Constraints.Builder().build())
+                .setConstraints(
+                    Constraints.Builder()
+                        .setRequiredNetworkType(NetworkType.CONNECTED)
+                        .build()
+                )
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 CURATION_WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request
