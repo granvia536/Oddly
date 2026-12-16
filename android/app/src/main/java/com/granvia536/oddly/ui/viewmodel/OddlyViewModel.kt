@@ -323,6 +323,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             val result = container.modelDownloadManager.startDownload(url, hfToken)
             if (result.isSuccess) {
                 _snackbarMessages.tryEmit("Gemma 3 1B downloaded for full-article assessment.")
+                FeedSyncWorker.enqueueCurationOnly(app)
             }
         }
     }
@@ -336,6 +337,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             val result = container.modelDownloadManager.importLocalModel(uri)
             if (result.isSuccess) {
                 _snackbarMessages.tryEmit("Model imported for full-article assessment.")
+                FeedSyncWorker.enqueueCurationOnly(app)
             } else {
                 _snackbarMessages.tryEmit(
                     result.exceptionOrNull()?.message ?: "Could not verify selected file"
