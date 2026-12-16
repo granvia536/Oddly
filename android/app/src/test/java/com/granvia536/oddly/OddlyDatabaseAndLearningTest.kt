@@ -139,7 +139,7 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
-    fun dislikedArticleTeachesKeywordWeightsAndUndoReversesThem() = runTest {
+    fun dislikedArticleLearnsEditorialCategoriesWithoutKeywordWeights() = runTest {
         val article = sampleArticle(
             "reef-1",
             "Rare coral reef fish",
@@ -152,17 +152,16 @@ class OddlyDatabaseAndLearningTest {
         engine.recordSwipe(article, liked = false, nowMs = 1_765_410_000_000L)
 
         val learned = db.preferenceWeightDao().getAll()
-            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
-        assertEquals(3, learned.size)
-        assertTrue(learned.all { it.weight < 0f && it.negativeCount == 1 })
+        assertTrue(learned.none { it.dimension == PreferenceWeightEntity.DIM_KEYWORD })
+        assertTrue(learned.any { it.dimension == PreferenceWeightEntity.DIM_SUBJECT && it.weight < 0f })
 
         val history = db.swipeHistoryDao().getAllForBackup().single()
-        assertEquals("coral reef,marine life,fish", history.keywordsCsv)
+        assertEquals("", history.keywordsCsv)
 
         engine.undoLastSwipe()
         val afterUndo = db.preferenceWeightDao().getAll()
-            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
-        assertTrue(afterUndo.all { it.weight == 0f && it.negativeCount == 0 })
+        assertTrue(afterUndo.none { it.dimension == PreferenceWeightEntity.DIM_KEYWORD })
+        assertTrue(afterUndo.all { it.weight == 0f || it.dimension != PreferenceWeightEntity.DIM_SUBJECT })
     }
 
     @Test
