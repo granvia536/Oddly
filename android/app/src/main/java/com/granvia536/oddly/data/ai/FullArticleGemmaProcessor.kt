@@ -229,14 +229,16 @@ class FullArticleGemmaProcessor(
                     "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: 1\nChunk size: ${inputText.length}\nMaximum chunks: 1\nCoverage: ${if (partialInput) "first 1800 characters only" else "entire extracted article"}\nJSON mode: OFF\nCategorisation: OFF"
                 )
 
+                val systemInstruction = "Extract exactly four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON."
+
                 traceLogger.record(
                     "KEYWORD REQUEST",
-                    "Title: ${article.title}\nBackend: ${aiEngine.status.value}\nInput characters: ${inputText.length}\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\nMax output tokens: 128\nResponse format: plain text; JSON disabled\nSystem instruction: exactly four specific keyword phrases, one per line, no explanation or categories.\nExact article text sent to Gemma:\n$inputText"
+                    "Title: ${article.title}\nBackend: ${aiEngine.status.value}\nInput characters: ${inputText.length}\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\nMax output tokens: 128\nResponse format: plain text; JSON disabled\nSystem instruction: $systemInstruction\nExact article text sent to Gemma:\n$inputText"
                 )
 
                 val rawResponse = try {
                     aiEngine.generatePlainText(
-                        systemInstruction = "Extract exactly four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON.",
+                        systemInstruction = systemInstruction,
                         userPrompt = buildString {
                             appendLine("Article title: ${article.title}")
                             appendLine("Publisher: ${article.publisherName}")
