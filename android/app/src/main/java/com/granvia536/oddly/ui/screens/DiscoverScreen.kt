@@ -145,7 +145,7 @@ fun DiscoverScreen(
                                 analysisProgress.isRunning ->
                                     "New stories will appear here as soon as they are downloaded."
                                 stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
-                                    "Import your .litertlm model in Settings. Oddly will assess stories automatically once Gemma is ready."
+                                    "Import your .litertlm model in Settings. Oddly will extract four keywords from articles automatically once Gemma is ready."
                                 stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.Error ->
                                     (engineStatus as AiEngineStatus.Error).message
                                 stats.pendingAiCount > 0 ->
