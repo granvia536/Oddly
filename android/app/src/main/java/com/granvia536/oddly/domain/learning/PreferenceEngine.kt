@@ -33,15 +33,16 @@ class PreferenceEngine(
         val action = if (liked) ArticleEntity.SWIPE_LIKED else ArticleEntity.SWIPE_DISLIKED
         val previousState = article.swipeState
 
+        val diagnosticOnly = article.isGemmaRawOutputDiagnostic
         articleDao.updateSwipeState(article.id, action, nowMs)
         swipeHistoryDao.insert(
             SwipeHistoryEntity(
                 articleId = article.id,
                 articleTitle = article.title,
-                subject = article.effectiveSubject,
-                subcategoriesCsv = article.aiSubcategoriesCsv,
-                tone = article.effectiveTone,
-                humourType = article.effectiveHumour,
+                subject = if (diagnosticOnly) "" else article.effectiveSubject,
+                subcategoriesCsv = if (diagnosticOnly) "" else article.aiSubcategoriesCsv,
+                tone = if (diagnosticOnly) "" else article.effectiveTone,
+                humourType = if (diagnosticOnly) "None" else article.effectiveHumour,
                 action = action,
                 previousSwipeState = previousState,
                 timestampEpochMs = nowMs,
@@ -49,15 +50,17 @@ class PreferenceEngine(
             )
         )
 
-        applyWeightUpdates(
-            subject = article.effectiveSubject,
-            subcategories = article.subcategories,
-            tone = article.effectiveTone,
-            humourType = article.effectiveHumour,
-            liked = liked,
-            reverse = false,
-            nowMs = nowMs
-        )
+        if (!diagnosticOnly) {
+            applyWeightUpdates(
+                subject = article.effectiveSubject,
+                subcategories = article.subcategories,
+                tone = article.effectiveTone,
+                humourType = article.effectiveHumour,
+                liked = liked,
+                reverse = false,
+                nowMs = nowMs
+            )
+        }
     }
 
     suspend fun undoLastSwipe(): ArticleEntity? = withContext(Dispatchers.IO) {
@@ -75,17 +78,19 @@ class PreferenceEngine(
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-        applyWeightUpdates(
-            subject = latest.subject,
-            subcategories = subcategories,
-            tone = latest.tone,
-            humourType = latest.humourType,
-            liked = wasLiked,
-            reverse = true,
-            // Reverse at the original swipe timestamp so elapsed time does not
-            // decay the stored weight before its contribution is removed.
-            nowMs = latest.timestampEpochMs
-        )
+        if (latest.subject.isNotBlank() && latest.tone.isNotBlank()) {
+            applyWeightUpdates(
+                subject = latest.subject,
+                subcategories = subcategories,
+                tone = latest.tone,
+                humourType = latest.humourType,
+                liked = wasLiked,
+                reverse = true,
+                // Reverse at the original swipe timestamp so elapsed time does not
+                // decay the stored weight before its contribution is removed.
+                nowMs = latest.timestampEpochMs
+            )
+        }
         articleDao.getById(latest.articleId)
     }
 
@@ -98,17 +103,19 @@ class PreferenceEngine(
         val remaining = swipeHistoryDao.getAllForBackup()
         preferenceWeightDao.clearAll()
         remaining.forEach { entry ->
-            applyWeightUpdates(
-                subject = entry.subject,
-                subcategories = entry.subcategoriesCsv.split(",")
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() },
-                tone = entry.tone,
-                humourType = entry.humourType,
-                liked = entry.action == ArticleEntity.SWIPE_LIKED,
-                reverse = false,
-                nowMs = entry.timestampEpochMs
-            )
+            if (entry.subject.isNotBlank() && entry.tone.isNotBlank()) {
+                applyWeightUpdates(
+                    subject = entry.subject,
+                    subcategories = entry.subcategoriesCsv.split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() },
+                    tone = entry.tone,
+                    humourType = entry.humourType,
+                    liked = entry.action == ArticleEntity.SWIPE_LIKED,
+                    reverse = false,
+                    nowMs = entry.timestampEpochMs
+                )
+            }
         }
 
         val latestForArticle = remaining.lastOrNull { it.articleId == target.articleId }
