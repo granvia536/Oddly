@@ -80,7 +80,7 @@ fun DiscoverScreen(
         deck.isNotEmpty() -> "${deck.size} stories ready"
         isSyncingFeeds -> "Fetching new stories…"
         stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
-            "${stats.pendingAiCount} stories ready"
+            "${stats.pendingAiCount} stories awaiting Gemma"
         else -> "Finding stories…"
     }
 
@@ -172,7 +172,7 @@ fun DiscoverScreen(
                                 analysisProgress.isRunning ->
                                     "New stories will appear here as soon as they are downloaded."
                                 stats.pendingAiCount > 0 ->
-                                    "Tap below to analyze the next batch on-device with LiteRT-LM."
+                                    "These stories are queued for Gemma's overnight editorial pass, scheduled for 02:00. Approved stories will appear here afterwards."
                                 else ->
                                     "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
                             },
@@ -180,15 +180,7 @@ fun DiscoverScreen(
                             color = Color.White.copy(alpha = 0.86f)
                         )
 
-                        if (stats.pendingAiCount > 0 && !analysisProgress.isRunning) {
-                            Button(
-                                onClick = onAnalyzeMore,
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(1.dp)
-                            ) {
-                                Text("Curate Next Batch (${stats.pendingAiCount} pending)", fontWeight = FontWeight.SemiBold)
-                            }
-                        } else if (!analysisProgress.isRunning) {
+                        if (!analysisProgress.isRunning) {
                             Button(
                                 onClick = onSyncFeeds,
                                 enabled = !isSyncingFeeds,
