@@ -116,6 +116,16 @@ fun ArticleReaderScreen(
                 fontWeight = FontWeight.Bold
             )
 
+            if (article.keywords.isNotEmpty()) {
+                Text(
+                    text = "KEYWORDS  ·  " + article.keywords.joinToString("  ·  "),
+                    color = mutedColor,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
             when {
                 isLoading -> Box(
                     modifier = Modifier.fillMaxWidth().padding(top = 36.dp),
