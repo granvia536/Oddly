@@ -47,6 +47,11 @@ data class ArticleEntity(
     val aiExclusionReason: String? = null,
     val aiSimilaritySummary: String? = null,
     val aiConfidence: Float = 0f,
+    @ColumnInfo(defaultValue = "0") val aiAttemptCount: Int = 0,
+    val aiNextAttemptAtEpochMs: Long? = null,
+    val aiLastError: String? = null,
+    @ColumnInfo(defaultValue = "0") val aiArticleTextLength: Int = 0,
+    @ColumnInfo(defaultValue = "0") val aiChunkCount: Int = 0,
 
     // User correction overrides
     val userCorrectedSubject: String? = null,
@@ -79,9 +84,6 @@ data class ArticleEntity(
 
     val subcategories: List<String>
         get() = aiSubcategoriesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
-    val keywords: List<String>
-        get() = keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
     val qualities: List<String>
         get() = aiQualitiesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
