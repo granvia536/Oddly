@@ -51,4 +51,20 @@ class FullArticleTextChunkerTest {
         assertTrue(com.granvia536.oddly.data.ai.isGroundedInSource(relevant, source))
     }
 
+    @Test
+    fun acceptsTranslatedNotesWhenTheyRetainAConcreteSourceAnchor() {
+        val source = "La pantalla OLED de Samsung ofrece una resolución de alta calidad."
+        val translatedNote = "Samsung's OLED display provides a high-resolution picture."
+        assertTrue(com.granvia536.oddly.data.ai.isGroundedInSource(translatedNote, source))
+    }
+
+    @Test
+    fun prefersSentenceBoundariesWhenSplittingLongText() {
+        val article = ("This is a complete sentence with useful facts. ").repeat(12)
+        val chunks = splitArticleTextIntoChunks(article, maxChars = 150, overlap = 25)
+        assertTrue(chunks.size > 1)
+        assertTrue(chunks.first().endsWith("."))
+        assertTrue(chunks.all { it.length <= 150 })
+    }
+
 }
