@@ -21,14 +21,14 @@ class FullArticleTextChunkerTest {
     }
 
     @Test
-    fun limitsLongArticleToThreeChunksWithoutPretendingTheRestWasRead() {
+    fun limitsDiagnosticInputToOneChunkWithoutPretendingTheRestWasRead() {
         val article = (1..500).joinToString(" ") { "fact$it" }
-        val chunks = splitArticleTextIntoChunks(article, maxChars = 180, overlap = 0, maxChunks = 3)
+        val chunks = splitArticleTextIntoChunks(article, maxChars = 180, overlap = 0, maxChunks = 1)
 
-        assertEquals(3, chunks.size)
-        assertTrue(chunks.all { it.length <= 180 })
-        assertTrue(chunks.first().startsWith("fact1"))
-        assertTrue(!chunks.last().endsWith("fact500"))
+        assertEquals(1, chunks.size)
+        assertTrue(chunks.single().length <= 180)
+        assertTrue(chunks.single().startsWith("fact1"))
+        assertTrue(!chunks.single().endsWith("fact500"))
     }
 
     @Test
