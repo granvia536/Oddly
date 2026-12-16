@@ -254,6 +254,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onSetDarkArticleReader = viewModel::setDarkArticleReader,
                     onSetLanguageFilter = viewModel::setLanguageFilter,
                     onSetRefreshInterval = viewModel::setRefreshIntervalHours,
+                    onSetGemmaIntervalMinutes = viewModel::setGemmaIntervalMinutes,
                     onSetBackendPref = viewModel::setBackendPreference,
                     onUpdateExclusions = { pol, war, dis, cri, fin, kw ->
                         viewModel.updateExclusions(pol, war, dis, cri, fin, kw)
@@ -303,7 +304,11 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                 Text("Publisher image URLs found: ${developerSnapshot.publisherImagesFound}", color = Color.White, fontSize = 12.sp)
                 Text("Images downloaded locally: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 12.sp)
                 Text("Gemma articles processed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
-                Text("OVERNIGHT GEMMA — 04:00 · CHARGING ONLY", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(
+                    if (settings.gemmaIntervalMinutes == 0L) "OVERNIGHT GEMMA — 04:00 · CHARGING ONLY"
+                    else "GEMMA TEST MODE — EVERY ${settings.gemmaIntervalMinutes} MINUTES",
+                    color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp
+                )
                 Text("Completed nights: ${gemmaNightStatus.completedNights}", color = Color.White, fontSize = 12.sp)
                 Text("Attempts: ${gemmaNightStatus.attemptedNights}", color = Color.White, fontSize = 12.sp)
                 Text("Last run: ${if (gemmaNightStatus.lastRunAtEpochMs > 0L) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(gemmaNightStatus.lastRunAtEpochMs)) else "Not run yet"}", color = Color.White, fontSize = 10.sp)
