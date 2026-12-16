@@ -43,6 +43,23 @@ internal fun splitArticleTextIntoChunks(
     return chunks
 }
 
+internal fun isGroundedInSource(output: String, source: String): Boolean {
+    val stopWords = setOf(
+        "about", "after", "also", "among", "because", "before", "being", "could",
+        "desde", "donde", "entre", "esta", "este", "esto", "from", "have", "into",
+        "more", "much", "over", "para", "pero", "some", "than", "that", "their",
+        "there", "these", "they", "this", "those", "through", "todo", "very",
+        "what", "when", "where", "which", "with", "would", "your"
+    )
+    fun terms(value: String): Set<String> = normalize(value).split(" ")
+        .filter { it.length >= 5 && it !in stopWords }.toSet()
+    val sourceTerms = terms(source)
+    val outputTerms = terms(output)
+    if (sourceTerms.isEmpty() || outputTerms.isEmpty()) return false
+    return outputTerms.intersect(sourceTerms).size >= 2
+}
+
+
 /**
  * Full-text editorial assessment. RSS titles and descriptions are never used as
  * substitutes for an unavailable publisher article body.
@@ -352,21 +369,6 @@ class FullArticleGemmaProcessor(
     }
 
 
-    internal fun isGroundedInSource(output: String, source: String): Boolean {
-        val stopWords = setOf(
-            "about", "after", "also", "among", "because", "before", "being", "could",
-            "desde", "donde", "entre", "esta", "este", "esto", "from", "have", "into",
-            "more", "much", "over", "para", "pero", "some", "than", "that", "their",
-            "there", "these", "they", "this", "those", "through", "todo", "very",
-            "what", "when", "where", "which", "with", "would", "your"
-        )
-        fun terms(value: String): Set<String> = normalize(value).split(" ")
-            .filter { it.length >= 5 && it !in stopWords }.toSet()
-        val sourceTerms = terms(source)
-        val outputTerms = terms(output)
-        if (sourceTerms.isEmpty() || outputTerms.isEmpty()) return false
-        return outputTerms.intersect(sourceTerms).size >= 2
-    }
 
     private fun findExclusionReason(text: String, commaSeparatedTerms: String): String? {
         val normalizedText = normalize(text)
