@@ -288,7 +288,7 @@ fun ArticleDetailSheet(
 
                     if (!article.aiSimilaritySummary.isNullOrBlank()) {
                         Text(
-                            text = "Taste similarity: ${article.aiSimilaritySummary}",
+                            text = "Article summary: ${article.aiSimilaritySummary}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
