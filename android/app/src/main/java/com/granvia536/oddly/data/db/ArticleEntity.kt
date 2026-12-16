@@ -88,7 +88,12 @@ data class ArticleEntity(
     val qualities: List<String>
         get() = aiQualitiesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+    /** True when aiSimilaritySummary contains an unparsed diagnostic model response. */
+    val isGemmaRawOutputDiagnostic: Boolean
+        get() = aiSimilaritySummary?.startsWith(GEMMA_RAW_OUTPUT_PREFIX) == true
+
     companion object {
+        const val GEMMA_RAW_OUTPUT_PREFIX = "[ODDLY_GEMMA_RAW_OUTPUT]\\n"
         const val SWIPE_UNSEEN = 0
         const val SWIPE_LIKED = 1
         const val SWIPE_DISLIKED = -1
