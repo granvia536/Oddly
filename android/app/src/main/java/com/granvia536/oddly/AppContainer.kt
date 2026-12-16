@@ -63,6 +63,7 @@ class AppContainer(context: Context) {
         articleDao = database.articleDao(),
         preferenceWeightDao = database.preferenceWeightDao(),
         preferences = preferences,
+        articleReaderRepository = articleReaderRepository,
         monitor = developerMonitor
     )
 
