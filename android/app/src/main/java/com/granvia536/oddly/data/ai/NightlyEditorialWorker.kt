@@ -89,7 +89,12 @@ class NightlyEditorialWorker(
             throw cancelled
         } catch (error: Exception) {
             Log.e(TAG, "Nightly editorial processing failed", error)
-            if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+            if (runAttemptCount < MAX_RETRIES) {
+                Result.retry()
+            } else {
+                scheduleNextRun(applicationContext)
+                Result.success()
+            }
         }
     }
 
