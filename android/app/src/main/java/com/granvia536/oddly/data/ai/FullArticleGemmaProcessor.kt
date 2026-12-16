@@ -292,7 +292,7 @@ class FullArticleGemmaProcessor(
                         "Gemma keyword generation",
                         false,
                         System.currentTimeMillis() - analysisStarted,
-                        "Keyword output rejected",
+                        "Raw response: ${rawResponse.take(260)}",
                         message
                     )
                     continue
@@ -331,7 +331,7 @@ class FullArticleGemmaProcessor(
                     "Gemma keyword generation",
                     true,
                     System.currentTimeMillis() - analysisStarted,
-                    "Saved 4 keywords: ${keywords.joinToString(", ")}"
+                    "Input: ${inputText.length} chars | Raw: ${rawResponse.take(180)} | Parsed 4: ${keywords.joinToString(", ")}"
                 )
                 processed++
             } catch (cancelled: CancellationException) {
