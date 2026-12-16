@@ -159,6 +159,11 @@ class LocalAiEngineManager(
         label: String
     ): Boolean {
         _status.value = AiEngineStatus.Initializing(label)
+        val initializationStarted = System.currentTimeMillis()
+        traceLogger.record(
+            "MODEL ENGINE INITIALIZATION START",
+            "Backend: $label\nModel filename: ${modelFile.name}\nModel size: ${modelFile.length()} bytes\nCPU threads: ${computeOptimalCpuThreads()}"
+        )
         return try {
             engine?.close()
             engine = null
@@ -172,8 +177,16 @@ class LocalAiEngineManager(
             val created = Engine(config)
             created.initialize()
             engine = created
+            traceLogger.record(
+                "MODEL ENGINE INITIALIZATION SUCCESS",
+                "Backend: $label\nDuration: ${System.currentTimeMillis() - initializationStarted} ms"
+            )
             true
         } catch (t: Throwable) {
+            traceLogger.record(
+                "MODEL ENGINE INITIALIZATION FAILURE",
+                "Backend: $label\nDuration: ${System.currentTimeMillis() - initializationStarted} ms\n${t.stackTraceToString()}"
+            )
             _status.value = AiEngineStatus.Error("LiteRT-LM init error ($label): ${t.message}")
             false
         }
