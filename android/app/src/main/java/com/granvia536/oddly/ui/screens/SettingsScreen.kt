@@ -86,14 +86,11 @@ fun SettingsScreen(
     onSetSaveTasteBackupLocally: (Boolean) -> Unit,
     onSaveTasteBackup: () -> Unit,
     onLoadTasteBackup: () -> Unit,
-    learnedKeywordStrikes: Map<String, Int> = emptyMap(),
-    onToggleLearnedKeywordAllowed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var strictKeywordsDraft by remember(settings.customBlockedKeywords) {
         mutableStateOf(settings.customBlockedKeywords)
     }
-    var showLearnedExclusions by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -111,9 +108,9 @@ fun SettingsScreen(
             }
         }
 
-        // Model setup is visible even while normal feed curation remains Kotlin-only.
+        // Model setup for full-article Gemma assessment.
         item {
-            Text("Gemma is used only for the separate overnight keyword-learning task. Normal feed curation continues to use Kotlin rules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("New stories are extracted from the publisher page and assessed by on-device Gemma before entering Discover. Incomplete or restricted articles are not treated as assessed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // On-device AI Model Status & Live Self-Test
         item {
@@ -236,7 +233,6 @@ fun SettingsScreen(
         }
 
 
-        // Strict Content Exclusions
         item {
             Card(shape = RoundedCornerShape(1.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -260,7 +256,7 @@ fun SettingsScreen(
                 ) {
                     Text("Strict Content Exclusions", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        text = "Local Kotlin rules run without Gemma. They check new stories against these filters before they enter the feed. (${stats.excludedCount} previously filtered)",
+                        text = "These strict exclusions are checked against the extracted full article before it enters the feed. (${stats.excludedCount} previously filtered)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
