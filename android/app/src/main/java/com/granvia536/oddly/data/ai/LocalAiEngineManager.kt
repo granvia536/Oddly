@@ -186,7 +186,7 @@ class LocalAiEngineManager(
                 val config = ConversationConfig(
                     systemInstruction = Contents.of(systemInstruction),
                     samplerConfig = sampler,
-                    maxOutputToken = 112,
+                    maxOutputToken = 256,
                     enableResponseFormat = true
                 )
                 activeEngine.createConversation(config).use { conversation ->
