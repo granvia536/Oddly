@@ -93,7 +93,7 @@ class GemmaTraceLogger(context: Context) {
 
     suspend fun exportToDownloads(): String = withContext(Dispatchers.IO) {
         check(logFile.isFile && logFile.length() > 0L) {
-            "No Gemma problems or retry events have been logged yet."
+            "No Gemma diagnostic events have been logged yet."
         }
         val displayName = "Oddly-Gemma-trace-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
