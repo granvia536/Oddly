@@ -75,6 +75,11 @@ class GemmaTraceLogger(context: Context) {
             }
 
             "JSON FALLBACK REQUEST" -> "Fallback inference was needed."
+            "STRUCTURED RESPONSE",
+            "JSON FALLBACK RESPONSE" -> short(
+                lines.filter { it.startsWith("Duration:", true) || it.startsWith("Raw response characters:", true) }
+                    .joinToString(" | "), 180
+            )
             "CHUNK NOTE RETRY" -> short(lines.firstOrNull(), 240)
             "CHUNK NOTE RETRY SUCCESS",
             "NOTE COMPACTION RETRY SUCCESS",
