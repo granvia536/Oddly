@@ -13,7 +13,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.granvia536.oddly.OddlyApplication
-import com.granvia536.oddly.data.ai.FastArticleProcessor
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -40,26 +39,18 @@ class FeedSyncWorker(
                 return Result.success()
             }
 
-            // All article classification is deterministic and on-device. No model
-            // verification, model loading, or AI inference is part of this worker.
+            // Articles enter Discover only after full publisher text has been read
+            // and Gemma has returned a valid assessment. There is no RSS-summary fallback.
             val articleDao = container.database.articleDao()
-            val legacyReset = articleDao.resetLegacyPerformanceTestArticles()
-            if (legacyReset > 0) {
-                Log.i(TAG, "fast_curation requeued_legacy=$legacyReset")
-            }
-            val processor = FastArticleProcessor(
-                articleDao = articleDao,
-                preferenceWeightDao = container.database.preferenceWeightDao(),
-                preferences = container.preferences,
-                monitor = container.developerMonitor
+            val processed = container.fullArticleGemmaProcessor.processPendingBatch(
+                maxItems = ARTICLES_PER_WORKER
             )
-            val processed = processor.processPendingBatch(maxItems = ARTICLES_PER_WORKER)
             val pendingAi = articleDao.countUnprocessedArticles()
             container.developerMonitor.updateQueues(
                 pendingAi,
                 articleDao.countArticlesNeedingImages()
             )
-            Log.i(TAG, "rule_curation processed=$processed pending=$pendingAi")
+            Log.i(TAG, "full_text_gemma processed=$processed pending=$pendingAi")
             var shouldContinueCuration = pendingAi > 0 && processed > 0
 
             val imageBatchStarted = System.currentTimeMillis()
@@ -88,7 +79,7 @@ class FeedSyncWorker(
         private const val IMMEDIATE_WORK_NAME = "oddly_immediate_feed_sync"
         private const val CURATION_WORK_NAME = "oddly_local_curation"
         private const val INPUT_SKIP_FEED_SYNC = "skip_feed_sync"
-        private const val ARTICLES_PER_WORKER = 40
+        private const val ARTICLES_PER_WORKER = 2
         private const val IMAGES_PER_WORKER = 8
         private const val MAX_ZERO_PROGRESS_RETRIES = 3
         private const val TAG = "OddlyWorker"
