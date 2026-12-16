@@ -13,9 +13,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Persistent, append-only record of the complete Gemma request/response path.
- * The private working log survives app restarts and can be copied to Downloads
- * from the developer diagnostics panel.
+ * Compact troubleshooting log. Routine operations already known to work are
+ * omitted; only failures, retries, validation decisions and article outcomes
+ * are retained. Prompts, full article text and raw model payloads are excluded.
  */
 class GemmaTraceLogger(context: Context) {
     private val appContext = context.applicationContext
@@ -23,23 +23,77 @@ class GemmaTraceLogger(context: Context) {
         parentFile?.mkdirs()
         if (!exists()) createNewFile()
     }
-    private val timestampFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US)
+    private val timestampFormat = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US)
 
     @Synchronized
     fun record(event: String, details: String) {
+        val compact = compactDetails(event, details) ?: return
         runCatching {
+            // Discard the old verbose-format log once, so the first export after
+            // this update is compact rather than carrying megabytes of old data.
+            if (!compactFormatStarted) {
+                logFile.writeText("")
+                compactFormatStarted = true
+            }
             logFile.appendText(
-                "\n\n========== ${timestampFormat.format(Date())} | $event ==========\n" +
-                    details + "\n"
+                "${timestampFormat.format(Date())} | $event\n$compact\n"
             )
         }
     }
+
+    private fun compactDetails(event: String, details: String): String? {
+        val lines = details.lineSequence().map(String::trim).filter(String::isNotBlank).toList()
+        fun line(prefix: String) = lines.firstOrNull { it.startsWith(prefix, ignoreCase = true) }
+        fun short(value: String?, limit: Int = 220) = value?.take(limit)
+
+        return when (event) {
+            "ARTICLE CHUNK PLAN" -> listOfNotNull(
+                line("Title:"), line("Article characters:"), line("Chunk count:"),
+                line("Chunk sizes:")
+            ).joinToString(" | ").ifBlank { null }
+
+            "ARTICLE ASSESSMENT REJECTED",
+            "INFERENCE FAILURE",
+            "STRUCTURED RESPONSE ERROR",
+            "JSON FALLBACK ERROR",
+            "MODEL ENGINE INITIALIZATION FAILURE" -> {
+                val useful = lines.filter {
+                    it.startsWith("Title:", true) ||
+                    it.startsWith("Backend:", true) ||
+                    it.contains("Exception") ||
+                    it.startsWith("Caused by:", true) ||
+                    it.startsWith("Gemma ") ||
+                    it.startsWith("Structured ") ||
+                    it.startsWith("LiteRT")
+                }.take(4)
+                short(useful.joinToString(" | ").ifBlank { lines.firstOrNull() }, 500)
+            }
+
+            "STRUCTURED JSON VALIDATION" -> {
+                if (!details.startsWith("Structured output rejected:", true)) null
+                else short(details.replace('\n', ' '), 300)
+            }
+
+            "JSON FALLBACK REQUEST" -> "Fallback inference was needed."
+            "CHUNK NOTE RETRY" -> short(lines.firstOrNull(), 240)
+            "CHUNK NOTE RETRY SUCCESS",
+            "NOTE COMPACTION RETRY SUCCESS" -> short(lines.firstOrNull(), 220)
+            "NOTE COMPACTION RETRY" -> short(lines.firstOrNull(), 220)
+            "ASSESSMENT COMPLETE" -> short(details.replace('\n', ' '), 350)
+
+            // Everything else is routine or duplicates information above.
+            else -> null
+        }
+    }
+
+    @Volatile
+    private var compactFormatStarted = false
 
     fun currentLogSizeBytes(): Long = logFile.length()
 
     suspend fun exportToDownloads(): String = withContext(Dispatchers.IO) {
         check(logFile.isFile && logFile.length() > 0L) {
-            "The Gemma trace is empty. Run an assessment first."
+            "No Gemma problems or retry events have been logged yet."
         }
         val displayName = "Oddly-Gemma-trace-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.txt"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
