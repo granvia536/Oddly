@@ -255,9 +255,11 @@ class LocalAiEngineManager(
                     Result.failure<String>(error)
                 }
                 val structuredResult = structuredAttempt.getOrNull()
-                val structuredJsonError = structuredResult?.let(::jsonObjectError)
-                    ?: structuredAttempt.exceptionOrNull()?.message
-                    ?: "Structured response was empty."
+                val structuredJsonError = if (structuredResult != null) {
+                    jsonObjectError(structuredResult)
+                } else {
+                    structuredAttempt.exceptionOrNull()?.message ?: "Structured response was empty."
+                }
                 traceLogger.record(
                     "STRUCTURED JSON VALIDATION",
                     if (structuredJsonError == null) "Structured output contains a parseable JSON object."
