@@ -310,6 +310,9 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text("SAVE GEMMA TRACE", modifier = Modifier.clickable {
+                        viewModel.saveGemmaTraceToDownloads()
+                    }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("COPY REPORT", modifier = Modifier.clickable {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Oddly developer report", viewModel.developerReport()))
@@ -319,6 +322,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     }, color = Color(0xFFFFC58A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("CLOSE", modifier = Modifier.clickable { developerOpen = false }, color = Color.White, fontSize = 11.sp)
                 }
+                Text("SAVE GEMMA TRACE writes the complete request prompts, article text, schemas, raw Gemma responses, fallback responses, timings and errors to a text file in Downloads. The trace is retained across app restarts and is not cleared by RESET COUNTERS.", color = Color.LightGray, fontSize = 9.sp)
                 Text("An operation running for 30 seconds or more is highlighted. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 9.sp)
             }
         }
