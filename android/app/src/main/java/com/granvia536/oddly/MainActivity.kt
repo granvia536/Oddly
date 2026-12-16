@@ -290,21 +290,22 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     .background(Color(0xF20B0D10)).verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("ODDLY — DEVELOPER MONITOR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("This app session · updates live", color = Color.LightGray, fontSize = 10.sp)
-                Text("Publisher feed fetches: ${developerSnapshot.stages.firstOrNull { it.name == "Publisher fetch" }?.completed ?: 0} done", color = Color.White, fontSize = 12.sp)
-                Text("Feed items received: ${developerSnapshot.feedItemsReceived}", color = Color.White, fontSize = 12.sp)
-                Text("New articles saved: ${developerSnapshot.articlesAdded}", color = Color.White, fontSize = 12.sp)
-                Text("Duplicates skipped: ${developerSnapshot.duplicateArticlesSkipped}", color = Color.White, fontSize = 12.sp)
-                Text("Invalid feed entries: ${developerSnapshot.invalidFeedEntries}", color = Color.White, fontSize = 12.sp)
-                Text("Publisher image URLs found: ${developerSnapshot.publisherImagesFound}", color = Color.White, fontSize = 12.sp)
-                Text("Images downloaded locally: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 12.sp)
-                Text("Gemma articles processed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
-                Text("Rule-based stories processed: ${developerSnapshot.stages.firstOrNull { it.name == "Rule-based article processing" }?.completed ?: 0}", color = Color.White, fontSize = 12.sp)
-                Text("Waiting for curation: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
-                Text("Waiting for images: ${developerSnapshot.pendingImages}", color = Color.White, fontSize = 12.sp)
-                Text("PROCESS COUNTS & TIMINGS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.stages.forEach { stage ->
+                Text("ODDLY — AI DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Live on-device AI status · counters reset when the app process restarts", color = Color.LightGray, fontSize = 10.sp)
+                Text("MODEL / ENGINE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(engineStatus.toString(), color = Color.White, fontSize = 11.sp)
+                Text("MODEL DOWNLOAD", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(downloadState.toString(), color = Color.White, fontSize = 11.sp)
+                Text("AI QUEUE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Waiting for assessment: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
+                Text("Gemma assessments completed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
+                Text("AI PROCESSING STAGES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                developerSnapshot.stages.filter { stage ->
+                    val stageName = stage.name.lowercase()
+                    stageName.contains("ai") || stageName.contains("gemma") ||
+                        stageName.contains("article") || stageName.contains("curat") ||
+                        stageName.contains("extract") || stageName.contains("model")
+                }.forEach { stage ->
                     val activeFor = if (stage.active > 0 && stage.activeSinceMs > 0) developerClock - stage.activeSinceMs else 0L
                     val stalled = activeFor >= 30000
                     Text(
@@ -315,15 +316,11 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     Text(
                         text = "Avg ${stage.averageDurationMs}ms · last ${stage.lastDurationMs}ms" +
                             (if (activeFor > 0) " · running ${activeFor / 1000}s" else "") +
-                            (if (stage.currentDetail.isNotBlank()) " · ${stage.currentDetail.take(90)}" else "") +
+                            (if (stage.currentDetail.isNotBlank()) " · ${stage.currentDetail.take(120)}" else "") +
                             (if (stage.lastError.isNotBlank()) " · Error: ${stage.lastError}" else ""),
                         color = Color.LightGray,
                         fontSize = 10.sp
                     )
-                }
-                Text("PUBLISHERS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.publishers.forEach { (name, status) ->
-                    Text("$name — $status", color = Color.White, fontSize = 10.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Text("COPY REPORT", modifier = Modifier.clickable {
