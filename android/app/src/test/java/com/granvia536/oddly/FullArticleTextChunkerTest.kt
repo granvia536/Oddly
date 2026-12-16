@@ -21,6 +21,17 @@ class FullArticleTextChunkerTest {
     }
 
     @Test
+    fun limitsLongArticleToThreeChunksWithoutPretendingTheRestWasRead() {
+        val article = (1..500).joinToString(" ") { "fact$it" }
+        val chunks = splitArticleTextIntoChunks(article, maxChars = 180, overlap = 0, maxChunks = 3)
+
+        assertEquals(3, chunks.size)
+        assertTrue(chunks.all { it.length <= 180 })
+        assertTrue(chunks.first().startsWith("fact1"))
+        assertTrue(!chunks.last().endsWith("fact500"))
+    }
+
+    @Test
     fun aShortOrMissingArticleCannotBePassedOffAsFullText() {
         val error = runCatching { splitArticleTextIntoChunks("Only a headline and a short RSS summary.") }
             .exceptionOrNull()
