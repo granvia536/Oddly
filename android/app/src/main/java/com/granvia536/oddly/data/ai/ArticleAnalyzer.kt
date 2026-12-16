@@ -139,7 +139,7 @@ class ArticleAnalyzer(
                         detail = if (fullArticleText != null) {
                             "Full article available (${fullArticleText.length} characters)"
                         } else {
-                            "RSS fallback",
+                            "RSS fallback"
                         },
                         error = fetchedArticleText.exceptionOrNull()?.message.orEmpty()
                     )
