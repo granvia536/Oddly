@@ -25,7 +25,7 @@ class GemmaDiagnostics(context: Context) {
     }
 
     fun exception(name: String, error: Throwable) {
-        val stack = error.stackTraceToString().replace("\\r", "").replace("\\n", " <- ").take(12000)
+        val stack = error.stackTraceToString().replace("\r", "").replace("\n", " <- ").take(12000)
         event(name, "type=${error.javaClass.name}; message=${error.message ?: "(no message)"}; stack=$stack")
     }
 
