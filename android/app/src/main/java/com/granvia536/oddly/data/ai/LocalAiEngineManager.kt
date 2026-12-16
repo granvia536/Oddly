@@ -255,7 +255,15 @@ class LocalAiEngineManager(
                     Result.failure<String>(error)
                 }
                 val structuredResult = structuredAttempt.getOrNull()
-                val output = if (structuredResult != null && containsValidJsonObject(structuredResult)) {
+                val structuredJsonError = structuredResult?.let(::jsonObjectError)
+                    ?: structuredAttempt.exceptionOrNull()?.message
+                    ?: "Structured response was empty."
+                traceLogger.record(
+                    "STRUCTURED JSON VALIDATION",
+                    if (structuredJsonError == null) "Structured output contains a parseable JSON object."
+                    else "Structured output rejected: $structuredJsonError"
+                )
+                val output = if (structuredResult != null && structuredJsonError == null) {
                     structuredResult
                 } else {
                     val fallbackConfig = structuredConfig.copy(enableResponseFormat = false)
@@ -423,11 +431,21 @@ class LocalAiEngineManager(
         }
     }
 
-    private fun containsValidJsonObject(raw: String): Boolean {
+    private fun containsValidJsonObject(raw: String): Boolean = jsonObjectError(raw) == null
+
+    /**
+     * Returns null only when a JSON object can actually be parsed. The reason is
+     * recorded so a fallback is never an unexplained transition in the trace.
+     */
+    private fun jsonObjectError(raw: String): String? {
         val start = raw.indexOf('{')
         val end = raw.lastIndexOf('}')
-        if (start < 0 || end <= start) return false
-        return runCatching { JSONObject(raw.substring(start, end + 1)) }.isSuccess
+        if (start < 0 || end <= start) {
+            return "No complete JSON object found (characters=${raw.length}, firstBrace=$start, lastBrace=$end)."
+        }
+        return runCatching {
+            JSONObject(raw.substring(start, end + 1))
+        }.exceptionOrNull()?.let { "${it.javaClass.simpleName}: ${it.message}" }
     }
 
     private fun extractText(message: Message): String {
