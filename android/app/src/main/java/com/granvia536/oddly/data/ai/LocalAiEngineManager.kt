@@ -272,7 +272,7 @@ class LocalAiEngineManager(
                     // This is especially important for the final assessment's longer summary.
                     val fallbackConfig = structuredConfig.copy(
                         enableResponseFormat = false,
-                        maxOutputToken = (structuredConfig.maxOutputToken + 128).coerceAtMost(768)
+                        maxOutputToken = (maxOutputTokens.coerceIn(64, 768) + 128).coerceAtMost(768)
                     )
                     val fallbackPrompt = buildString {
                         appendLine(userPrompt)
