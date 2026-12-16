@@ -1,3 +1,28 @@
+internal fun splitArticleTextIntoChunks(
+    text: String,
+    maxChars: Int = 1_400,
+    overlap: Int = 180
+): List<String> {
+    require(maxChars > overlap && overlap >= 0) { "Invalid chunk sizing." }
+    val clean = text.replace(Regex("[\\t ]+"), " ")
+        .replace(Regex("\\n{3,}"), "\n\n")
+        .trim()
+    require(clean.length >= 400) { "Publisher article text is too short to assess as a full article." }
+    val chunks = mutableListOf<String>()
+    var start = 0
+    while (start < clean.length) {
+        var end = (start + maxChars).coerceAtMost(clean.length)
+        if (end < clean.length) {
+            val boundary = clean.lastIndexOf(' ', end)
+            if (boundary > start + maxChars * 3 / 4) end = boundary
+        }
+        chunks += clean.substring(start, end).trim()
+        if (end >= clean.length) break
+        start = (end - overlap).coerceAtLeast(start + 1)
+    }
+    return chunks
+}
+
 package com.granvia536.oddly.data.ai
 
 import com.granvia536.oddly.data.debug.DeveloperMonitor
@@ -90,7 +115,7 @@ class FullArticleGemmaProcessor(
 
                 val analysisStarted = System.currentTimeMillis()
                 monitor.start("Gemma full-text assessment", article.title)
-                val chunks = splitIntoOverlappingChunks(fullText)
+                val chunks = splitArticleTextIntoChunks(fullText)
                 val assessment = try {
                     assessCompleteArticle(article.title, article.publisherName, chunks)
                 } catch (cancelled: CancellationException) {
@@ -241,27 +266,6 @@ class FullArticleGemmaProcessor(
         )
     }
 
-    private fun splitIntoOverlappingChunks(text: String): List<String> {
-        val clean = text.replace(Regex("[\\t ]+"), " ")
-            .replace(Regex("\\n{3,}"), "\n\n")
-            .trim()
-        require(clean.length >= 400) { "Publisher article text is too short to assess as a full article." }
-        val chunks = mutableListOf<String>()
-        val maxChars = 1_400
-        val overlap = 180
-        var start = 0
-        while (start < clean.length) {
-            var end = (start + maxChars).coerceAtMost(clean.length)
-            if (end < clean.length) {
-                val boundary = clean.lastIndexOf(' ', end)
-                if (boundary > start + 1_050) end = boundary
-            }
-            chunks += clean.substring(start, end).trim()
-            if (end >= clean.length) break
-            start = (end - overlap).coerceAtLeast(start + 1)
-        }
-        return chunks
-    }
 
     private fun findExclusionReason(text: String, commaSeparatedTerms: String): String? {
         val normalizedText = normalize(text)
