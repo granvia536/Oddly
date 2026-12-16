@@ -2,7 +2,7 @@ name: Android CI & Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, gemma-nightly-editorial]
     tags:
       - "v*"
     paths:
