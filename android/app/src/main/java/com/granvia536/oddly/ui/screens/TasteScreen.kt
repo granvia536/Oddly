@@ -109,9 +109,9 @@ fun TasteScreen(
                         modifier = Modifier.padding(22.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("No swipes recorded yet", style = MaterialTheme.typography.headlineSmall)
+                        Text("No keyword preferences yet", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            text = "Swipe right on stories you love and left on ones that miss the mark. Oddly learns which article keywords interest you.",
+                            text = "Swipe right on stories you love and left on ones that miss the mark. Oddly learns from the four keywords extracted from each article.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
