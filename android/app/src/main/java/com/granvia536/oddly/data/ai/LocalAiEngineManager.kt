@@ -58,9 +58,6 @@ class LocalAiEngineManager(
     @Volatile
     private var activeBackendLabel: String = "Unloaded"
 
-    private var cachedSupportsGpu: Boolean = false
-    private var cachedMaxContext: Int = 1280
-
     private val _status = MutableStateFlow<AiEngineStatus>(
         if (downloadManager.isModelFilePresent()) AiEngineStatus.Verifying else AiEngineStatus.ModelMissing
     )
@@ -91,9 +88,6 @@ class LocalAiEngineManager(
                 )
                 return@withLock false
             }
-
-            cachedSupportsGpu = verification.supportsGpu
-            cachedMaxContext = verification.maxContextTokens
 
             val pref = preferences.settings.value.backendPreference
             val cpuThreads = computeOptimalCpuThreads()
