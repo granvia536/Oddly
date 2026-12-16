@@ -431,6 +431,7 @@ class LocalAiEngineManager(
     }
 
     private fun extractText(message: Message): String {
+        traceLogger.record("RAW LITERT MESSAGE OBJECT", message.toString())
         return message.contents.contents
             .filterIsInstance<Content.Text>()
             .joinToString("") { it.text }
