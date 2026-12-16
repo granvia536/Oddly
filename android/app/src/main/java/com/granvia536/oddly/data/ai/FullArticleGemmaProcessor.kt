@@ -57,20 +57,40 @@ class FullArticleGemmaProcessor(
     suspend fun processPendingBatch(maxItems: Int = 2): Int = withContext(Dispatchers.IO) {
         monitor.start("Gemma model readiness")
         val readinessStarted = System.currentTimeMillis()
-        val modelReady = aiEngine.ensureReadyIfModelInstalled()
+        val readinessResult = try {
+            aiEngine.ensureReadyIfModelInstalled()
+        } catch (cancelled: CancellationException) {
+            monitor.finish(
+                "Gemma model readiness",
+                false,
+                System.currentTimeMillis() - readinessStarted,
+                "Gemma initialisation cancelled",
+                "Cancelled"
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            monitor.finish(
+                "Gemma model readiness",
+                false,
+                System.currentTimeMillis() - readinessStarted,
+                "Gemma initialisation threw an exception",
+                error.message ?: error.javaClass.simpleName
+            )
+            return@withContext 0
+        }
         val readinessError = when (val status = aiEngine.status.value) {
             is AiEngineStatus.Error -> status.message
             AiEngineStatus.ModelMissing -> "No .litertlm model is installed."
-            else -> if (modelReady) "" else "Gemma engine is not ready: $status"
+            else -> if (readinessResult) "" else "Gemma engine is not ready: $status"
         }
         monitor.finish(
             "Gemma model readiness",
-            modelReady,
+            readinessResult,
             System.currentTimeMillis() - readinessStarted,
-            detail = if (modelReady) "Gemma engine ready" else "Gemma engine unavailable",
+            detail = if (readinessResult) "Gemma engine ready" else "Gemma engine unavailable",
             error = readinessError
         )
-        if (!modelReady) return@withContext 0
+        if (!readinessResult) return@withContext 0
 
         val pending = articleDao.getUnprocessedArticles(
             limit = maxItems,
