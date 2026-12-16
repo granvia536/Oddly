@@ -74,6 +74,7 @@ fun SettingsScreen(
     onSetDarkArticleReader: (Boolean) -> Unit,
     onSetLanguageFilter: (LanguageFilter) -> Unit,
     onSetRefreshInterval: (Long) -> Unit,
+    onSetGemmaIntervalMinutes: (Long) -> Unit,
     onSetBackendPref: (AiBackendPreference) -> Unit,
     onUpdateExclusions: (
         politics: Boolean,
@@ -243,6 +244,46 @@ fun SettingsScreen(
             }
         }
 
+
+        // Gemma learning schedule: daily production schedule or short testing intervals.
+        item {
+            Card(
+                shape = RoundedCornerShape(1.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Gemma Learning Schedule", style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "Choose when Gemma reviews your likes and dislikes. Short intervals are for testing and run even when the phone is not charging.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(0L, 5L, 15L, 30L, 60L).forEach { minutes ->
+                            FilterChip(
+                                selected = settings.gemmaIntervalMinutes == minutes,
+                                onClick = { onSetGemmaIntervalMinutes(minutes) },
+                                label = { Text(if (minutes == 0L) "Daily · 04:00" else "Every ${minutes} min") }
+                            )
+                        }
+                    }
+                    Text(
+                        if (settings.gemmaIntervalMinutes == 0L)
+                            "Daily at 04:00 · charging required"
+                        else
+                            "Testing mode · every ${settings.gemmaIntervalMinutes} minutes · charging not required",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
 
         // Strict Content Exclusions
         item {
