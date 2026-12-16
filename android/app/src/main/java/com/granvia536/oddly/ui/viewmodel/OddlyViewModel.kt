@@ -70,9 +70,11 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val analysisProgress: StateFlow<AnalysisProgress> = MutableStateFlow(AnalysisProgress())
     val developerSnapshot: StateFlow<DeveloperSnapshot> = container.developerMonitor.snapshot
     val gemmaNightStatus = container.gemmaKeywordStore.status
+    val gemmaDiagnosticReport = container.gemmaDiagnostics.report
 
     fun resetDeveloperMonitor() = container.developerMonitor.reset()
-    fun developerReport(): String = container.developerMonitor.report()
+    fun developerReport(): String = container.gemmaDiagnostics.report.value
+    fun resetDeveloperMonitor() = container.gemmaDiagnostics.clear()
 
     val feedSources: StateFlow<List<FeedSourceEntity>> = feedSourceDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
