@@ -29,11 +29,12 @@ interface ArticleDao {
         """
         SELECT * FROM articles
         WHERE aiProcessed = 0
+          AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
     )
-    suspend fun getUnprocessedArticles(limit: Int): List<ArticleEntity>
+    suspend fun getUnprocessedArticles(limit: Int, nowEpochMs: Long): List<ArticleEntity>
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     suspend fun countUnprocessedArticles(): Int
@@ -53,6 +54,11 @@ interface ArticleDao {
             aiExclusionReason = NULL,
             aiSimilaritySummary = NULL,
             aiConfidence = 0.0,
+            aiAttemptCount = 0,
+            aiNextAttemptAtEpochMs = NULL,
+            aiLastError = NULL,
+            aiArticleTextLength = 0,
+            aiChunkCount = 0,
             imageSearchTerms = ''
         WHERE aiSimilaritySummary = 'Gemma disabled performance test'
     """)
@@ -229,7 +235,12 @@ interface ArticleDao {
             aiExcluded = 0,
             aiExclusionReason = NULL,
             aiSimilaritySummary = NULL,
-            aiConfidence = 0.0
+            aiConfidence = 0.0,
+            aiAttemptCount = 0,
+            aiNextAttemptAtEpochMs = NULL,
+            aiLastError = NULL,
+            aiArticleTextLength = 0,
+            aiChunkCount = 0
     """)
     suspend fun markAllForReanalysis(): Int
 
