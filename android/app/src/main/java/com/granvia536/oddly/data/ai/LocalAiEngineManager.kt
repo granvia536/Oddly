@@ -218,7 +218,7 @@ class LocalAiEngineManager(
                         activeEngine.createConversation(fallbackConfig).use { conversation ->
                             extractText(
                                 conversation.sendMessage(
-                                    userPrompt + "\\n\\nReturn exactly one valid JSON object. Do not use Markdown fences or add commentary."
+                                    userPrompt + "\n\nReturn exactly one valid JSON object. Do not use Markdown fences or add commentary."
                                 )
                             )
                         }
