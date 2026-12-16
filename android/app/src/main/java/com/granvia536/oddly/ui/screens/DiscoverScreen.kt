@@ -62,7 +62,6 @@ fun DiscoverScreen(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
-    onCorrectTags: (articleId: String, subject: String, tone: String, humour: String) -> Unit,
     onSyncFeeds: () -> Unit,
     onAnalyzeMore: () -> Unit,
     onReplaySeen: () -> Unit,
@@ -73,7 +72,6 @@ fun DiscoverScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
-    var openInEditMode by remember { mutableStateOf(false) }
 
     val headerStatus = when {
         deck.isNotEmpty() -> "${deck.size} stories ready"
@@ -95,11 +93,6 @@ fun DiscoverScreen(
                     onUndo = onUndo,
                     onToggleSave = onToggleSave,
                     onOpenDetails = {
-                        openInEditMode = false
-                        selectedDetail = it
-                    },
-                    onOpenEditTags = {
-                        openInEditMode = true
                         selectedDetail = it
                     },
                     headerStatus = headerStatus,
