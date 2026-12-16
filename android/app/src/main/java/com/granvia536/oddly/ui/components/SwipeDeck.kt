@@ -235,7 +235,9 @@ fun SwipeDeck(
                 }
             }
     }
-    val fullVisibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
+    val fullVisibleDeck = if (
+        publisherCount >= 2 || orderedDeck.any { it.article.isGemmaRawOutputDiagnostic }
+    ) orderedDeck else emptyList()
     val searchTerms = titleSearch.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     val visibleDeck = if (searchTerms.isEmpty()) fullVisibleDeck else fullVisibleDeck.filter { item ->
         val title = item.article.title.lowercase()
