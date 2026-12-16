@@ -2,6 +2,7 @@ package com.granvia536.oddly
 
 import android.app.Application
 import com.granvia536.oddly.data.rss.FeedSyncWorker
+import com.granvia536.oddly.data.ai.NightlyEditorialWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -161,9 +162,6 @@ class OddlyApplication : Application() {
             if (!migrationPrefs.getBoolean("politics_filter_reanalysis_v2", false)) {
                 container.database.articleDao().markAllForReanalysis()
                 migrationPrefs.edit().putBoolean("politics_filter_reanalysis_v2", true).apply()
-                if (container.modelDownloadManager.isModelFilePresent()) {
-                    FeedSyncWorker.enqueueCurationOnly(this@OddlyApplication)
-                }
             }
 
             // Restore Spanish and Catalan newspaper feeds. Keep the publishers enabled;
@@ -180,9 +178,6 @@ class OddlyApplication : Application() {
                 }
                 migrationPrefs.edit().putBoolean("restore_spanish_newspapers_v3", true).apply()
                 container.database.articleDao().markAllForReanalysis()
-                if (container.modelDownloadManager.isModelFilePresent()) {
-                    FeedSyncWorker.enqueueCurationOnly(this@OddlyApplication)
-                }
                 FeedSyncWorker.enqueueNow(this@OddlyApplication)
             }
 
@@ -206,6 +201,7 @@ class OddlyApplication : Application() {
             this,
             container.preferences.settings.value.refreshIntervalHours
         )
+        NightlyEditorialWorker.scheduleDaily(this)
     }
 
     override fun onTrimMemory(level: Int) {
