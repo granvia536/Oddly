@@ -11,6 +11,7 @@ import com.granvia536.oddly.OddlyApplication
 import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.AnalysisProgress
 import com.granvia536.oddly.data.ai.ModelDownloadState
+import com.granvia536.oddly.data.ai.NightlyEditorialWorker
 import com.granvia536.oddly.data.ai.SelfTestResult
 import com.granvia536.oddly.data.debug.DeveloperSnapshot
 import com.granvia536.oddly.data.db.ArticleEntity
@@ -184,8 +185,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             _snackbarMessages.tryEmit("Import Gemma 3 1B first to enable local curation.")
             return
         }
-        FeedSyncWorker.enqueueCurationOnly(app)
-        _snackbarMessages.tryEmit("Local AI curation queued in the background.")
+        NightlyEditorialWorker.scheduleDaily(app)
+        _snackbarMessages.tryEmit("Stories queued for Gemma's overnight editorial pass at 02:00.")
     }
 
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
@@ -407,8 +408,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun reanalyzeAllWithUpdatedRules() {
         viewModelScope.launch {
             articleDao.markAllForReanalysis()
-            FeedSyncWorker.enqueueCurationOnly(app)
-            _snackbarMessages.tryEmit("Stories queued for re-curation in the background.")
+            NightlyEditorialWorker.scheduleDaily(app)
+            _snackbarMessages.tryEmit("Stories queued for re-curation during the overnight 02:00 pass.")
         }
     }
 }
