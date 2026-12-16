@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,33 +83,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val swipeHistory: StateFlow<List<SwipeHistoryEntity>> = swipeHistoryDao.observeRecent(40)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Distinct rejected articles per keyword, limited to a rolling 60-day window.
-    val learnedKeywordStrikes: StateFlow<Map<String, Int>> = swipeHistoryDao.observeRecent(10000)
-        .map { entries ->
-            val cutoff = System.currentTimeMillis() - 60L * 24L * 60L * 60L * 1000L
-            entries.asSequence()
-                .filter { it.action == ArticleEntity.SWIPE_DISLIKED && it.timestampEpochMs >= cutoff }
-                .flatMap { entry -> entry.keywordsCsv.split(",").asSequence().map { it.trim().lowercase() to entry.articleId } }
-                .filter { it.first.isNotBlank() }
-                .groupBy({ it.first }, { it.second })
-                .mapValues { (_, articleIds) -> articleIds.distinct().size }
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
-
-    val blockedLearnedKeywords: StateFlow<Set<String>> = combine(learnedKeywordStrikes, settings) { strikes, prefs ->
-        val allowed = prefs.learnedAllowedKeywords.split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
-        strikes.filter { (phrase, count) -> count >= 5 && phrase !in allowed }.keys
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
-
-    fun toggleLearnedKeywordAllowed(keyword: String) {
-        val normalized = keyword.trim().lowercase()
-        container.preferences.update { current ->
-            val allowed = current.learnedAllowedKeywords.split(",").map { it.trim() }.filter { it.isNotBlank() }.toMutableSet()
-            if (!allowed.add(normalized)) allowed.remove(normalized)
-            current.copy(learnedAllowedKeywords = allowed.joinToString(","))
-        }
-    }
-
     val discoverStats: StateFlow<DiscoverStats> = combine(
         articleDao.observePendingAiCount(),
         articleDao.observeAnalyzedCount(),
@@ -157,20 +129,13 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         verifiedDiscoverCandidates,
         preferenceWeightDao.observeAll(),
         settings,
-        feedSources,
-        blockedLearnedKeywords
-    ) { candidates, weights, prefs, sources, blockedKeywords ->
+        feedSources
+    ) { candidates, weights, prefs, sources ->
         // Take up to forty unseen, AI-approved stories from every enabled publisher.
         // Rank that balanced pool, then interleave publishers to prevent source blocks.
         val enabledSourceIds = sources.filter { it.enabled }.map { it.id }.toSet()
         val balancedCandidates = candidates
-            .filter { article ->
-                if (article.publisherId !in enabledSourceIds) return@filter false
-                val keywords = article.keywords.map { it.trim().lowercase() }.filter { it.isNotBlank() }
-                val matchingBlocked = keywords.any { it in blockedKeywords }
-                // Do not discard mixed-subject stories when they also contain another topic.
-                !matchingBlocked || keywords.any { it !in blockedKeywords && it.length > 3 }
-            }
+            .filter { it.publisherId in enabledSourceIds }
             .groupBy { it.publisherId }
             .values
             .flatMap { publisherArticles -> publisherArticles.take(50) }
@@ -249,7 +214,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun analyzeMorePending(batchLimit: Int = 12) {
         FeedSyncWorker.enqueueCurationOnly(app)
-        _snackbarMessages.tryEmit("Rule-based feed processing queued. Gemma is reserved for the overnight task.")
+        _snackbarMessages.tryEmit("Full-article Gemma assessment queued.")
     }
 
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
@@ -357,7 +322,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             }
             val result = container.modelDownloadManager.startDownload(url, hfToken)
             if (result.isSuccess) {
-                _snackbarMessages.tryEmit("Gemma 3 1B downloaded for overnight keyword learning.")
+                _snackbarMessages.tryEmit("Gemma 3 1B downloaded for full-article assessment.")
             }
         }
     }
@@ -370,7 +335,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = container.modelDownloadManager.importLocalModel(uri)
             if (result.isSuccess) {
-                _snackbarMessages.tryEmit("Model imported for overnight keyword learning.")
+                _snackbarMessages.tryEmit("Model imported for full-article assessment.")
             } else {
                 _snackbarMessages.tryEmit(
                     result.exceptionOrNull()?.message ?: "Could not verify selected file"
@@ -388,7 +353,17 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun runAiSelfTest() {
-        _snackbarMessages.tryEmit("Gemma is reserved for overnight keyword learning at 04:00.")
+        if (_isRunningSelfTest.value) return
+        viewModelScope.launch {
+            _isRunningSelfTest.value = true
+            try {
+                _selfTestResult.value = withContext(Dispatchers.IO) {
+                    container.aiEngineManager.runLiveSelfTest()
+                }
+            } finally {
+                _isRunningSelfTest.value = false
+            }
+        }
     }
 
     fun toggleSource(sourceId: String, enabled: Boolean) {
