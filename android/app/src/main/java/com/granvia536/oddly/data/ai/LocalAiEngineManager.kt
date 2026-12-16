@@ -12,6 +12,7 @@ import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.ResponseFormat
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.granvia536.oddly.data.debug.GemmaDiagnostics
 import com.granvia536.oddly.data.prefs.AiBackendPreference
 import com.granvia536.oddly.data.prefs.AppPreferences
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +47,8 @@ data class SelfTestResult(
 class LocalAiEngineManager(
     context: Context,
     private val downloadManager: ModelDownloadManager,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val diagnostics: GemmaDiagnostics
 ) {
     private val appContext = context.applicationContext
     private val cacheDir = File(appContext.cacheDir, "litertlm_cache").apply { mkdirs() }
@@ -68,10 +70,12 @@ class LocalAiEngineManager(
 
     init {
         Engine.setNativeMinLogSeverity(LogSeverity.WARNING)
+        diagnostics.event("ENGINE_LOGGING", "LiteRT native minimum severity=WARNING")
     }
 
     suspend fun ensureReadyIfModelInstalled(): Boolean = withContext(Dispatchers.Default) {
         if (!downloadManager.isModelFilePresent()) {
+            diagnostics.event("MODEL_MISSING", "Model file is not present")
             _status.value = AiEngineStatus.ModelMissing
             return@withContext false
         }
@@ -84,7 +88,9 @@ class LocalAiEngineManager(
 
             _status.value = AiEngineStatus.Verifying
             val modelFile = downloadManager.modelFile
+            diagnostics.event("MODEL_VERIFY_START", "fileExists=${modelFile.exists()}; bytes=${modelFile.length()}; readable=${modelFile.canRead()}; path=${modelFile.name}")
             val verification = ModelVerifier.verifyWithLiteRtMetadata(modelFile)
+            diagnostics.event("MODEL_VERIFY_RESULT", "valid=${verification.isValid}; bytes=${verification.sizeBytes}; maxContextTokens=${verification.maxContextTokens}; supportsGpu=${verification.supportsGpu}; error=${verification.errorReason ?: "none"}")
             if (!verification.isValid) {
                 _status.value = AiEngineStatus.Error(
                     verification.errorReason ?: "Downloaded model failed verification."
@@ -153,6 +159,7 @@ class LocalAiEngineManager(
             engine?.close()
             engine = null
 
+            diagnostics.event("ENGINE_INIT_START", "backend=$label; configuredMaxNumTokens=1024; modelBytes=${modelFile.length()}; cacheDirExists=${cacheDir.exists()}")
             val config = EngineConfig(
                 modelPath = modelFile.absolutePath,
                 backend = backend,
@@ -162,8 +169,10 @@ class LocalAiEngineManager(
             val created = Engine(config)
             created.initialize()
             engine = created
+            diagnostics.event("ENGINE_INIT_SUCCESS", "backend=$label; initialized=true")
             true
         } catch (t: Throwable) {
+            diagnostics.exception("ENGINE_INIT_FAILURE backend=$label", t)
             _status.value = AiEngineStatus.Error("LiteRT-LM init error ($label): ${t.message}")
             false
         }
@@ -174,6 +183,7 @@ class LocalAiEngineManager(
         userPrompt: String,
         jsonSchema: String
     ): Result<String> = withContext(Dispatchers.Default) {
+        diagnostics.event("INFERENCE_REQUEST", "systemChars=${systemInstruction.length}; systemUtf8Bytes=${systemInstruction.toByteArray().size}; promptChars=${userPrompt.length}; promptUtf8Bytes=${userPrompt.toByteArray().size}; schemaChars=${jsonSchema.length}; schemaUtf8Bytes=${jsonSchema.toByteArray().size}; maxInputTokensConfigured=1024; outputTokensConfigured=112; promptContentLogged=false")
         if (!ensureReadyIfModelInstalled()) {
             return@withContext Result.failure(IllegalStateException("On-device AI model is not ready."))
         }
@@ -195,6 +205,7 @@ class LocalAiEngineManager(
                     maxOutputToken = 112,
                     enableResponseFormat = true
                 )
+                val inferenceStarted = System.currentTimeMillis()
                 val responseMessage: Message = try {
                     // Try constrained JSON decoding in a fresh conversation.
                     activeEngine.createConversation(config).use { conversation ->
@@ -202,16 +213,25 @@ class LocalAiEngineManager(
                             contents = Contents.of(userPrompt),
                             responseFormat = ResponseFormat.json(jsonSchema)
                         )
-                    }
-                } catch (constrainedError: Exception) {
+                    }.also { diagnostics.event("CONSTRAINED_JSON_SUCCESS", "elapsedMs=${System.currentTimeMillis() - inferenceStarted}") }
+                } catch (constrainedError: Throwable) {
+                    diagnostics.exception("CONSTRAINED_JSON_FAILURE elapsedMs=${System.currentTimeMillis() - inferenceStarted}", constrainedError)
                     // A failed native constrained-decoding call may leave its conversation
                     // turn state unusable. Never send a second user message to that same
                     // conversation: create a clean conversation for the plain-text fallback.
-                    activeEngine.createConversation(config).use { fallbackConversation ->
-                        fallbackConversation.sendMessage(userPrompt)
+                    val fallbackStarted = System.currentTimeMillis()
+                    try {
+                        activeEngine.createConversation(config).use { fallbackConversation ->
+                            fallbackConversation.sendMessage(userPrompt)
+                        }.also { diagnostics.event("PLAIN_TEXT_FALLBACK_SUCCESS", "elapsedMs=${System.currentTimeMillis() - fallbackStarted}") }
+                    } catch (fallbackError: Throwable) {
+                        diagnostics.exception("PLAIN_TEXT_FALLBACK_FAILURE elapsedMs=${System.currentTimeMillis() - fallbackStarted}", fallbackError)
+                        throw fallbackError
                     }
                 }
-                extractText(responseMessage)
+                val output = extractText(responseMessage)
+                diagnostics.event("INFERENCE_COMPLETE", "elapsedMs=${System.currentTimeMillis() - inferenceStarted}; outputChars=${output.length}; outputUtf8Bytes=${output.toByteArray().size}; outputBlank=${output.isBlank()}; backend=$activeBackendLabel")
+                output
             }
         }
     }
