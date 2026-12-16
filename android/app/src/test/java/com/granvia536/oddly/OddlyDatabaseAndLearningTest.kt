@@ -161,7 +161,7 @@ class OddlyDatabaseAndLearningTest {
         engine.undoLastSwipe()
         val afterUndo = db.preferenceWeightDao().getAll()
         assertTrue(afterUndo.none { it.dimension == PreferenceWeightEntity.DIM_KEYWORD })
-        assertTrue(afterUndo.all { it.weight == 0f || it.dimension != PreferenceWeightEntity.DIM_SUBJECT })
+        assertTrue(afterUndo.all { it.weight == 0f && it.positiveCount == 0 && it.negativeCount == 0 })
     }
 
     @Test
