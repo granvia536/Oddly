@@ -2,7 +2,6 @@ package com.granvia536.oddly
 
 import android.app.Application
 import com.granvia536.oddly.data.rss.FeedSyncWorker
-import com.granvia536.oddly.data.ai.GemmaNightWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -17,7 +16,6 @@ class OddlyApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        GemmaNightWorker.scheduleNext(this)
 
         appScope.launch {
             container.feedCollector.ensureDefaultSourcesSeeded()
