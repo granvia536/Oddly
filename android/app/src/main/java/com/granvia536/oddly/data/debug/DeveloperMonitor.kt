@@ -141,8 +141,8 @@ class DeveloperMonitor {
     fun report(): String = synchronized(lock) {
         buildString {
             appendLine("ODDLY AI DIAGNOSTICS")
-            appendLine("Gemma assessments completed: $gemmaProcessed")
-            appendLine("Pending AI assessment: $pendingAi")
+            appendLine("Gemma keyword extractions completed: $gemmaProcessed")
+            appendLine("Pending keyword extraction: $pendingAi")
             stageMap.values
                 .filter { stage ->
                     val name = stage.name.lowercase()
