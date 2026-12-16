@@ -39,6 +39,13 @@ interface ArticleDao {
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     suspend fun countUnprocessedArticles(): Int
 
+    @Query("""
+        SELECT COUNT(*) FROM articles
+        WHERE aiProcessed = 0
+          AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
+    """)
+    suspend fun countEligibleUnprocessedArticles(nowEpochMs: Long): Int
+
     /** Re-queue rows promoted by the earlier headline-only Gemma-disabled test. */
     @Query("""
         UPDATE articles
