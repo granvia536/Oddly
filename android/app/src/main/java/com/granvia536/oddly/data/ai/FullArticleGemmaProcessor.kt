@@ -226,12 +226,12 @@ class FullArticleGemmaProcessor(
                 val partialInput = fullText.trim().length > inputText.length + 10
                 traceLogger.record(
                     "ARTICLE CHUNK PLAN",
-                    "Title: ${article.title}\\nArticle characters: ${fullText.length}\\nChunk count: 1\\nChunk size: ${inputText.length}\\nMaximum chunks: 1\\nCoverage: ${if (partialInput) "first 1800 characters only" else "entire extracted article"}\\nJSON mode: OFF\\nCategorisation: OFF"
+                    "Title: ${article.title}\nArticle characters: ${fullText.length}\\nChunk count: 1\\nChunk size: ${inputText.length}\\nMaximum chunks: 1\\nCoverage: ${if (partialInput) "first 1800 characters only" else "entire extracted article"}\\nJSON mode: OFF\\nCategorisation: OFF"
                 )
 
                 traceLogger.record(
                     "KEYWORD REQUEST",
-                    "Title: ${article.title}\\nInput characters: ${inputText.length}\\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\\nRequired output: exactly four short keyword phrases, one per line; plain text; no JSON.\\nArticle preview: ${inputText.take(240)}"
+                    "Title: ${article.title}\nInput characters: ${inputText.length}\\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\\nRequired output: exactly four short keyword phrases, one per line; plain text; no JSON.\\nArticle preview: ${inputText.take(240)}"
                 )
 
                 val rawResponse = try {
@@ -259,7 +259,7 @@ class FullArticleGemmaProcessor(
                     val message = error.message ?: "Gemma plain-text generation failed."
                     traceLogger.record(
                         "PLAIN-TEXT ARTICLE TEST FAILED",
-                        "Title: ${article.title}\\n${error.stackTraceToString()}"
+                        "Title: ${article.title}\n${error.stackTraceToString()}"
                     )
                     recordRetry(article, message)
                     monitor.finish(
@@ -274,7 +274,7 @@ class FullArticleGemmaProcessor(
 
                 traceLogger.record(
                     "KEYWORD RESPONSE",
-                    "Title: ${article.title}\\nRaw response characters: ${rawResponse.length}\\nRaw response:\\n$rawResponse"
+                    "Title: ${article.title}\nRaw response characters: ${rawResponse.length}\\nRaw response:\\n$rawResponse"
                 )
 
                 val keywords = try {
@@ -283,7 +283,7 @@ class FullArticleGemmaProcessor(
                     val message = error.message ?: "Gemma did not return exactly four valid keywords."
                     traceLogger.record(
                         "KEYWORD PARSE FAILURE",
-                        "Title: ${article.title}\\nReason: $message\\nRaw response:\\n$rawResponse"
+                        "Title: ${article.title}\nReason: $message\\nRaw response:\\n$rawResponse"
                     )
                     recordRetry(article, message)
                     monitor.finish(
@@ -298,7 +298,7 @@ class FullArticleGemmaProcessor(
 
                 traceLogger.record(
                     "KEYWORD PARSE RESULT",
-                    "Title: ${article.title}\\nValid: true\\nKeyword count: ${keywords.size}\\nKeywords: ${keywords.joinToString(" | ")}"
+                    "Title: ${article.title}\nValid: true\\nKeyword count: ${keywords.size}\\nKeywords: ${keywords.joinToString(" | ")}"
                 )
 
                 articleDao.update(
