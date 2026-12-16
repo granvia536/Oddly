@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.ai
 
 import com.granvia536.oddly.data.debug.DeveloperMonitor
+import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
@@ -54,10 +55,22 @@ class FullArticleGemmaProcessor(
     private val monitor: DeveloperMonitor
 ) {
     suspend fun processPendingBatch(maxItems: Int = 2): Int = withContext(Dispatchers.IO) {
-        if (!aiEngine.ensureReadyIfModelInstalled()) {
-            monitor.finish("Gemma model readiness", false, 0, error = "The on-device model is not ready.")
-            return@withContext 0
+        monitor.start("Gemma model readiness")
+        val readinessStarted = System.currentTimeMillis()
+        val modelReady = aiEngine.ensureReadyIfModelInstalled()
+        val readinessError = when (val status = aiEngine.status.value) {
+            is AiEngineStatus.Error -> status.message
+            AiEngineStatus.ModelMissing -> "No .litertlm model is installed."
+            else -> if (modelReady) "" else "Gemma engine is not ready: $status"
         }
+        monitor.finish(
+            "Gemma model readiness",
+            modelReady,
+            System.currentTimeMillis() - readinessStarted,
+            detail = if (modelReady) "Gemma engine ready" else "Gemma engine unavailable",
+            error = readinessError
+        )
+        if (!modelReady) return@withContext 0
 
         val pending = articleDao.getUnprocessedArticles(
             limit = maxItems,
