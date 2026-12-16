@@ -62,6 +62,27 @@ internal fun splitArticleTextIntoChunks(
  * Extract exactly four plain-text keywords from one article section.
  * No JSON, summaries, editorial classifications or quality judgements.
  */
+internal fun parseGemmaKeywords(raw: String): List<String> {
+    val cleaned = raw.trim()
+    val entries = if (cleaned.contains('\n')) {
+        cleaned.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
+    } else {
+        cleaned.split(Regex("[,;|]")).map { it.trim() }.filter { it.isNotBlank() }
+    }
+    val keywords = entries.map {
+        it.replace(Regex("^\\s*(?:[-*•]+|\\d+[.)])\\s*"), "")
+            .trim().trim('"', '\'', '.', ';', ':').replace(Regex("\\s+"), " ")
+    }.filter { it.isNotBlank() }
+    val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }
+    require(distinct.size == 4) {
+        "Expected exactly 4 distinct keywords, received \${distinct.size}. Raw response: \${raw.take(240)}"
+    }
+    require(distinct.all { it.length <= 48 && it.split(' ').size <= 4 }) {
+        "Each keyword must be at most 4 words and 48 characters."
+    }
+    return distinct
+}
+
 class FullArticleGemmaProcessor(
     private val articleDao: ArticleDao,
     private val articleReader: ArticleReaderRepository,
