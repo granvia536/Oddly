@@ -98,6 +98,7 @@ class LocalAiEngineManager(
                     // Try the device GPU directly. Engine.initialize() confirms whether
                     // this driver/runtime supports the model; failures fall back to CPU.
                     val gpuAttempt = tryInitializeEngine(modelFile, Backend.GPU(), "GPU")
+                    val gpuError = (_status.value as? AiEngineStatus.Error)?.message
                     if (gpuAttempt) {
                         "GPU"
                     } else {
@@ -106,7 +107,16 @@ class LocalAiEngineManager(
                             Backend.CPU(threadCount = cpuThreads),
                             "CPU (GPU fallback)"
                         )
-                        if (cpuAttempt) "CPU ${cpuThreads}T (GPU fallback)" else null
+                        if (cpuAttempt) {
+                            "CPU ${cpuThreads}T (GPU fallback)"
+                        } else {
+                            val cpuError = (_status.value as? AiEngineStatus.Error)?.message
+                                ?: "CPU initialization failed."
+                            _status.value = AiEngineStatus.Error(
+                                "GPU initialization failed: ${gpuError ?: "Unknown GPU error"}. CPU fallback failed: $cpuError"
+                            )
+                            null
+                        }
                     }
                 }
                 AiBackendPreference.AUTO_CPU_FIRST,
