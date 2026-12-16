@@ -12,6 +12,7 @@ import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.ResponseFormat
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.granvia536.oddly.data.debug.GemmaTraceLogger
 import com.granvia536.oddly.data.prefs.AiBackendPreference
 import com.granvia536.oddly.data.prefs.AppPreferences
 import kotlinx.coroutines.CancellationException
@@ -48,7 +49,8 @@ data class SelfTestResult(
 class LocalAiEngineManager(
     context: Context,
     private val downloadManager: ModelDownloadManager,
-    private val preferences: AppPreferences
+    private val preferences: AppPreferences,
+    private val traceLogger: GemmaTraceLogger
 ) {
     private val appContext = context.applicationContext
     private val cacheDir = File(appContext.cacheDir, "litertlm_cache").apply { mkdirs() }
@@ -210,20 +212,33 @@ class LocalAiEngineManager(
                     maxOutputToken = maxOutputTokens.coerceIn(64, 512),
                     enableResponseFormat = true
                 )
+                traceLogger.record(
+                    "INFERENCE REQUEST",
+                    "Backend: $activeBackendLabel\nMaximum output tokens: $maxOutputTokens\nSYSTEM INSTRUCTION:\n$systemInstruction\n\nJSON SCHEMA:\n$jsonSchema\n\nUSER PROMPT (includes the exact article text supplied to Gemma):\n$userPrompt"
+                )
+                val structuredStarted = System.currentTimeMillis()
                 val structuredAttempt = try {
-                    Result.success(
-                        activeEngine.createConversation(structuredConfig).use { conversation ->
-                            extractText(
-                                conversation.sendMessage(
-                                    contents = Contents.of(userPrompt),
-                                    responseFormat = ResponseFormat.json(jsonSchema)
-                                )
+                    val raw = activeEngine.createConversation(structuredConfig).use { conversation ->
+                        extractText(
+                            conversation.sendMessage(
+                                contents = Contents.of(userPrompt),
+                                responseFormat = ResponseFormat.json(jsonSchema)
                             )
-                        }
+                        )
+                    }
+                    traceLogger.record(
+                        "STRUCTURED RESPONSE",
+                        "Duration: ${System.currentTimeMillis() - structuredStarted} ms\nRaw response characters: ${raw.length}\nRAW GEMMA OUTPUT:\n$raw"
                     )
+                    Result.success(raw)
                 } catch (cancelled: CancellationException) {
+                    traceLogger.record("STRUCTURED RESPONSE CANCELLED", "After ${System.currentTimeMillis() - structuredStarted} ms")
                     throw cancelled
                 } catch (error: Exception) {
+                    traceLogger.record(
+                        "STRUCTURED RESPONSE ERROR",
+                        "Duration: ${System.currentTimeMillis() - structuredStarted} ms\n${error.stackTraceToString()}"
+                    )
                     Result.failure<String>(error)
                 }
                 val structuredResult = structuredAttempt.getOrNull()
@@ -239,13 +254,25 @@ class LocalAiEngineManager(
                         appendLine("Include every required property. Use JSON strings, arrays and numbers as specified.")
                         appendLine("Do not use Markdown fences, explanations, or text outside the JSON object.")
                     }
+                    val fallbackStarted = System.currentTimeMillis()
+                    traceLogger.record("JSON FALLBACK REQUEST", "Fallback prompt:\n$fallbackPrompt")
                     try {
                         activeEngine.createConversation(fallbackConfig).use { conversation ->
                             extractText(conversation.sendMessage(fallbackPrompt))
+                        }.also { raw ->
+                            traceLogger.record(
+                                "JSON FALLBACK RESPONSE",
+                                "Duration: ${System.currentTimeMillis() - fallbackStarted} ms\nRaw response characters: ${raw.length}\nRAW GEMMA OUTPUT:\n$raw"
+                            )
                         }
                     } catch (cancelled: CancellationException) {
+                        traceLogger.record("JSON FALLBACK CANCELLED", "After ${System.currentTimeMillis() - fallbackStarted} ms")
                         throw cancelled
                     } catch (fallbackError: Exception) {
+                        traceLogger.record(
+                            "JSON FALLBACK ERROR",
+                            "Duration: ${System.currentTimeMillis() - fallbackStarted} ms\n${fallbackError.stackTraceToString()}"
+                        )
                         val firstError = structuredAttempt.exceptionOrNull()?.message
                             ?: "Constrained decoding returned invalid JSON."
                         throw IllegalStateException(
@@ -276,10 +303,20 @@ class LocalAiEngineManager(
                         "Gemma response did not match the requested assessment schema. Output preview: ${output.take(240)}"
                     )
                 }
+                traceLogger.record(
+                    "VALIDATED JSON RESPONSE",
+                    "JSON object passed basic schema checks.\n$output"
+                )
                 Result.success(output)
             } catch (cancelled: CancellationException) {
+                traceLogger.record("INFERENCE CANCELLED", "Backend: $activeBackendLabel")
+
                 throw cancelled
             } catch (error: Exception) {
+                traceLogger.record(
+                    "INFERENCE FAILURE",
+                    "Backend: $activeBackendLabel\n${error.stackTraceToString()}"
+                )
                 Result.failure(
                     IllegalStateException(
                         "Gemma inference failed on $activeBackendLabel: ${error.message ?: error.javaClass.simpleName}",
@@ -313,7 +350,9 @@ class LocalAiEngineManager(
                 )
                 activeEngine.createConversation(config).use { conversation ->
                     val msg = conversation.sendMessage("Name one quirky fact about octopuses.")
-                    extractText(msg)
+                    extractText(msg).also { output ->
+                        traceLogger.record("LIVE SELF-TEST OUTPUT", output)
+                    }
                 }
             }
         }
