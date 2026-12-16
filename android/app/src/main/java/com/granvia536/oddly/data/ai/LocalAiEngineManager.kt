@@ -430,12 +430,12 @@ class LocalAiEngineManager(
         val json = runCatching { JSONObject(raw.substring(start, end + 1)) }.getOrElse {
             return "JSON object could not be parsed: ${it.message}"
         }
-        if (schema.contains("\\\"notes\\\"")) {
+        if (schema.contains("notes")) {
             if (!json.has("notes") || json.opt("notes") !is String) {
                 return "Expected a string field named 'notes'."
             }
         }
-        if (schema.contains("\\\"main_subject\\\"")) {
+        if (schema.contains("main_subject")) {
             val requiredStrings = listOf("main_subject", "editorial_tone", "humour_type", "summary")
             val missingString = requiredStrings.firstOrNull { !json.has(it) || json.opt(it) !is String }
             if (missingString != null) return "Expected a string field named '$missingString'."
