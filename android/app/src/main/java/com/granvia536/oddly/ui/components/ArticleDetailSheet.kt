@@ -269,7 +269,7 @@ fun ArticleDetailSheet(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "On-Device Gemma 3 1B Analysis",
+                                text = if (article.isGemmaRawOutputDiagnostic) "Gemma raw response test" else "On-Device Gemma 3 1B Analysis",
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
