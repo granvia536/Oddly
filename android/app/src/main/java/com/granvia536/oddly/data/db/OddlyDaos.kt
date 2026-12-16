@@ -30,7 +30,7 @@ interface ArticleDao {
         SELECT * FROM articles
         WHERE (
             aiProcessed = 0
-            OR (aiSimilaritySummary LIKE '[ODDLY_GEMMA_RAW_OUTPUT]%' AND keywordsCsv = '')
+            OR (aiExcluded = 0 AND keywordsCsv = '')
           )
           AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
         ORDER BY publishedAtEpochMs DESC
@@ -69,6 +69,7 @@ interface ArticleDao {
             aiLastError = NULL,
             aiArticleTextLength = 0,
             aiChunkCount = 0,
+            keywordsCsv = '',
             imageSearchTerms = ''
         WHERE aiSimilaritySummary = 'Gemma disabled performance test'
     """)
@@ -250,7 +251,8 @@ interface ArticleDao {
             aiNextAttemptAtEpochMs = NULL,
             aiLastError = NULL,
             aiArticleTextLength = 0,
-            aiChunkCount = 0
+            aiChunkCount = 0,
+            keywordsCsv = ''
     """)
     suspend fun markAllForReanalysis(): Int
 
