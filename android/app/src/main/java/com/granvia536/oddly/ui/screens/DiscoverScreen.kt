@@ -149,7 +149,7 @@ fun DiscoverScreen(
                                 stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.Error ->
                                     (engineStatus as AiEngineStatus.Error).message
                                 stats.pendingAiCount > 0 ->
-                                    "Gemma is assessing full publisher articles automatically. Stories appear here after assessment and image preparation."
+                                    "Gemma is extracting four keywords from publisher articles. Stories appear here after keyword extraction and image preparation."
                                 else ->
                                     "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
                             },
@@ -165,7 +165,7 @@ fun DiscoverScreen(
                             ) {
                                 Text(
                                     if (engineStatus is AiEngineStatus.ModelMissing) "Import Gemma Model"
-                                    else "Retry Gemma Assessment",
+                                    else "Retry Keyword Extraction",
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
