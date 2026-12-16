@@ -222,7 +222,7 @@ class LocalAiEngineManager(
                 val structuredConfig = ConversationConfig(
                     systemInstruction = Contents.of(systemInstruction),
                     samplerConfig = sampler,
-                    maxOutputToken = maxOutputTokens.coerceIn(64, 512),
+                    maxOutputToken = maxOutputTokens.coerceIn(64, 768),
                     enableResponseFormat = true
                 )
                 traceLogger.record(
@@ -268,7 +268,12 @@ class LocalAiEngineManager(
                 val output = if (structuredResult != null && structuredJsonError == null) {
                     structuredResult
                 } else {
-                    val fallbackConfig = structuredConfig.copy(enableResponseFormat = false)
+                    // Give unconstrained JSON recovery more room than the constrained attempt.
+                    // This is especially important for the final assessment's longer summary.
+                    val fallbackConfig = structuredConfig.copy(
+                        enableResponseFormat = false,
+                        maxOutputToken = (structuredConfig.maxOutputToken + 128).coerceAtMost(768)
+                    )
                     val fallbackPrompt = buildString {
                         appendLine(userPrompt)
                         appendLine()
