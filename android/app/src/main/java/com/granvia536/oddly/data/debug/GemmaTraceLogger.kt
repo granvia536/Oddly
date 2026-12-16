@@ -69,7 +69,7 @@ class GemmaTraceLogger(context: Context) {
                 short(useful.joinToString(" | ").ifBlank { lines.firstOrNull() }, 500)
             }
 
-            "KEYWORD REQUEST" -> short(details.lineSequence().joinToString(" "), 650)
+            "KEYWORD REQUEST" -> short(details.lineSequence().joinToString(" "), 2800)
             "KEYWORD RESPONSE" -> short(details.lineSequence().joinToString(" "), 900)
             "KEYWORD PARSE RESULT" -> short(details.lineSequence().joinToString(" "), 500)
             "KEYWORD PARSE FAILURE",
