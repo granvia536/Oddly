@@ -10,6 +10,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.granvia536.oddly.OddlyApplication
 import com.granvia536.oddly.data.ai.AiEngineStatus
+import com.granvia536.oddly.data.ai.GemmaNightWorker
 import com.granvia536.oddly.data.ai.AnalysisProgress
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.ai.SelfTestResult
@@ -444,6 +445,16 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.update { it.copy(refreshIntervalHours = hours) }
         FeedSyncWorker.schedulePeriodic(app, hours)
         _snackbarMessages.tryEmit("Background sync set to every ${hours}h")
+    }
+
+    fun setGemmaIntervalMinutes(minutes: Long) {
+        val safeMinutes = minutes.coerceIn(0L, 60L)
+        container.preferences.update { it.copy(gemmaIntervalMinutes = safeMinutes) }
+        GemmaNightWorker.scheduleNext(app, replaceExisting = true)
+        _snackbarMessages.tryEmit(
+            if (safeMinutes == 0L) "Gemma scheduled daily at 04:00 (while charging)"
+            else "Gemma testing schedule set to every ${safeMinutes} minutes"
+        )
     }
 
     fun setBackendPreference(pref: AiBackendPreference) {
