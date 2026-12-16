@@ -77,9 +77,10 @@ class GemmaTraceLogger(context: Context) {
             "JSON FALLBACK REQUEST" -> "Fallback inference was needed."
             "CHUNK NOTE RETRY" -> short(lines.firstOrNull(), 240)
             "CHUNK NOTE RETRY SUCCESS",
-            "NOTE COMPACTION RETRY SUCCESS" -> short(lines.firstOrNull(), 220)
+            "NOTE COMPACTION RETRY SUCCESS",
+            "FINAL SUBJECT RETRY" -> short(lines.firstOrNull(), 240)
             "NOTE COMPACTION RETRY" -> short(lines.firstOrNull(), 220)
-            "ASSESSMENT COMPLETE" -> short(details.replace('\n', ' '), 350)
+            "ASSESSMENT COMPLETE" -> short(details.replace('\n', ' '), 520)
 
             // Everything else is routine or duplicates information above.
             else -> null
