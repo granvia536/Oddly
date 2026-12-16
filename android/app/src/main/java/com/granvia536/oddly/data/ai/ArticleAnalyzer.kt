@@ -7,6 +7,7 @@ import com.granvia536.oddly.data.db.PreferenceWeightDao
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.reader.ArticleReaderRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,23 +129,28 @@ class ArticleAnalyzer(
 
                     val articleFetchStartedAt = System.currentTimeMillis()
                     monitor.start("Full article retrieval", article.title)
-                    val fetchedArticleText = runCatching {
-                        articleReaderRepository.fetchArticleText(article.url)
+                    val fetchedArticleText = try {
+                        Result.success(articleReaderRepository.fetchArticleText(article.url))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Result.failure(error)
                     }
                     val fullArticleText = fetchedArticleText.getOrNull()
+                    val articleTextWasTruncated = fullArticleText != null &&
+                        fullArticleText.length > MAX_ARTICLE_TEXT_CHARS
                     monitor.finish(
                         "Full article retrieval",
                         success = fullArticleText != null,
                         durationMs = System.currentTimeMillis() - articleFetchStartedAt,
-                        detail = if (fullArticleText != null) {
-                            "Full article available (${fullArticleText.length} characters)"
-                        } else {
-                            "RSS fallback"
+                        detail = when {
+                            fullArticleText == null -> "RSS fallback"
+                            articleTextWasTruncated ->
+                                "Trimmed for context: ${MAX_ARTICLE_TEXT_CHARS}/${fullArticleText.length} characters sent"
+                            else -> "Full article sent: ${fullArticleText.length} characters"
                         },
                         error = fetchedArticleText.exceptionOrNull()?.message.orEmpty()
                     )
-                    val articleTextWasTruncated = fullArticleText != null &&
-                        fullArticleText.length > MAX_ARTICLE_TEXT_CHARS
                     val articleTextForGemma = fullArticleText
                         ?.take(MAX_ARTICLE_TEXT_CHARS)
                         ?: article.description
