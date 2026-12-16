@@ -24,15 +24,19 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
         val container = app.container
         val started = System.currentTimeMillis()
         val stage = "Overnight Gemma keyword refinement"
+        container.gemmaDiagnostics.event("WORKER_STARTED", "workId=$id; attempt=$runAttemptCount; modelPresent=${container.modelDownloadManager.isModelFilePresent()}")
         container.developerMonitor.start(stage, "Reviewing liked and disliked keyword sets")
         return try {
             if (!container.modelDownloadManager.isModelFilePresent()) error("Gemma model is not installed")
+            val modelFile = container.modelDownloadManager.modelFile
+            container.gemmaDiagnostics.event("MODEL_FILE", "exists=${modelFile.exists()}; bytes=${modelFile.length()}; readable=${modelFile.canRead()}; modified=${modelFile.lastModified()}; filename=${modelFile.name}")
             val history = container.database.swipeHistoryDao().getAllForBackup()
             // Send keyword metadata only. Article titles and other article text must never reach Gemma.
             val rejected = history.filter { it.action == ArticleEntity.SWIPE_DISLIKED }
                 .sortedByDescending { it.timestampEpochMs }.take(3)
             val liked = history.filter { it.action == ArticleEntity.SWIPE_LIKED }
                 .sortedByDescending { it.timestampEpochMs }.take(1)
+            container.gemmaDiagnostics.event("SWIPE_HISTORY", "total=${history.size}; disliked=${history.count { it.action == ArticleEntity.SWIPE_DISLIKED }}; liked=${history.count { it.action == ArticleEntity.SWIPE_LIKED }}; selectedDisliked=${rejected.size}; selectedLiked=${liked.size}")
             if (rejected.size < 3) error("Not enough rejected stories yet; at least three are required")
 
             fun keywordExamples(rows: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>) =
@@ -48,13 +52,19 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
                 If there is no clear repeated pattern, return an empty array.
             """.trimIndent()
             val schema = """{"type":"object","properties":{"blockedKeywords":{"type":"array","items":{"type":"string"}}},"required":["blockedKeywords"]}"""
+            val systemInstruction = "Learn cautious recurring topic exclusions from keyword lists only. Return valid JSON only."
+            container.gemmaDiagnostics.event("PROMPT_BUILT", "dislikedSets=${rejected.size}; likedSets=${liked.size}; keywordChars=${(rejected + liked).sumOf { it.keywordsCsv.take(80).length }}; systemChars=${systemInstruction.length}; promptChars=${prompt.length}; promptUtf8Bytes=${prompt.toByteArray().size}; schemaChars=${schema.length}; schemaUtf8Bytes=${schema.toByteArray().size}; titlesIncluded=false; rawPromptLogged=false")
             val response = container.aiEngineManager.generateStructuredJson(
                 systemInstruction = "Learn cautious recurring topic exclusions from keyword lists only. Return valid JSON only.",
                 userPrompt = prompt,
                 jsonSchema = schema
             ).getOrThrow()
-            val json = JSONObject(extractJsonObject(response))
+            container.gemmaDiagnostics.event("MODEL_RESPONSE_RECEIVED", "responseChars=${response.length}; responseUtf8Bytes=${response.toByteArray().size}; responseBlank=${response.isBlank()}")
+            val extractedJson = extractJsonObject(response)
+            container.gemmaDiagnostics.event("JSON_EXTRACTION", "extractedChars=${extractedJson.length}; startsWithObject=${extractedJson.trimStart().startsWith("{")}; endsWithObject=${extractedJson.trimEnd().endsWith("}")}")
+            val json = JSONObject(extractedJson)
             val array = json.optJSONArray("blockedKeywords") ?: error("Gemma response missing blockedKeywords")
+            container.gemmaDiagnostics.event("JSON_PARSED", "returnedKeywordCount=${array.length()}")
             val safe = buildList {
                 for (i in 0 until array.length()) {
                     val phrase = array.optString(i).trim().lowercase()
@@ -65,21 +75,26 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
                     ) add(phrase)
                 }
             }.distinct().take(20)
+            container.gemmaDiagnostics.event("RESULT_VALIDATED", "acceptedKeywords=${safe.size}; rejectedOrFiltered=${(array.length() - safe.size).coerceAtLeast(0)}")
             container.gemmaKeywordStore.recordRun(
                 success = true, keywords = safe,
                 result = "Completed · reviewed ${rejected.size} disliked and ${liked.size} liked keyword sets"
             )
             container.developerMonitor.gemmaProcessed()
             container.developerMonitor.finish(stage, true, System.currentTimeMillis() - started, "Added ${safe.size} keyword candidates")
+            container.gemmaDiagnostics.event("WORKER_SUCCESS", "elapsedMs=${System.currentTimeMillis() - started}; acceptedKeywords=${safe.size}")
             Result.success()
         } catch (cancelled: CancellationException) {
+            container.gemmaDiagnostics.exception("WORKER_CANCELLED", cancelled)
             container.developerMonitor.finish(stage, false, System.currentTimeMillis() - started, error = "Cancelled")
             throw cancelled
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
+            container.gemmaDiagnostics.exception("WORKER_FAILURE elapsedMs=${System.currentTimeMillis() - started}", error)
             container.gemmaKeywordStore.recordRun(false, emptyList(), "Failed · ${error.message ?: "unknown error"}")
             container.developerMonitor.finish(stage, false, System.currentTimeMillis() - started, error = error.message ?: "Unknown error")
             Result.failure()
         } finally {
+            container.gemmaDiagnostics.event("WORKER_FINISHED", "elapsedMs=${System.currentTimeMillis() - started}; nextRunScheduled=true")
             scheduleNext(applicationContext, append = true)
         }
     }
