@@ -94,7 +94,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val savedArticles by viewModel.savedArticles.collectAsStateWithLifecycle()
     val preferenceWeights by viewModel.preferenceWeights.collectAsStateWithLifecycle()
     val swipeHistory by viewModel.swipeHistory.collectAsStateWithLifecycle()
-    val learnedKeywordStrikes by viewModel.learnedKeywordStrikes.collectAsStateWithLifecycle()
     val feedSources by viewModel.feedSources.collectAsStateWithLifecycle()
     val downloadState by viewModel.modelDownloadState.collectAsStateWithLifecycle()
     val engineStatus by viewModel.aiEngineStatus.collectAsStateWithLifecycle()
@@ -267,8 +266,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onLoadTasteBackup = {
                         tasteBackupPickerLauncher.launch(arrayOf("application/json", "text/*"))
                     },
-                    learnedKeywordStrikes = learnedKeywordStrikes,
-                    onToggleLearnedKeywordAllowed = viewModel::toggleLearnedKeywordAllowed,
                     modifier = contentModifier
                 )
             }
