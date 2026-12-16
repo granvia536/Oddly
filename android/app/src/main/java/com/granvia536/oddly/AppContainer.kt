@@ -2,6 +2,7 @@ package com.granvia536.oddly
 
 import android.content.Context
 import com.granvia536.oddly.data.ai.LocalAiEngineManager
+import com.granvia536.oddly.data.ai.FullArticleGemmaProcessor
 import com.granvia536.oddly.data.ai.ModelDownloadManager
 import com.granvia536.oddly.data.debug.DeveloperMonitor
 import com.granvia536.oddly.data.db.OddlyDatabase
@@ -46,6 +47,14 @@ class AppContainer(context: Context) {
         context = appContext,
         downloadManager = modelDownloadManager,
         preferences = preferences
+    )
+
+    val fullArticleGemmaProcessor: FullArticleGemmaProcessor = FullArticleGemmaProcessor(
+        articleDao = database.articleDao(),
+        articleReader = articleReaderRepository,
+        aiEngine = aiEngineManager,
+        preferences = preferences,
+        monitor = developerMonitor
     )
 
     val feedCollector: FeedCollector = FeedCollector(
