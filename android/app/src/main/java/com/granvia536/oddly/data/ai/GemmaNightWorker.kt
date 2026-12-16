@@ -33,25 +33,30 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
             val history = container.database.swipeHistoryDao().getAllForBackup()
             // Send keyword metadata only. Article titles and other article text must never reach Gemma.
             val rejected = history.filter { it.action == ArticleEntity.SWIPE_DISLIKED }
-                .sortedByDescending { it.timestampEpochMs }.take(3)
+                .sortedByDescending { it.timestampEpochMs }.take(8)
             val liked = history.filter { it.action == ArticleEntity.SWIPE_LIKED }
-                .sortedByDescending { it.timestampEpochMs }.take(1)
+                .sortedByDescending { it.timestampEpochMs }.take(4)
             container.gemmaDiagnostics.event("SWIPE_HISTORY", "total=${history.size}; disliked=${history.count { it.action == ArticleEntity.SWIPE_DISLIKED }}; liked=${history.count { it.action == ArticleEntity.SWIPE_LIKED }}; selectedDisliked=${rejected.size}; selectedLiked=${liked.size}")
             if (rejected.size < 3) error("Not enough rejected stories yet; at least three are required")
 
             fun keywordExamples(rows: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>) =
                 rows.joinToString("\n") { "- ${it.keywordsCsv.take(80)}" }
 
+            val likedSection = if (liked.isEmpty()) {
+                "LIKED KEYWORDS: none available; be especially conservative and do not infer broad exclusions."
+            } else {
+                "LIKED KEYWORDS (never block):\n${keywordExamples(liked)}"
+            }
             val prompt = """
-                Identify recurring specific topics in DISLIKED keywords, excluding topics in LIKED.
+                Find only specific topics that recur across multiple DISLIKED keyword sets.
+                Do not block a topic that appears in LIKED keywords.
                 DISLIKED KEYWORDS:
                 ${keywordExamples(rejected)}
-                LIKED KEYWORDS (never block):
-                ${keywordExamples(liked)}
-                Ignore generic terms. Return at most 5 short topic keywords.
-                If there is no clear repeated pattern, return an empty array.
+                ${likedSection}
+                Ignore generic or broad terms. Return no more than 5 short, specific topic keywords.
+                If evidence is weak or no clear repeated pattern exists, return an empty array.
             """.trimIndent()
-            val schema = """{"type":"object","properties":{"blockedKeywords":{"type":"array","items":{"type":"string"}}},"required":["blockedKeywords"]}"""
+            val schema = """{"type":"object","properties":{"blockedKeywords":{"type":"array","maxItems":5,"items":{"type":"string"}}},"required":["blockedKeywords"]}"""
             val systemInstruction = "Learn cautious recurring topic exclusions from keyword lists only. Return valid JSON only."
             container.gemmaDiagnostics.event("PROMPT_BUILT", "dislikedSets=${rejected.size}; likedSets=${liked.size}; keywordChars=${(rejected + liked).sumOf { it.keywordsCsv.take(80).length }}; systemChars=${systemInstruction.length}; promptChars=${prompt.length}; promptUtf8Bytes=${prompt.toByteArray().size}; schemaChars=${schema.length}; schemaUtf8Bytes=${schema.toByteArray().size}; titlesIncluded=false; rawPromptLogged=false")
             val response = container.aiEngineManager.generateStructuredJson(
@@ -74,8 +79,9 @@ class GemmaNightWorker(appContext: Context, params: WorkerParameters) : Coroutin
                         !phrase.contains(",") && !phrase.contains("\n")
                     ) add(phrase)
                 }
-            }.distinct().take(20)
-            container.gemmaDiagnostics.event("RESULT_VALIDATED", "acceptedKeywords=${safe.size}; rejectedOrFiltered=${(array.length() - safe.size).coerceAtLeast(0)}")
+            }.distinct().take(5)
+            container.gemmaDiagnostics.event("RESULT_VALIDATED", "returned=${array.length()}; accepted=${safe.size}; rejectedOrFiltered=${(array.length() - safe.size).coerceAtLeast(0)}; hardMaximum=5")
+            container.gemmaDiagnostics.event("LEARNED_KEYWORDS", if (safe.isEmpty()) "none" else safe.joinToString(", "))
             container.gemmaKeywordStore.recordRun(
                 success = true, keywords = safe,
                 result = "Completed · reviewed ${rejected.size} disliked and ${liked.size} liked keyword sets"
