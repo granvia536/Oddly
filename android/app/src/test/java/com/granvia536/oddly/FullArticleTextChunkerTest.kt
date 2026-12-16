@@ -1,6 +1,7 @@
 package com.granvia536.oddly
 
 import com.granvia536.oddly.data.ai.splitArticleTextIntoChunks
+import com.granvia536.oddly.data.ai.parseGemmaKeywords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,24 +47,22 @@ class FullArticleTextChunkerTest {
         assertEquals(article.trim(), chunks.single())
     }
     @Test
-    fun rejectsChunkNotesAboutAnUnrelatedArticle() {
-        val source = "Action has Christmas lights and festive decorations for the home before Christmas Eve."
-        val unrelated = "This article analyzes various Switch cases and charging grips for a console."
-        assertTrue(!com.granvia536.oddly.data.ai.isGroundedInSource(unrelated, source))
+    fun parsesExactlyFourPlainTextKeywords() {
+        val keywords = parseGemmaKeywords("coral reefs\nmarine conservation\ntropical fish\nocean habitats")
+        assertEquals(listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats"), keywords)
     }
 
     @Test
-    fun acceptsChunkNotesThatRetainTheActualArticleSubjects() {
-        val source = "Action has Christmas lights and festive decorations for the home before Christmas Eve."
-        val relevant = "The article describes Christmas lights sold by Action and festive home decorations."
-        assertTrue(com.granvia536.oddly.data.ai.isGroundedInSource(relevant, source))
+    fun acceptsNumberedLinesAndCommaSeparatedKeywords() {
+        val expected = listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats")
+        assertEquals(expected, parseGemmaKeywords("1. coral reefs\n2. marine conservation\n3. tropical fish\n4. ocean habitats"))
+        assertEquals(expected, parseGemmaKeywords("coral reefs, marine conservation, tropical fish, ocean habitats"))
     }
 
     @Test
-    fun acceptsTranslatedNotesWhenTheyRetainAConcreteSourceAnchor() {
-        val source = "La pantalla OLED de Samsung ofrece una resolución de alta calidad."
-        val translatedNote = "Samsung's OLED display provides a high-resolution picture."
-        assertTrue(com.granvia536.oddly.data.ai.isGroundedInSource(translatedNote, source))
+    fun rejectsMissingOrDuplicateKeywords() {
+        assertTrue(runCatching { parseGemmaKeywords("coral reefs\nmarine conservation\ntropical fish") }.isFailure)
+        assertTrue(runCatching { parseGemmaKeywords("coral reefs\ncoral reefs\ntropical fish\nocean habitats") }.isFailure)
     }
 
     @Test
