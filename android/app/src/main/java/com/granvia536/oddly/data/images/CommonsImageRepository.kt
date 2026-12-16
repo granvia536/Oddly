@@ -6,7 +6,6 @@ import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import com.granvia536.oddly.data.debug.DeveloperMonitor
-import com.granvia536.oddly.data.ai.ImageKeywordGenerator
 import com.granvia536.oddly.data.db.ArticleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -106,12 +105,9 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             }
         }
 
-        val terms = article.imageSearchTerms.ifBlank {
-            ImageKeywordGenerator.generate(article.title, article.description)
-        }.take(160)
-        if (article.imageSearchTerms.isBlank() && terms.isNotBlank()) {
-            articleDao.update(article.copy(imageSearchTerms = terms))
-        }
+        // Use the publisher headline as a simple image-search query. No article
+        // keyword extraction or keyword generation is performed by this pipeline.
+        val terms = article.title.trim().take(160)
         val pageStarted = System.currentTimeMillis()
         monitor.start("Publisher image lookup", article.title)
         val pageCandidate = runCatching { findArticlePageImage(article.url) }.getOrNull()
@@ -280,7 +276,7 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
     /**
      * Uses an ordinary image search rather than restricting results to Wikimedia Commons.
      * This is a private, personal-use app, so the search does not filter by licence.
-     * The article title is searched separately because AI-generated keywords can be vague.
+     * The article title is searched separately because the article title is searched separately.
      */
     private fun findBestImage(searchTerms: String, articleTitle: String): CommonsImage? {
         // Prefer a taxonomic image when the AI supplies a scientific binomial.
