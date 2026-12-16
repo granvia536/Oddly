@@ -256,7 +256,7 @@ class LocalAiEngineManager(
                 }
                 val structuredResult = structuredAttempt.getOrNull()
                 val structuredJsonError = if (structuredResult != null) {
-                    jsonObjectError(structuredResult)
+                    schemaResponseError(structuredResult, jsonSchema)
                 } else {
                     structuredAttempt.exceptionOrNull()?.message ?: "Structured response was empty."
                 }
@@ -309,26 +309,10 @@ class LocalAiEngineManager(
                         )
                     }
                 }
-                if (!containsValidJsonObject(output)) {
+                val finalSchemaError = schemaResponseError(output, jsonSchema)
+                if (finalSchemaError != null) {
                     throw IllegalStateException(
-                        "Gemma returned no valid JSON object. Output preview: ${output.take(240)}"
-                    )
-                }
-                val responseObject = JSONObject(output.substring(output.indexOf('{'), output.lastIndexOf('}') + 1))
-                if (jsonSchema.contains("\"notes\"") &&
-                    (!responseObject.has("notes") || responseObject.opt("notes") !is String)
-                ) {
-                    throw IllegalStateException(
-                        "Gemma response did not match the requested notes schema. Output preview: ${output.take(240)}"
-                    )
-                }
-                if (jsonSchema.contains("\"main_subject\"") &&
-                    listOf("main_subject", "editorial_tone", "humour_type", "summary").any {
-                        !responseObject.has(it) || responseObject.opt(it) !is String
-                    }
-                ) {
-                    throw IllegalStateException(
-                        "Gemma response did not match the requested assessment schema. Output preview: ${output.take(240)}"
+                        "Gemma response did not match the requested schema: $finalSchemaError Output preview: ${output.take(240)}"
                     )
                 }
                 traceLogger.record(
@@ -438,7 +422,30 @@ class LocalAiEngineManager(
         }
     }
 
-    private fun containsValidJsonObject(raw: String): Boolean = jsonObjectError(raw) == null
+    /** Validate JSON syntax and all required fields before accepting a model response. */
+    private fun schemaResponseError(raw: String, schema: String): String? {
+        jsonObjectError(raw)?.let { return it }
+        val start = raw.indexOf('{')
+        val end = raw.lastIndexOf('}')
+        val json = runCatching { JSONObject(raw.substring(start, end + 1)) }.getOrElse {
+            return "JSON object could not be parsed: ${it.message}"
+        }
+        if (schema.contains("\\\"notes\\\"")) {
+            if (!json.has("notes") || json.opt("notes") !is String) {
+                return "Expected a string field named 'notes'."
+            }
+        }
+        if (schema.contains("\\\"main_subject\\\"")) {
+            val requiredStrings = listOf("main_subject", "editorial_tone", "humour_type", "summary")
+            val missingString = requiredStrings.firstOrNull { !json.has(it) || json.opt(it) !is String }
+            if (missingString != null) return "Expected a string field named '$missingString'."
+            if (json.opt("subcategories") !is JSONArray) return "Expected 'subcategories' to be an array."
+            if (json.opt("qualities") !is JSONArray) return "Expected 'qualities' to be an array."
+            if (json.opt("unusualness_score") !is Number) return "Expected 'unusualness_score' to be a number."
+            if (json.opt("confidence") !is Number) return "Expected 'confidence' to be a number."
+        }
+        return null
+    }
 
     /**
      * Returns null only when a JSON object can actually be parsed. The reason is
