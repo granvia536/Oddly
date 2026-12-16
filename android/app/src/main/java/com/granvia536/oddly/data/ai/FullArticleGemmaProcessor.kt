@@ -51,8 +51,14 @@ internal fun isGroundedInSource(output: String, source: String): Boolean {
         "there", "these", "they", "this", "those", "through", "todo", "very",
         "what", "when", "where", "which", "with", "would", "your"
     )
-    fun terms(value: String): Set<String> = normalize(value).split(" ")
-        .filter { it.length >= 5 && it !in stopWords }.toSet()
+    fun terms(value: String): Set<String> {
+        val normalized = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{Mn}+"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+        return normalized.split(Regex("\\s+"))
+            .filter { it.length >= 5 && it !in stopWords }.toSet()
+    }
     val sourceTerms = terms(source)
     val outputTerms = terms(output)
     if (sourceTerms.isEmpty() || outputTerms.isEmpty()) return false
