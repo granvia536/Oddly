@@ -13,9 +13,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Compact troubleshooting log. Routine operations already known to work are
- * omitted; only failures, retries, validation decisions and article outcomes
- * are retained. Prompts, full article text and raw model payloads are excluded.
+ * Keyword troubleshooting log. It records request settings, a short source
+ * preview, Gemma's exact keyword response, parsing outcome and failures.
+ * The complete publisher article is never written to the log.
  */
 class GemmaTraceLogger(context: Context) {
     private val appContext = context.applicationContext
@@ -68,6 +68,13 @@ class GemmaTraceLogger(context: Context) {
                 }.take(4)
                 short(useful.joinToString(" | ").ifBlank { lines.firstOrNull() }, 500)
             }
+
+            "KEYWORD REQUEST" -> short(details.replace('\\n', ' '), 650)
+            "KEYWORD RESPONSE" -> short(details.replace('\\n', ' '), 900)
+            "KEYWORD PARSE RESULT" -> short(details.replace('\\n', ' '), 500)
+            "KEYWORD PARSE FAILURE",
+            "KEYWORD GENERATION FAILURE",
+            "PLAIN-TEXT ARTICLE TEST FAILED" -> short(details.replace('\\n', ' '), 900)
 
             "STRUCTURED JSON VALIDATION" -> {
                 if (!details.startsWith("Structured output rejected:", true)) null
