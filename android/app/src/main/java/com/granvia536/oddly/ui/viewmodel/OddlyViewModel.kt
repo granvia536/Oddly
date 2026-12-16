@@ -71,6 +71,17 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun resetDeveloperMonitor() = container.developerMonitor.reset()
     fun developerReport(): String = container.developerMonitor.report()
 
+    fun saveGemmaTraceToDownloads() {
+        viewModelScope.launch {
+            try {
+                val fileName = container.gemmaTraceLogger.exportToDownloads()
+                _snackbarMessages.tryEmit("Gemma trace saved to Downloads/$fileName")
+            } catch (error: Exception) {
+                _snackbarMessages.tryEmit(error.message ?: "Could not save Gemma trace")
+            }
+        }
+    }
+
     val feedSources: StateFlow<List<FeedSourceEntity>> = feedSourceDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
