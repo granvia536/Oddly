@@ -14,6 +14,7 @@ import com.google.ai.edge.litertlm.ResponseFormat
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.granvia536.oddly.data.prefs.AiBackendPreference
 import com.granvia536.oddly.data.prefs.AppPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -129,9 +130,11 @@ class LocalAiEngineManager(
                 )
                 true
             } else {
-                if (_status.value !is AiEngineStatus.Error) {
-                    _status.value = AiEngineStatus.Error("Unable to initialize LiteRT-LM engine.")
+                val detail = when (val failure = _status.value) {
+                    is AiEngineStatus.Error -> failure.message
+                    else -> "LiteRT-LM initialization failed for the selected backend."
                 }
+                _status.value = AiEngineStatus.Error(detail)
                 false
             }
         }
@@ -166,41 +169,78 @@ class LocalAiEngineManager(
     suspend fun generateStructuredJson(
         systemInstruction: String,
         userPrompt: String,
-        jsonSchema: String
+        jsonSchema: String,
+        maxOutputTokens: Int = 256
     ): Result<String> = withContext(Dispatchers.Default) {
         if (!ensureReadyIfModelInstalled()) {
-            return@withContext Result.failure(IllegalStateException("On-device AI model is not ready."))
+            val detail = (status.value as? AiEngineStatus.Error)?.message
+                ?: "Current model status: ${status.value}"
+            return@withContext Result.failure(
+                IllegalStateException("Gemma model initialisation failed: $detail")
+            )
         }
 
         engineMutex.withLock {
             val activeEngine = engine
-                ?: return@withContext Result.failure(IllegalStateException("Engine is null."))
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Gemma engine is not available after successful readiness check.")
+                )
 
-            runCatching {
+            try {
                 val sampler = SamplerConfig(
                     topK = 20,
                     topP = 0.9,
-                    temperature = 0.15,
+                    temperature = 0.1,
                     seed = 42
                 )
-                val config = ConversationConfig(
+                val structuredConfig = ConversationConfig(
                     systemInstruction = Contents.of(systemInstruction),
                     samplerConfig = sampler,
-                    maxOutputToken = 256,
+                    maxOutputToken = maxOutputTokens.coerceIn(64, 512),
                     enableResponseFormat = true
                 )
-                activeEngine.createConversation(config).use { conversation ->
-                    val responseMessage: Message = try {
-                        conversation.sendMessage(
-                            contents = Contents.of(userPrompt),
-                            responseFormat = ResponseFormat.json(jsonSchema)
+                val structuredResult = try {
+                    activeEngine.createConversation(structuredConfig).use { conversation ->
+                        extractText(
+                            conversation.sendMessage(
+                                contents = Contents.of(userPrompt),
+                                responseFormat = ResponseFormat.json(jsonSchema)
+                            )
                         )
-                    } catch (_: Throwable) {
-                        // Fallback if model variant does not support constrained decoding
-                        conversation.sendMessage(userPrompt)
                     }
-                    extractText(responseMessage)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    // A fresh conversation is essential: never continue a conversation
+                    // whose constrained-decoding request failed.
+                    val fallbackConfig = structuredConfig.copy(enableResponseFormat = false)
+                    try {
+                        activeEngine.createConversation(fallbackConfig).use { conversation ->
+                            extractText(
+                                conversation.sendMessage(
+                                    userPrompt + "\\n\\nReturn exactly one valid JSON object. Do not use Markdown fences or add commentary."
+                                )
+                            )
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (fallbackError: Exception) {
+                        throw IllegalStateException(
+                            "Structured Gemma response failed (${error.message}); plain JSON fallback also failed (${fallbackError.message}).",
+                            fallbackError
+                        )
+                    }
                 }
+                Result.success(structuredResult)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Result.failure(
+                    IllegalStateException(
+                        "Gemma inference failed on $activeBackendLabel: ${error.message ?: error.javaClass.simpleName}",
+                        error
+                    )
+                )
             }
         }
     }
