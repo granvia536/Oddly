@@ -10,7 +10,15 @@ import org.jsoup.nodes.Element
 class ArticleReaderRepository(
     private val okHttpClient: OkHttpClient
 ) {
-    suspend fun fetchArticleText(url: String): String = withContext(Dispatchers.IO) {
+    data class FetchedArticleText(
+        val requestedUrl: String,
+        val finalUrl: String,
+        val text: String
+    )
+
+    suspend fun fetchArticleText(url: String): String = fetchArticle(url).text
+
+    suspend fun fetchArticle(url: String): FetchedArticleText = withContext(Dispatchers.IO) {
         val parsedUrl = java.net.URI(url)
         require(parsedUrl.scheme.equals("https", ignoreCase = true) ||
             parsedUrl.scheme.equals("http", ignoreCase = true)) {
@@ -44,7 +52,11 @@ class ArticleReaderRepository(
                 ?: throw IllegalStateException("The publisher returned an empty page.")
             require(html.isNotBlank()) { "The publisher returned an empty page." }
 
-            extractReadableText(html, response.request.url.toString())
+            FetchedArticleText(
+                requestedUrl = url,
+                finalUrl = response.request.url.toString(),
+                text = extractReadableText(html, response.request.url.toString())
+            )
         }
     }
 
