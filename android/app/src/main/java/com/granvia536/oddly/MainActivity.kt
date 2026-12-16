@@ -118,6 +118,8 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
         }
     }
 
+    val importLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) }
+
     val tasteBackupPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -136,18 +138,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     LaunchedEffect(Unit) {
         viewModel.snackbarMessages.collect { message ->
             snackbarHostState.showSnackbar(message)
-        }
-    }
-
-    // Ask once after this update for the on-device Gemma model file. The user can
-    // cancel and import it later from Settings, or use the download option there.
-    LaunchedEffect(downloadState) {
-        if (downloadState is com.granvia536.oddly.data.ai.ModelDownloadState.NotInstalled) {
-            val promptPrefs = context.getSharedPreferences("oddly_migrations", android.content.Context.MODE_PRIVATE)
-            if (!promptPrefs.getBoolean("gemma_model_picker_prompt_v1", false)) {
-                promptPrefs.edit().putBoolean("gemma_model_picker_prompt_v1", true).apply()
-                modelPickerLauncher.launch(arrayOf("*/*"))
-            }
         }
     }
 
@@ -212,7 +202,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onReplaySeen = viewModel::replaySeenArticles,
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
-                    onImportLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                    onImportLocalModel = importLocalModel,
                     onLoadArticleText = viewModel::loadArticleText,
                     modifier = contentModifier
                 )
@@ -258,7 +248,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onReanalyzeAll = viewModel::reanalyzeAllWithUpdatedRules,
                     onStartModelDownload = viewModel::startModelDownload,
                     onCancelModelDownload = viewModel::cancelModelDownload,
-                    onImportLocalModel = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                    onImportLocalModel = importLocalModel,
                     onDeleteModel = viewModel::deleteModel,
                     onRunSelfTest = viewModel::runAiSelfTest,
                     onSetSaveTasteBackupLocally = viewModel::setSaveTasteBackupLocally,
