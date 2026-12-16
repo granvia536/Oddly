@@ -44,7 +44,7 @@ interface ArticleDao {
 
     @Query("""
         SELECT COUNT(*) FROM articles
-        WHERE aiProcessed = 0
+        WHERE (aiProcessed = 0 OR (aiExcluded = 0 AND keywordsCsv = ''))
           AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
     """)
     suspend fun countEligibleUnprocessedArticles(nowEpochMs: Long): Int
