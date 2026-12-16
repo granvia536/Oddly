@@ -79,7 +79,7 @@ fun DiscoverScreen(
     val headerStatus = when {
         deck.isNotEmpty() -> "${deck.size} stories ready"
         isSyncingFeeds -> "Fetching new stories…"
-        stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
+        stats.pendingAiCount > 0 ->
             "${stats.pendingAiCount} stories awaiting Gemma"
         else -> "Finding stories…"
     }
