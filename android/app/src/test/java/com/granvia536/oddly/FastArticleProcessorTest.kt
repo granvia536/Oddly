@@ -96,7 +96,7 @@ class FastArticleProcessorTest {
             defaults
         )
         assertNotNull(politics)
-        assertTrue(politics!!.contains("Politics"))
+        assertTrue(politics!!.contains("Strict exclusion"))
 
         val custom = FastArticleProcessor.findExclusionReason(
             "A new documentary about unusual deep-sea creatures",
