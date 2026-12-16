@@ -1,6 +1,7 @@
 package com.granvia536.oddly.data.ai
 
 import com.granvia536.oddly.data.debug.DeveloperMonitor
+import com.granvia536.oddly.data.debug.GemmaTraceLogger
 import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.ArticleEntity
@@ -75,7 +76,8 @@ class FullArticleGemmaProcessor(
     private val articleReader: ArticleReaderRepository,
     private val aiEngine: LocalAiEngineManager,
     private val preferences: AppPreferences,
-    private val monitor: DeveloperMonitor
+    private val monitor: DeveloperMonitor,
+    private val traceLogger: GemmaTraceLogger
 ) {
     suspend fun processPendingBatch(maxItems: Int = 2): Int = withContext(Dispatchers.IO) {
         monitor.start("Gemma model readiness")
@@ -143,6 +145,10 @@ class FullArticleGemmaProcessor(
                     continue
                 }
                 val fullText = fetchedArticle.text
+                traceLogger.record(
+                    "PUBLISHER ARTICLE EXTRACTED",
+                    "Title: ${article.title}\nPublisher: ${article.publisherName}\nRequested URL: ${fetchedArticle.requestedUrl}\nFinal URL: ${fetchedArticle.finalUrl}\nExtracted characters: ${fullText.length}\n\nCOMPLETE EXTRACTED ARTICLE TEXT:\n$fullText"
+                )
                 monitor.finish(
                     "Full article extraction",
                     true,
@@ -175,12 +181,20 @@ class FullArticleGemmaProcessor(
                 val analysisStarted = System.currentTimeMillis()
                 monitor.start("Gemma full-text assessment", article.title)
                 val chunks = splitArticleTextIntoChunks(fullText)
+                traceLogger.record(
+                    "ARTICLE CHUNK PLAN",
+                    "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: ${chunks.size}\nChunk maximum: 1400 characters; overlap: 180 characters\nChunk sizes: ${chunks.mapIndexed { index, chunk -> "${index + 1}=${chunk.length}" }.joinToString(", ")}"
+                )
                 val assessment = try {
                     assessCompleteArticle(article.title, article.publisherName, chunks)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
                     val message = error.message ?: "Gemma could not assess the complete article."
+                    traceLogger.record(
+                        "ARTICLE ASSESSMENT REJECTED",
+                        "Title: ${article.title}\n${error.stackTraceToString()}"
+                    )
                     recordRetry(article, message)
                     monitor.finish(
                         "Gemma full-text assessment",
