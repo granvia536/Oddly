@@ -60,19 +60,9 @@ fun TasteScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var swipePendingDeletion by remember { mutableStateOf<SwipeHistoryEntity?>(null) }
 
-    val subjectWeights = remember(weights) {
-        weights.filter { it.dimension == PreferenceWeightEntity.DIM_SUBJECT }
+    val keywordWeights = remember(weights) {
+        weights.filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
             .sortedByDescending { it.weight }
-    }
-    val toneAndHumourWeights = remember(weights) {
-        weights.filter {
-            it.dimension == PreferenceWeightEntity.DIM_TONE ||
-                it.dimension == PreferenceWeightEntity.DIM_HUMOUR
-        }.sortedByDescending { it.weight }
-    }
-    val pairWeights = remember(weights) {
-        weights.filter { it.dimension == PreferenceWeightEntity.DIM_SUBJECT_TONE }
-            .sortedByDescending { abs(it.weight) }
     }
 
     LazyColumn(
@@ -89,7 +79,7 @@ fun TasteScreen(
                 Column {
                     Text("Your Taste", style = MaterialTheme.typography.displaySmall)
                     Text(
-                        text = "Multidimensional profile stored strictly on-device",
+                        text = "Learns from the four keywords attached to each article",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -109,7 +99,7 @@ fun TasteScreen(
             }
         }
 
-        if (weights.isEmpty()) {
+        if (keywordWeights.isEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(1.dp),
@@ -121,7 +111,7 @@ fun TasteScreen(
                     ) {
                         Text("No swipes recorded yet", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            text = "Swipe right on stories you love and left on ones that miss the mark. Oddly learns subjects separately from editorial tone and humour style.",
+                            text = "Swipe right on stories you love and left on ones that miss the mark. Oddly learns which article keywords interest you.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -131,28 +121,10 @@ fun TasteScreen(
         } else {
             item {
                 TasteDimensionCard(
-                    title = "Subjects & Curiosities",
-                    subtitle = "One dislike never permanently bans a topic",
-                    items = subjectWeights
+                    title = "Article Keywords",
+                    subtitle = "Liked keywords rise; disliked keywords fall",
+                    items = keywordWeights
                 )
-            }
-
-            item {
-                TasteDimensionCard(
-                    title = "Editorial Tone & Humour",
-                    subtitle = "How you like your stories told",
-                    items = toneAndHumourWeights
-                )
-            }
-
-            if (pairWeights.isNotEmpty()) {
-                item {
-                    TasteDimensionCard(
-                        title = "Subject × Tone Nuance",
-                        subtitle = "Distinguishes witty vs serious takes on the same subject",
-                        items = pairWeights
-                    )
-                }
             }
 
             if (history.isNotEmpty()) {
@@ -191,10 +163,7 @@ fun TasteScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${entry.subject} · ${entry.tone}" +
-                                        if (!entry.humourType.equals("None", ignoreCase = true)) {
-                                            " · ${entry.humourType}"
-                                        } else "",
+                                    text = entry.keywordsCsv.ifBlank { "No keywords stored for this earlier swipe" },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -223,7 +192,7 @@ fun TasteScreen(
             onDismissRequest = { swipePendingDeletion = null },
             title = { Text("Remove this individual swipe?") },
             text = {
-                Text("This removes only ‘${pending.articleTitle}’ from your swipe history and recalculates your learned tastes without it. Your other Quirky likes and other swipe ratings are kept.")
+                Text("This removes only ‘${pending.articleTitle}’ from your swipe history and recalculates your learned tastes without it. Your other likes and dislikes are kept.")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -242,7 +211,7 @@ fun TasteScreen(
             onDismissRequest = { showResetDialog = false },
             title = { Text("Reset Learned Preferences?") },
             text = {
-                Text("This clears your learned subject/tone weights and swipe history so you can start fresh. Your Saved stories will NOT be deleted.")
+                Text("This clears your learned keyword weights and swipe history so you can start fresh. Your Saved stories will NOT be deleted.")
             },
             confirmButton = {
                 TextButton(
