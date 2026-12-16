@@ -28,7 +28,10 @@ interface ArticleDao {
     @Query(
         """
         SELECT * FROM articles
-        WHERE aiProcessed = 0
+        WHERE (
+            aiProcessed = 0
+            OR (aiSimilaritySummary LIKE '[ODDLY_GEMMA_RAW_OUTPUT]%' AND keywordsCsv = '')
+          )
           AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
@@ -155,13 +158,11 @@ interface ArticleDao {
     @Query(
         """
         SELECT * FROM articles
-        WHERE aiProcessed = 1
+        WHERE imageUrl IS NOT NULL
+          AND aiProcessed = 1
           AND aiExcluded = 0
+          AND imageUrl NOT LIKE 'http%'
           AND swipeState != -1
-          AND (
-              (imageUrl IS NOT NULL AND imageUrl NOT LIKE 'http%')
-              OR aiSimilaritySummary LIKE '[ODDLY_GEMMA_RAW_OUTPUT]%'
-          )
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
