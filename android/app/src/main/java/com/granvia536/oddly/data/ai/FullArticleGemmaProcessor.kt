@@ -231,7 +231,7 @@ class FullArticleGemmaProcessor(
 
                 traceLogger.record(
                     "KEYWORD REQUEST",
-                    "Title: ${article.title}\nBackend: ${aiEngine.status.value}\nInput characters: ${inputText.length}\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\nRequired output: exactly four short keyword phrases, one per line; plain text; no JSON.\nArticle preview: ${inputText.take(240)}"
+                    "Title: ${article.title}\nBackend: ${aiEngine.status.value}\nInput characters: ${inputText.length}\nCoverage: ${if (partialInput) "first 1800 characters only" else "complete extracted article"}\nMax output tokens: 128\nResponse format: plain text; JSON disabled\nSystem instruction: exactly four specific keyword phrases, one per line, no explanation or categories.\nExact article text sent to Gemma:\n$inputText"
                 )
 
                 val rawResponse = try {
