@@ -69,12 +69,12 @@ class GemmaTraceLogger(context: Context) {
                 short(useful.joinToString(" | ").ifBlank { lines.firstOrNull() }, 500)
             }
 
-            "KEYWORD REQUEST" -> short(details.replace('\\n', ' '), 650)
-            "KEYWORD RESPONSE" -> short(details.replace('\\n', ' '), 900)
-            "KEYWORD PARSE RESULT" -> short(details.replace('\\n', ' '), 500)
+            "KEYWORD REQUEST" -> short(details.lineSequence().joinToString(" "), 650)
+            "KEYWORD RESPONSE" -> short(details.lineSequence().joinToString(" "), 900)
+            "KEYWORD PARSE RESULT" -> short(details.lineSequence().joinToString(" "), 500)
             "KEYWORD PARSE FAILURE",
             "KEYWORD GENERATION FAILURE",
-            "PLAIN-TEXT ARTICLE TEST FAILED" -> short(details.replace('\\n', ' '), 900)
+            "PLAIN-TEXT ARTICLE TEST FAILED" -> short(details.lineSequence().joinToString(" "), 900)
 
             "STRUCTURED JSON VALIDATION" -> {
                 if (!details.startsWith("Structured output rejected:", true)) null
