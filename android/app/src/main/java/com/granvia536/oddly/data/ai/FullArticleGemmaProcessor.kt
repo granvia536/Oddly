@@ -301,12 +301,6 @@ class FullArticleGemmaProcessor(
         require(isGroundedInSource(finalGroundingText, notes.joinToString(" "))) {
             "Gemma final assessment appears unrelated to the analysed article notes. Output: ${finalResult.take(220)}"
         }
-        monitor.finish(
-            "Gemma full-text assessment",
-            true,
-            0L,
-            "Final JSON validated. Subject: ${subject.take(80)} | Summary: ${json.optString("summary").take(140)}"
-        )
         return Assessment(
             subject = subject.take(60),
             subcategories = json.optJSONArray("subcategories").toStringList().take(3),
@@ -358,7 +352,7 @@ class FullArticleGemmaProcessor(
     }
 
 
-    private fun isGroundedInSource(output: String, source: String): Boolean {
+    internal fun isGroundedInSource(output: String, source: String): Boolean {
         val stopWords = setOf(
             "about", "after", "also", "among", "because", "before", "being", "could",
             "desde", "donde", "entre", "esta", "este", "esto", "from", "have", "into",
@@ -371,7 +365,7 @@ class FullArticleGemmaProcessor(
         val sourceTerms = terms(source)
         val outputTerms = terms(output)
         if (sourceTerms.isEmpty() || outputTerms.isEmpty()) return false
-        return outputTerms.intersect(sourceTerms).size >= 1
+        return outputTerms.intersect(sourceTerms).size >= 2
     }
 
     private fun findExclusionReason(text: String, commaSeparatedTerms: String): String? {
