@@ -64,7 +64,7 @@ internal fun splitArticleTextIntoChunks(
  * Any non-empty set of valid keywords is accepted; only an empty result fails.
  * No JSON, summaries, editorial classifications or quality judgements.
  */
-internal fun parseGemmaKeywords(raw: String, sourceText: String): List<String> {
+internal fun parseGemmaKeywords(raw: String, sourceText: String = raw): List<String> {
     val cleaned = raw.trim()
     val entries = if (cleaned.contains('\n')) {
         cleaned.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
