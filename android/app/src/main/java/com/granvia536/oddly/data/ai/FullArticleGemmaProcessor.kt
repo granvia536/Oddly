@@ -7,6 +7,7 @@ import com.granvia536.oddly.data.db.ArticleDao
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.reader.ArticleReaderRepository
+import com.granvia536.oddly.data.reader.PublisherArticleRestrictedException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
