@@ -47,9 +47,14 @@ class FullArticleTextChunkerTest {
         assertEquals(article.trim(), chunks.single())
     }
     @Test
-    fun parsesExactlyFourPlainTextKeywords() {
-        val keywords = parseGemmaKeywords("coral reefs\nmarine conservation\ntropical fish\nocean habitats")
-        assertEquals(listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats"), keywords)
+    fun acceptsOneTwoThreeOrFourPlainTextKeywords() {
+        assertEquals(listOf("coral reefs"), parseGemmaKeywords("coral reefs"))
+        assertEquals(listOf("frentes", "Aemet"), parseGemmaKeywords("frentes\nAemet"))
+        assertEquals(listOf("Aaron Swartz", "Anthropic", "LibGen"), parseGemmaKeywords("Aaron Swartz\nAnthropic\nLibGen"))
+        assertEquals(
+            listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats"),
+            parseGemmaKeywords("coral reefs\nmarine conservation\ntropical fish\nocean habitats")
+        )
     }
 
     @Test
@@ -60,9 +65,21 @@ class FullArticleTextChunkerTest {
     }
 
     @Test
-    fun rejectsMissingOrDuplicateKeywords() {
-        assertTrue(runCatching { parseGemmaKeywords("coral reefs\nmarine conservation\ntropical fish") }.isFailure)
-        assertTrue(runCatching { parseGemmaKeywords("coral reefs\ncoral reefs\ntropical fish\nocean habitats") }.isFailure)
+    fun rejectsOnlyAnEmptyKeywordResultAndIgnoresDuplicates() {
+        assertTrue(runCatching { parseGemmaKeywords("") }.isFailure)
+        assertTrue(runCatching { parseGemmaKeywords("   \n  ") }.isFailure)
+        assertEquals(
+            listOf("coral reefs", "tropical fish"),
+            parseGemmaKeywords("coral reefs\ncoral reefs\ntropical fish")
+        )
+    }
+
+    @Test
+    fun keepsAtMostFourKeywordsWhenGemmaReturnsMore() {
+        assertEquals(
+            listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats"),
+            parseGemmaKeywords("coral reefs\nmarine conservation\ntropical fish\nocean habitats\nsea turtles")
+        )
     }
 
     @Test
