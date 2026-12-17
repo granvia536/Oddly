@@ -75,6 +75,14 @@ class FullArticleTextChunkerTest {
     }
 
     @Test
+    fun acceptsLongerKeywordPhrasesInsteadOfRejectingNonEmptyOutput() {
+        assertEquals(
+            listOf("Royal Institution Christmas Lectures"),
+            parseGemmaKeywords("Royal Institution Christmas Lectures")
+        )
+    }
+
+    @Test
     fun keepsAtMostFourKeywordsWhenGemmaReturnsMore() {
         assertEquals(
             listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats"),
