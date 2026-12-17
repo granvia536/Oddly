@@ -76,6 +76,26 @@ class OddlyDatabaseAndLearningTest {
     )
 
     @Test
+    fun readOrThirdSeenArticlesDisappearUnlessSavedOrLoved() = runTest {
+        val read = sampleArticle("read", "Already read story", "Science", "Serious", "None")
+        val seenThreeTimes = sampleArticle("seen", "Seen repeatedly story", "Science", "Serious", "None")
+        val savedRead = sampleArticle("saved-read", "Saved read story", "Science", "Serious", "None")
+            .copy(isSaved = true, readAtEpochMs = 1_765_410_000_000L)
+        val lovedRead = sampleArticle("loved-read", "Loved read story", "Science", "Serious", "None")
+            .copy(swipeState = ArticleEntity.SWIPE_LIKED, readAtEpochMs = 1_765_410_000_000L)
+        db.articleDao().insertIgnore(listOf(read, seenThreeTimes, savedRead, lovedRead))
+
+        db.articleDao().markArticleRead("read", 1_765_410_000_000L)
+        repeat(3) { db.articleDao().incrementFeedViewCount("seen") }
+
+        val visibleIds = db.articleDao().observeDiscoverCandidates().first().map { it.id }.toSet()
+        assertTrue("Read story should be hidden", "read" !in visibleIds)
+        assertTrue("Third-time-seen story should be hidden", "seen" !in visibleIds)
+        assertTrue("Bookmarked story should remain eligible", "saved-read" in visibleIds)
+        assertTrue("Loved story should remain eligible", "loved-read" in visibleIds)
+    }
+
+    @Test
     fun likedKeywordsRankMatchingArticlesAboveUnmatchedArticles() = runTest {
         val liked = sampleArticle("a1", "Parrot chess tournament", "Animals", "Witty", "Deadpan")
             .copy(keywordsCsv = "parrots,chess,animal games,competition")
