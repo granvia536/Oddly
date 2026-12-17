@@ -227,7 +227,23 @@ class FullArticleGemmaProcessor(
                     "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: 1\nChunk size: ${inputText.length}\nMaximum chunks: 1\nCoverage: ${if (partialInput) "first 1800 characters only" else "entire extracted article"}\nJSON mode: OFF\nCategorisation: OFF"
                 )
 
-                val systemInstruction = "Extract up to four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON."
+                val systemInstruction = """
+                    Extract one to four highly specific keywords or short keyword phrases that identify what this article is actually about.
+                    Choose terms that would help distinguish this article from many other articles in a personal-interest feed.
+                    Prioritise concrete, discriminative subjects that are explicitly supported by the title or article text:
+                    named people and organisations; product or model names; precise places; species; specific technologies;
+                    scientific subjects; named events; and concrete issues or concepts.
+                    Prefer a precise phrase over a broad label, for example "AI video generation" rather than "technology",
+                    "Apple Vision Pro" rather than "hardware", or "nitrogen oxide emissions" rather than "environment".
+                    Do not use vague umbrella words such as technology, business, community, news, lifestyle, hardware,
+                    innovation or society unless that broad subject is genuinely the main topic and no more precise term fits.
+                    Do not output emotions, mood words, opinions, article-quality labels, generic categories, dates or numbers alone,
+                    unrelated details, or phrases copied wholesale from the headline.
+                    Use only subjects actually present in the supplied title or article text. Do not guess or add related topics.
+                    Return one keyword or short phrase per line, with no numbering or explanations.
+                    Return fewer than four when fewer genuinely useful subjects are present. Never invent keywords to reach four.
+                    Do not add headings, punctuation, categories, summaries or JSON.
+                """.trimIndent()
 
                 traceLogger.record(
                     "KEYWORD REQUEST",
@@ -247,7 +263,7 @@ class FullArticleGemmaProcessor(
                                     "This is the complete extracted article."
                                 }
                             )
-                            appendLine("Extract up to four keywords from the text below. Return one per line, without numbering or explanations. If only one, two or three useful keywords are available, return those rather than inventing more.")
+                            appendLine("Identify the most specific subjects in this article, not broad categories. Prefer names and precise concepts that distinguish it from unrelated stories. Return one to four useful keywords, one per line. Do not force four; do not use generic filler words.")
                             appendLine()
                             appendLine(inputText)
                         },
