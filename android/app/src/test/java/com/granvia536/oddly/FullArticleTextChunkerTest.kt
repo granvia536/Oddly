@@ -75,10 +75,19 @@ class FullArticleTextChunkerTest {
     }
 
     @Test
-    fun acceptsLongerKeywordPhrasesInsteadOfRejectingNonEmptyOutput() {
+    fun acceptsSpecificPhrasesButRejectsSentenceLengthKeywordLines() {
         assertEquals(
-            listOf("Royal Institution Christmas Lectures"),
-            parseGemmaKeywords("Royal Institution Christmas Lectures")
+            listOf("Royal Institution Christmas Lectures", "Professor Jim Al Khalili"),
+            parseGemmaKeywords(
+                "Royal Institution Christmas Lectures\\n" +
+                    "Time speeds up as we age\\n" +
+                    "Professor Jim Al Khalili"
+            )
+        )
+        assertTrue(
+            runCatching {
+                parseGemmaKeywords("YouTube wants you to pay for a TV feature that's already free on desktop")
+            }.isFailure
         )
     }
 
