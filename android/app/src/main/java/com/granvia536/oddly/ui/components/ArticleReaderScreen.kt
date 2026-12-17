@@ -46,7 +46,8 @@ fun ArticleReaderScreen(
     article: ArticleEntity,
     darkMode: Boolean,
     onDismiss: () -> Unit,
-    onLoadArticleText: suspend (String) -> String
+    onLoadArticleText: suspend (String) -> String,
+    onArticleRead: (String) -> Unit
 ) {
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
     var loadError by remember(article.id) { mutableStateOf<String?>(null) }
@@ -57,7 +58,9 @@ fun ArticleReaderScreen(
         articleText = null
         loadError = null
         try {
-            articleText = onLoadArticleText(article.url)
+            val loadedText = onLoadArticleText(article.url)
+            articleText = loadedText
+            if (loadedText.isNotBlank()) onArticleRead(article.id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
