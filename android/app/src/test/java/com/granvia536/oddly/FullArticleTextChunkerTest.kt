@@ -93,6 +93,18 @@ class FullArticleTextChunkerTest {
     }
 
     @Test
+    fun rejectsNumbersAndTermsNotGroundedInTheArticle() {
+        val article = "La Guardia Civil detecta más de 90 infracciones en tiendas de juguetes " +
+            "de la provincia de Girona durante una campaña de control de juguetes."
+        assertTrue(runCatching { parseGemmaKeywords("60", article) }.isFailure)
+        assertTrue(runCatching { parseGemmaKeywords("Reina", article) }.isFailure)
+        assertEquals(
+            listOf("Guardia Civil", "infracciones", "Girona"),
+            parseGemmaKeywords("Guardia Civil\\ninfracciones\\nGirona", article)
+        )
+    }
+
+    @Test
     fun keepsAtMostFourKeywordsWhenGemmaReturnsMore() {
         assertEquals(
             listOf("coral reefs", "marine conservation", "tropical fish", "ocean habitats"),
