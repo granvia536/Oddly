@@ -28,13 +28,21 @@ class FeedSyncWorker(
         return try {
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
                 var curationStarted = false
-                container.feedCollector.syncAllEnabledFeeds {
+                val feedSummary = container.feedCollector.syncAllEnabledFeeds {
                     if (!curationStarted) {
                         curationStarted = true
                         enqueueCurationContinuation(applicationContext)
                     }
                 }
-                container.commonsImageRepository.downloadPublisherRssImages(limit = 32)
+                container.developerMonitor.event(
+                    "Feed sync completed",
+                    "Publishers succeeded=${feedSummary.sourcesSucceeded}, failed=${feedSummary.sourcesFailed}, new articles=${feedSummary.newArticlesAdded}"
+                )
+                val publisherImagesDownloaded = container.commonsImageRepository.downloadPublisherRssImages(limit = 32)
+                container.developerMonitor.event(
+                    "Publisher image batch",
+                    "Downloaded=$publisherImagesDownloaded; maximum batch=32"
+                )
                 enqueueCurationContinuation(applicationContext)
                 return Result.success()
             }
@@ -51,6 +59,10 @@ class FeedSyncWorker(
                 articleDao.countArticlesNeedingImages()
             )
             Log.i(TAG, "full_text_gemma processed=$processed pending=$pendingAi")
+            container.developerMonitor.event(
+                "Gemma batch",
+                "Processed=$processed; pending=$pendingAi; engine=${container.aiEngineManager.status.value}"
+            )
             val pendingEligibleAi = articleDao.countEligibleUnprocessedArticles(System.currentTimeMillis())
             var shouldContinueCuration =
                 container.aiEngineManager.status.value is com.granvia536.oddly.data.ai.AiEngineStatus.Ready &&
@@ -64,8 +76,18 @@ class FeedSyncWorker(
                 container.database.articleDao().countUnprocessedArticles(),
                 imagesStillMissing
             )
+            container.developerMonitor.event(
+                "Image batch",
+                "Downloaded=$imagesAdded; still missing=$imagesStillMissing; batch limit=$IMAGES_PER_WORKER"
+            )
             if (imagesAdded > 0 && imagesStillMissing > 0) {
                 shouldContinueCuration = true
+            } else if (imagesAdded == 0 && imagesStillMissing > 0) {
+                container.developerMonitor.event(
+                    "Image queue stalled",
+                    "No image was added in this batch although images remain pending.",
+                    "No automatic image continuation is scheduled when a complete batch makes zero progress."
+                )
             }
             if (shouldContinueCuration) enqueueCurationContinuation(applicationContext)
 
