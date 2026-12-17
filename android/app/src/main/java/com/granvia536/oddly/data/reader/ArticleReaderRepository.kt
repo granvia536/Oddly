@@ -7,6 +7,8 @@ import okhttp3.Request
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 
+class PublisherArticleRestrictedException(message: String) : IllegalStateException(message)
+
 class ArticleReaderRepository(
     private val okHttpClient: OkHttpClient
 ) {
@@ -34,13 +36,15 @@ class ArticleReaderRepository(
 
         okHttpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw IllegalStateException(
-                    if (response.code == 401 || response.code == 403 || response.code == 402) {
-                        "The publisher is restricting access to this article."
-                    } else {
+                if (response.code == 401 || response.code == 403 || response.code == 402) {
+                    throw PublisherArticleRestrictedException(
+                        "The publisher is restricting access to this article (HTTP ${response.code})."
+                    )
+                } else {
+                    throw IllegalStateException(
                         "The publisher could not provide this article (HTTP ${response.code})."
-                    }
-                )
+                    )
+                }
             }
 
             val contentType = response.header("Content-Type").orEmpty()
@@ -62,6 +66,16 @@ class ArticleReaderRepository(
 
     internal fun extractReadableText(html: String, baseUrl: String = ""): String {
         val document = Jsoup.parse(html, baseUrl)
+
+        val restrictionMarkers = document.select(
+            "[class*=paywall], [id*=paywall], [class*=subscriber-only], " +
+                "[id*=subscriber-only], [data-testid*=paywall], [class*=metered-content]"
+        )
+        if (restrictionMarkers.isNotEmpty()) {
+            throw PublisherArticleRestrictedException(
+                "The publisher restricts the full article to subscribers."
+            )
+        }
 
         document.select(
             "script, style, noscript, svg, iframe, nav, footer, header, aside, form, button, " +
@@ -95,15 +109,26 @@ class ArticleReaderRepository(
             "this article is for subscribers",
             "subscriber-only content",
             "sign in to continue reading",
-            "log in to read the full article"
+            "log in to read the full article",
+            "continue reading with a subscription",
+            "unlock this article",
+            "unlock the full article",
+            "subscribe to unlock",
+            "this content is for subscribers",
+            "contenido reservado a suscriptores",
+            "contenido solo para suscriptores",
+            "continúa leyendo con una suscripción",
+            "desbloquea el artículo",
+            "hazte premium para seguir leyendo"
         )
         if (paywallIndicators.any(articleBodyLower::contains)) {
-            throw IllegalStateException(
+            throw PublisherArticleRestrictedException(
                 "The publisher restricts the full article to subscribers."
             )
         }
 
-        articleRoot.select("a").unwrap()
+        // Oddly does not follow links to other stories or retain their linked text.
+        articleRoot.select("a").remove()
 
         val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
             .map { it.normalizedText() }
