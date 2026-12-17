@@ -190,6 +190,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     history = swipeHistory,
                     onResetPreferences = viewModel::resetLearnedPreferencesKeepSaved,
                     onDeleteSwipe = viewModel::deleteIndividualSwipe,
+                    onAdjustKeywordWeight = viewModel::adjustKeywordWeight,
                     modifier = contentModifier
                 )
 

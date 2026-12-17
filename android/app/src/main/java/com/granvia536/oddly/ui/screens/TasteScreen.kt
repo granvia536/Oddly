@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.AlertDialog
@@ -55,6 +57,7 @@ fun TasteScreen(
     history: List<SwipeHistoryEntity>,
     onResetPreferences: () -> Unit,
     onDeleteSwipe: (Long) -> Unit,
+    onAdjustKeywordWeight: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
@@ -123,7 +126,8 @@ fun TasteScreen(
                 TasteDimensionCard(
                     title = "Article Keywords",
                     subtitle = "Liked keywords rise; disliked keywords fall",
-                    items = keywordWeights
+                    items = keywordWeights,
+                    onAdjustKeywordWeight = onAdjustKeywordWeight
                 )
             }
 
@@ -236,7 +240,8 @@ fun TasteScreen(
 private fun TasteDimensionCard(
     title: String,
     subtitle: String,
-    items: List<PreferenceWeightEntity>
+    items: List<PreferenceWeightEntity>,
+    onAdjustKeywordWeight: (String, Boolean) -> Unit
 ) {
     Card(
         shape = RoundedCornerShape(1.dp),
@@ -280,11 +285,19 @@ private fun TasteDimensionCard(
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
-                            Text(
-                                text = "${if (isPositive) "+" else ""}${String.format("%.2f", pref.weight)} (${pref.positiveCount}♥ / ${pref.negativeCount}✕)",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = barColor
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "${if (isPositive) "+" else ""}${String.format("%.2f", pref.weight)}  ${pref.positiveCount} likes · ${pref.negativeCount} dislikes",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = barColor
+                                )
+                                IconButton(onClick = { onAdjustKeywordWeight(pref.label, false) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.Remove, contentDescription = "Decrease ${pref.label} by 0.55", modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(onClick = { onAdjustKeywordWeight(pref.label, true) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.Add, contentDescription = "Increase ${pref.label} by 0.55", modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                         Box(
                             modifier = Modifier

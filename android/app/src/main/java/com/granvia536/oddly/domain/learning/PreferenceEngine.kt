@@ -99,6 +99,29 @@ class PreferenceEngine(
         newHumour: String
     ) = Unit
 
+    suspend fun adjustKeywordWeight(keyword: String, increase: Boolean, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        val label = keyword.trim()
+        if (label.isBlank()) return@withContext
+        val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, label)
+        val existing = preferenceWeightDao.getByKeys(listOf(key)).firstOrNull()
+        val decayedOld = if (existing != null) {
+            val ageDays = ((nowMs - existing.lastUpdatedEpochMs).coerceAtLeast(0L)) / DAY_MS.toDouble()
+            (existing.weight * exp(-ageDays / RECENCY_HALF_LIFE_DAYS)).toFloat()
+        } else 0f
+        val adjustment = if (increase) KEYWORD_MANUAL_ADJUSTMENT else -KEYWORD_MANUAL_ADJUSTMENT
+        preferenceWeightDao.upsertAll(listOf(
+            PreferenceWeightEntity(
+                key = key,
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = existing?.label ?: label,
+                weight = (decayedOld + adjustment).coerceIn(MIN_WEIGHT, MAX_WEIGHT),
+                positiveCount = existing?.positiveCount ?: 0,
+                negativeCount = existing?.negativeCount ?: 0,
+                lastUpdatedEpochMs = nowMs
+            )
+        ))
+    }
+
     suspend fun toggleSave(article: ArticleEntity) = withContext(Dispatchers.IO) {
         val nextSaved = !article.isSaved
         articleDao.updateSaved(
@@ -211,6 +234,7 @@ class PreferenceEngine(
     companion object {
         private const val KEYWORD_LIKE_DELTA = 0.55f
         private const val KEYWORD_DISLIKE_DELTA = 0.55f
+        private const val KEYWORD_MANUAL_ADJUSTMENT = 0.55f
         private const val MIN_WEIGHT = -3.0f
         private const val MAX_WEIGHT = 5.0f
         private const val RECENCY_HALF_LIFE_DAYS = 30.0

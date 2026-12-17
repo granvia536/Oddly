@@ -319,6 +319,17 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun adjustKeywordWeight(keyword: String, increase: Boolean) {
+        viewModelScope.launch {
+            container.preferenceEngine.adjustKeywordWeight(keyword, increase)
+            if (settings.value.saveTasteBackupLocally) {
+                localTasteBackup.save().onFailure {
+                    _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
+                }
+            }
+        }
+    }
+
     fun deleteIndividualSwipe(id: Long) {
         viewModelScope.launch {
             val removed = container.preferenceEngine.deleteSwipeAndRebuildPreferences(id)

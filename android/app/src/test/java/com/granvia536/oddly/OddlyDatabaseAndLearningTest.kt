@@ -165,6 +165,26 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
+    fun manualKeywordAdjustmentChangesScoreByExactly055AndPreservesSwipeCounts() = runTest {
+        val article = sampleArticle("manual-1", "Coral reef discovery", "Nature", "Curious", "None")
+            .copy(keywordsCsv = "coral reefs,marine life")
+        db.articleDao().insertIgnore(listOf(article))
+        engine.recordSwipe(article, liked = true, nowMs = 1_765_410_000_000L)
+
+        engine.adjustKeywordWeight("coral reefs", increase = true, nowMs = 1_765_410_000_000L)
+        val increased = db.preferenceWeightDao().getAll().single { it.label == "coral reefs" }
+        assertEquals(1.10f, increased.weight, 0.0001f)
+        assertEquals(1, increased.positiveCount)
+        assertEquals(0, increased.negativeCount)
+
+        engine.adjustKeywordWeight("coral reefs", increase = false, nowMs = 1_765_410_000_000L)
+        val decreased = db.preferenceWeightDao().getAll().single { it.label == "coral reefs" }
+        assertEquals(0.55f, decreased.weight, 0.0001f)
+        assertEquals(1, decreased.positiveCount)
+        assertEquals(0, decreased.negativeCount)
+    }
+
+    @Test
     fun oneNegativeSwipeDoesNotPermanentlyBanKeyword() = runTest {
         val dislikedScience = sampleArticle("d1", "Dry chemistry paper", "Science", "Serious", "None")
             .copy(keywordsCsv = "chemistry,chemical reactions,lab research,molecules")
