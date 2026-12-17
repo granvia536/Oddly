@@ -163,7 +163,12 @@ interface ArticleDao {
           AND aiProcessed = 1
           AND aiExcluded = 0
           AND imageUrl NOT LIKE 'http%'
-          AND swipeState != -1
+          AND (swipeState != -1 OR isSaved = 1)
+          AND (
+              (readAtEpochMs IS NULL AND feedViewCount < 3)
+              OR isSaved = 1
+              OR swipeState = 1
+          )
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
@@ -213,6 +218,25 @@ interface ArticleDao {
         """
     )
     suspend fun updateSaved(articleId: String, isSaved: Boolean, savedAtEpochMs: Long?)
+
+    @Query("UPDATE articles SET feedViewCount = feedViewCount + 1 WHERE id = :articleId")
+    suspend fun incrementFeedViewCount(articleId: String)
+
+    @Query("""
+        UPDATE articles
+        SET readAtEpochMs = COALESCE(readAtEpochMs, :readAtEpochMs)
+        WHERE id = :articleId
+    """)
+    suspend fun markArticleRead(articleId: String, readAtEpochMs: Long)
+
+    @Query("""
+        UPDATE articles
+        SET feedViewCount = 0,
+            readAtEpochMs = NULL,
+            swipeState = 0,
+            swipedAtEpochMs = NULL
+    """)
+    suspend fun resetDiscoverExposure()
 
     @Query(
         """
