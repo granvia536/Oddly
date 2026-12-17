@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -253,7 +254,13 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             fontWeight = FontWeight.Bold
         )
         if (developerOpen) {
-            KeywordLearningDebugPanel(history = swipeHistory, weights = preferenceWeights, incoming = deck)
+            Box(
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .padding(top = 78.dp, start = 10.dp, end = 10.dp, bottom = 90.dp)
+                    .fillMaxWidth().heightIn(max = 620.dp)
+            ) {
+                KeywordLearningDebugPanel(history = swipeHistory, weights = preferenceWeights, incoming = deck)
+            }
         }
         }
     }
@@ -271,9 +278,7 @@ private fun KeywordLearningDebugPanel(
     val now = System.currentTimeMillis()
 
     Column(
-        modifier = Modifier.align(Alignment.TopCenter)
-            .padding(top = 78.dp, start = 10.dp, end = 10.dp, bottom = 90.dp)
-            .fillMaxWidth().heightIn(max = 620.dp)
+        modifier = Modifier.fillMaxSize()
             .background(Color(0xF20B0D10))
             .verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
