@@ -190,7 +190,6 @@ data class OddlySettings(
     val lastSyncEpochMs: Long = 0L,
     val saveTasteBackupLocally: Boolean = true,
     val darkArticleReader: Boolean = true,
-    val maxArticleViewsBeforeHide: Int = 3,
     val learnedAllowedKeywords: String = ""
 ) {
     companion object {
@@ -274,7 +273,6 @@ class AppPreferences(context: Context) {
             lastSyncEpochMs = prefs.getLong("last_sync_epoch_ms", 0L),
             saveTasteBackupLocally = prefs.getBoolean("save_taste_backup_locally", true),
             darkArticleReader = if (!prefs.getBoolean("dark_article_reader_default_v1", false)) { prefs.edit().putBoolean("dark_article_reader", true).putBoolean("dark_article_reader_default_v1", true).commit(); true } else { prefs.getBoolean("dark_article_reader", true) },
-            maxArticleViewsBeforeHide = prefs.getInt("max_article_views_before_hide", 3).coerceIn(1, 100),
             learnedAllowedKeywords = prefs.getString("learned_allowed_keywords", "") ?: ""
         )
     }
@@ -296,7 +294,6 @@ class AppPreferences(context: Context) {
             .putLong("last_sync_epoch_ms", next.lastSyncEpochMs)
             .putBoolean("save_taste_backup_locally", next.saveTasteBackupLocally)
             .putBoolean("dark_article_reader", next.darkArticleReader)
-            .putInt("max_article_views_before_hide", next.maxArticleViewsBeforeHide.coerceIn(1, 100))
             .putString("learned_allowed_keywords", next.learnedAllowedKeywords)
             .apply()
         _settings.value = next

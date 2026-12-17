@@ -168,7 +168,7 @@ interface ArticleDao {
           AND imageUrl NOT LIKE 'http%'
           AND (swipeState != -1 OR isSaved = 1)
           AND (
-              (readAtEpochMs IS NULL AND feedViewCount < :maxViews)
+              (readAtEpochMs IS NULL AND feedViewCount < 3)
               OR isSaved = 1
               OR swipeState = 1
           )
@@ -176,7 +176,7 @@ interface ArticleDao {
         LIMIT :limit
         """
     )
-    fun observeDiscoverCandidates(limit: Int = 300, maxViews: Int = 3): Flow<List<ArticleEntity>>
+    fun observeDiscoverCandidates(limit: Int = 300): Flow<List<ArticleEntity>>
 
     @Query("SELECT * FROM articles WHERE swipeState != 0")
     suspend fun getSwipedArticlesForBackup(): List<ArticleEntity>
