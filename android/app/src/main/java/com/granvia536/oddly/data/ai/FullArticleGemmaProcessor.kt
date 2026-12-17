@@ -342,7 +342,7 @@ class FullArticleGemmaProcessor(
                 )
 
                 val keywords = try {
-                    parseGemmaKeywords(rawResponse, "${article.title}\\n$inputText")
+                    parseGemmaKeywords(rawResponse, "${article.title}\n$inputText")
                 } catch (error: Exception) {
                     val message = error.message ?: "Gemma returned no valid keywords."
                     traceLogger.record(
