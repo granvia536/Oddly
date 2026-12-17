@@ -240,12 +240,31 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
             .header("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
             .build()
-        val bytes = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) return null
-            val body = response.body ?: return null
-            if (body.contentLength() > 15L * 1024L * 1024L) return null
-            body.bytes().takeIf { it.isNotEmpty() && it.size <= 15 * 1024 * 1024 } ?: return null
+        val bytes = try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    monitor.event("Image HTTP response", "Article $articleId · HTTP ${response.code} · host=${response.request.url.host}", "Image server returned HTTP ${response.code}")
+                    return null
+                }
+                val body = response.body
+                if (body == null) {
+                    monitor.event("Image response", "Article $articleId · host=${response.request.url.host}", "Response body was empty")
+                    return null
+                }
+                if (body.contentLength() > 15L * 1024L * 1024L) {
+                    monitor.event("Image response", "Article $articleId · host=${response.request.url.host}", "Image exceeds the 15 MB limit")
+                    return null
+                }
+                body.bytes().takeIf { it.isNotEmpty() && it.size <= 15 * 1024 * 1024 } ?: run {
+                    monitor.event("Image response", "Article $articleId · host=${response.request.url.host}", "Downloaded image was empty or exceeded the 15 MB limit")
+                    return null
+                }
+            }
+        } catch (error: Exception) {
+            monitor.event("Image network failure", "Article $articleId · host=${runCatching { request.url.host }.getOrDefault("unknown")}", error.message ?: error.javaClass.simpleName)
+            return null
         }
+
         // Require an image Android can actually decode; HTML error pages, SVG
         // snippets and truncated files must never be stored as published artwork.
         val decodeOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -253,7 +272,10 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
             decodeOptions.outWidth > 0 && decodeOptions.outHeight > 0
         }.getOrDefault(false)
-        if (!decodable) return null
+        if (!decodable) {
+            monitor.event("Image validation failure", "Article $articleId · ${bytes.size} bytes", "Downloaded response is not a decodable Android image")
+            return null
+        }
 
         val safeId = articleId.replace(Regex("[^A-Za-z0-9_-]"), "_")
         val file = File(imageDirectory, "$safeId.img")
@@ -269,6 +291,7 @@ class CommonsImageRepository(context: Context, private val client: OkHttpClient,
         }.getOrElse {
             temporaryFile.delete()
             file.delete()
+            monitor.event("Image storage failure", "Article $articleId", it.message ?: it.javaClass.simpleName)
             null
         }
     }
