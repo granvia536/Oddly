@@ -50,7 +50,7 @@ class FeedCollector(
     )
 
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 20
+        private const val MAX_ARTICLES_PER_FEED = 5
         private const val ARTICLES_PER_INSERT_BATCH = 8
         private const val FIRST_WAVE_PER_SOURCE = 5
     }
@@ -91,8 +91,8 @@ class FeedCollector(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
         val knownTitles = recentTitles.toHashSet()
-        // Match the collection ceiling to the per-feed cap: each enabled feed can
-        // contribute up to 20 fresh stories rather than sharing a 300-story global cap.
+        // Each sync collects at most five new stories from each enabled feed.
+        // A later refresh can collect the next five because existing URLs are skipped.
         val targetNewArticles = MAX_ARTICLES_PER_FEED * enabledSources.size
         val sourceById = enabledSources.associateBy { it.id }
         val pendingBySource = linkedMapOf<String, ArrayDeque<ParsedRssItem>>()
@@ -241,8 +241,7 @@ class FeedCollector(
                 )
                 succeeded++
 
-                // Keep a small first wave from every publisher ready immediately.
-                // Later waves are drained round-robin as more publishers respond.
+                // Collect up to five new stories from each feed in this sync.
                 val urlFreshItems = snapshot.items.filterNot { it.canonicalUrl in knownUrls }
                 monitor.duplicateArticlesSkipped(snapshot.items.size - urlFreshItems.size)
                 val freshItems = urlFreshItems.take(MAX_ARTICLES_PER_FEED)
@@ -258,8 +257,8 @@ class FeedCollector(
                 insertCandidates(firstWave)
             }
 
-            // Once all feeds have responded, finish the remaining pool in balanced
-            // publisher rounds, up to the per-source collection ceiling.
+            // Drain the remaining candidates in balanced publisher rounds, never exceeding
+            // the five-new-stories-per-feed ceiling for this sync.
             while (totalInserted < targetNewArticles) {
                 val round = takeFairRound()
                 if (round.isEmpty()) break
