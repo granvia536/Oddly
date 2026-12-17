@@ -62,6 +62,8 @@ fun DiscoverScreen(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
+    onArticleSeen: (String) -> Unit,
+    onArticleRead: (String) -> Unit,
     onSyncFeeds: () -> Unit,
     onAnalyzeMore: () -> Unit,
     onReplaySeen: () -> Unit,
@@ -92,6 +94,7 @@ fun DiscoverScreen(
                     onSwipe = onSwipe,
                     onUndo = onUndo,
                     onToggleSave = onToggleSave,
+                    onArticleSeen = onArticleSeen,
                     onOpenDetails = {
                         selectedDetail = it
                     },
@@ -195,7 +198,8 @@ fun DiscoverScreen(
             article = freshRanked.article,
             darkMode = settings.darkArticleReader,
             onDismiss = { selectedDetail = null },
-            onLoadArticleText = onLoadArticleText
+            onLoadArticleText = onLoadArticleText,
+            onArticleRead = onArticleRead
         )
     }
 }
