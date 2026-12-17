@@ -114,7 +114,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val verifiedDiscoverCandidates = articleDao.observeDiscoverCandidates(12000)
         .mapLatest { candidates ->
             withContext(Dispatchers.IO) {
-                candidates.filter { article ->
+                val verified = candidates.filter { article ->
                     val imageUrl = article.imageUrl
                     val imageFile = imageUrl
                         ?.takeIf { Uri.parse(it).scheme == "file" }
@@ -130,9 +130,16 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
                     if (!isUsable && !imageUrl.isNullOrBlank()) {
                         articleDao.clearInvalidLocalArticleImage(article.id, imageUrl)
+                        container.developerMonitor.event(
+                            "Discover image validation",
+                            article.title,
+                            "Stored image file is missing, empty, corrupt, or not a local file."
+                        )
                     }
                     isUsable
                 }
+                container.developerMonitor.updateDiscoverCounts(candidates.size, verified.size, 0)
+                verified
             }
         }
 
@@ -145,8 +152,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         // Take up to forty unseen, AI-approved stories from every enabled publisher.
         // Rank that balanced pool, then interleave publishers to prevent source blocks.
         val enabledSourceIds = sources.filter { it.enabled }.map { it.id }.toSet()
-        val balancedCandidates = candidates
-            .filter { it.publisherId in enabledSourceIds }
+        val enabledPublisherCandidates = candidates.filter { it.publisherId in enabledSourceIds }
+        val balancedCandidates = enabledPublisherCandidates
             .groupBy { it.publisherId }
             .values
             .flatMap { publisherArticles -> publisherArticles.take(50) }
@@ -173,6 +180,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                 if (queue.isEmpty()) iterator.remove()
             }
         }
+        container.developerMonitor.updateDiscoverCounts(candidates.size, candidates.size, mixed.size)
         mixed
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
