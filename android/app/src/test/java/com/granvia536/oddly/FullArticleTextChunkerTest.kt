@@ -100,7 +100,7 @@ class FullArticleTextChunkerTest {
         assertTrue(runCatching { parseGemmaKeywords("Reina", article) }.isFailure)
         assertEquals(
             listOf("Guardia Civil", "infracciones", "Girona"),
-            parseGemmaKeywords("Guardia Civil\\ninfracciones\\nGirona", article)
+            parseGemmaKeywords("Guardia Civil\ninfracciones\nGirona", article)
         )
     }
 
