@@ -15,17 +15,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -40,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
@@ -97,7 +91,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(OddlyTab.DISCOVER) }
-    var developerOpen by rememberSaveable { mutableStateOf(false) }
     val tabStateHolder = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -225,6 +218,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     isRunningSelfTest = isRunningSelfTest,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetDarkArticleReader = viewModel::setDarkArticleReader,
+                    onSetMaxArticleViewsBeforeHide = viewModel::setMaxArticleViewsBeforeHide,
                     onSetLanguageFilter = viewModel::setLanguageFilter,
                     onSetRefreshInterval = viewModel::setRefreshIntervalHours,
                     onSetBackendPref = viewModel::setBackendPreference,
@@ -246,121 +240,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             }
             }
         }
-        Text(
-            text = if (developerOpen) "CLOSE DEV" else "DEV",
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 42.dp)
-                .background(Color(0xE6222528)).clickable { developerOpen = !developerOpen }
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            color = Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
-        if (developerOpen) {
-            Box(
-                modifier = Modifier.align(Alignment.TopCenter)
-                    .padding(top = 78.dp, start = 10.dp, end = 10.dp, bottom = 90.dp)
-                    .fillMaxWidth().heightIn(max = 620.dp)
-            ) {
-                KeywordLearningDebugPanel(history = swipeHistory, weights = preferenceWeights, incoming = deck)
-            }
         }
-        }
-    }
-}
-
-
-@Composable
-private fun KeywordLearningDebugPanel(
-    history: List<com.granvia536.oddly.data.db.SwipeHistoryEntity>,
-    weights: List<com.granvia536.oddly.data.db.PreferenceWeightEntity>,
-    incoming: List<com.granvia536.oddly.domain.learning.RankedArticle>
-) {
-    val latestSwipe = history.firstOrNull()
-    val weightByKey = weights.associateBy { it.key }
-    val now = System.currentTimeMillis()
-
-    Column(
-        modifier = Modifier.fillMaxSize()
-            .background(Color(0xF20B0D10))
-            .verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Text("KEYWORD LEARNING", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text("LEFT = dislike · RIGHT = like. Each article keyword changes its learned weight.", color = Color.LightGray, fontSize = 10.sp)
-        Text("LATEST SWIPE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-        if (latestSwipe == null) {
-            Text("No swipe recorded yet.", color = Color.LightGray, fontSize = 11.sp)
-        } else {
-            val liked = latestSwipe.action == com.granvia536.oddly.data.db.ArticleEntity.SWIPE_LIKED
-            Text(
-                (if (liked) "RIGHT · LIKED" else "LEFT · DISLIKED") + " — " + latestSwipe.articleTitle,
-                color = if (liked) Color(0xFF9DD9A5) else Color(0xFFFFA0A0),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-            val swipedKeywords = latestSwipe.keywordsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() }
-            if (swipedKeywords.isEmpty()) {
-                Text("This article had no stored keywords, so no keyword weights changed.", color = Color.LightGray, fontSize = 10.sp)
-            } else {
-                swipedKeywords.forEach { keyword ->
-                    val key = com.granvia536.oddly.data.db.PreferenceWeightEntity.makeKey(
-                        com.granvia536.oddly.data.db.PreferenceWeightEntity.DIM_KEYWORD,
-                        keyword
-                    )
-                    val weight = weightByKey[key]
-                    Text(
-                        "$keyword  ${if (liked) "+0.55" else "−0.55"} → weight " +
-                            (weight?.weight?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "0.00") +
-                            "  (liked ${weight?.positiveCount ?: 0} · disliked ${weight?.negativeCount ?: 0})",
-                        color = Color.White,
-                        fontSize = 10.sp
-                    )
-                }
-            }
-        }
-        Text("INCOMING ARTICLES — FINAL DECK ORDER", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-        Text(
-            "Keyword weights are added together. Recent articles and articles with images also get small bonuses. Publishers are then interleaved.",
-            color = Color.LightGray,
-            fontSize = 10.sp
-        )
-        if (incoming.isEmpty()) {
-            Text("No incoming articles are ready for Discover.", color = Color.LightGray, fontSize = 11.sp)
-        } else {
-            incoming.take(8).forEachIndexed { index, ranked ->
-                val article = ranked.article
-                val matching = article.keywords.distinctBy { it.trim().lowercase() }.mapNotNull { keyword ->
-                    val key = com.granvia536.oddly.data.db.PreferenceWeightEntity.makeKey(
-                        com.granvia536.oddly.data.db.PreferenceWeightEntity.DIM_KEYWORD,
-                        keyword
-                    )
-                    val learned = weightByKey[key] ?: return@mapNotNull null
-                    val ageDays = ((now - learned.lastUpdatedEpochMs).coerceAtLeast(0L)) / 86_400_000.0
-                    val effective = learned.weight * kotlin.math.exp(-ageDays / 30.0).toFloat()
-                    keyword to effective
-                }
-                val keywordContribution = matching.sumOf { it.second.toDouble() }.toFloat()
-                Text(
-                    "${index + 1}. ${article.title}",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text("Keywords: " + article.keywords.joinToString(", ").ifBlank { "none" }, color = Color.LightGray, fontSize = 10.sp)
-                Text(
-                    "Learned matches: " + (if (matching.isEmpty()) "none" else matching.joinToString(" · ") {
-                        "${it.first} ${String.format(java.util.Locale.US, "%+.2f", it.second)}"
-                    }),
-                    color = Color(0xFFB8D7E8),
-                    fontSize = 10.sp
-                )
-                Text(
-                    "Keyword contribution: ${String.format(java.util.Locale.US, "%+.2f", keywordContribution)} · total ranking score: ${String.format(java.util.Locale.US, "%.3f", ranked.score)}",
-                    color = Color.White,
-                    fontSize = 10.sp
-                )
-            }
-        }
-        Text("Weights decay with a 30-day half-life. Ranking score = keyword contribution + freshness bonus + image bonus.", color = Color.LightGray, fontSize = 9.sp)
     }
 }
