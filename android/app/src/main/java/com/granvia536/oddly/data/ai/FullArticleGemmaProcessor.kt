@@ -145,14 +145,26 @@ class FullArticleGemmaProcessor(
                     throw cancelled
                 } catch (error: Exception) {
                     val message = error.message ?: "Publisher article extraction failed."
-                    recordRetry(article, message)
-                    monitor.finish(
-                        "Full article extraction",
-                        false,
-                        System.currentTimeMillis() - extractionStarted,
-                        article.title,
-                        message
-                    )
+                    if (error is PublisherArticleRestrictedException) {
+                        markPublisherRestricted(article, message)
+                        monitor.finish(
+                            "Full article extraction",
+                            false,
+                            System.currentTimeMillis() - extractionStarted,
+                            "Article excluded because the publisher restricts access",
+                            message
+                        )
+                        processed++
+                    } else {
+                        recordRetry(article, message)
+                        monitor.finish(
+                            "Full article extraction",
+                            false,
+                            System.currentTimeMillis() - extractionStarted,
+                            article.title,
+                            message
+                        )
+                    }
                     continue
                 }
 
@@ -355,6 +367,24 @@ class FullArticleGemmaProcessor(
             }
         }
         processed
+    }
+
+    private suspend fun markPublisherRestricted(article: ArticleEntity, message: String) {
+        articleDao.update(
+            article.copy(
+                aiProcessed = true,
+                aiProcessedAtEpochMs = System.currentTimeMillis(),
+                aiExcluded = true,
+                aiExclusionReason = "Publisher restricted access",
+                aiSimilaritySummary = message,
+                aiAttemptCount = article.aiAttemptCount + 1,
+                aiNextAttemptAtEpochMs = null,
+                aiLastError = null,
+                aiArticleTextLength = 0,
+                aiChunkCount = 0,
+                keywordsCsv = ""
+            )
+        )
     }
 
     private suspend fun recordRetry(article: ArticleEntity, message: String) {
