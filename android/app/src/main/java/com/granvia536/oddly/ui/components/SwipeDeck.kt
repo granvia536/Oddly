@@ -169,6 +169,7 @@ fun SwipeDeck(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
+    onArticleSeen: (String) -> Unit,
     onOpenDetails: (RankedArticle) -> Unit,
     headerStatus: String,
     isSyncingFeeds: Boolean,
@@ -212,6 +213,28 @@ fun SwipeDeck(
 
     val eligibleById = remember(eligibleDeck) { eligibleDeck.associateBy { it.article.id } }
     val orderedDeck = articleIdsInFeedOrder.mapNotNull { eligibleById[it] }
+
+    // Count a story each time at least half of its card enters the viewport.
+    // Leaving and later returning to the card counts as another appearance.
+    LaunchedEffect(listState) {
+        var previouslyVisibleIds = emptySet<String>()
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val viewportStart = layout.viewportStartOffset
+            val viewportEnd = layout.viewportEndOffset
+            layout.visibleItemsInfo.mapNotNull { item ->
+                val articleId = item.key as? String ?: return@mapNotNull null
+                val itemStart = item.offset
+                val itemEnd = item.offset + item.size
+                val visiblePixels = (minOf(itemEnd, viewportEnd) - maxOf(itemStart, viewportStart))
+                    .coerceAtLeast(0)
+                articleId.takeIf { visiblePixels >= item.size * 0.5f }
+            }.toSet()
+        }.collect { currentlyVisibleIds ->
+            (currentlyVisibleIds - previouslyVisibleIds).forEach(onArticleSeen)
+            previouslyVisibleIds = currentlyVisibleIds
+        }
+    }
 
     // Warm Coil's memory/disk cache for the next three cards while the current
     // story is on screen, reducing the delay when the user scrolls.
@@ -379,7 +402,7 @@ fun SwipeDeck(
         if (visibleDeck.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Stories appear when at least two different publishers have articles. Your stored stories are kept.",
+                    "No stories to show. New stories appear as your feeds update.",
                     color = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.padding(28.dp)
                 )
