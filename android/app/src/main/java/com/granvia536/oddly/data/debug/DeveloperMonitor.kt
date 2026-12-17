@@ -17,8 +17,16 @@ data class DeveloperStage(
     val activeSinceMs: Long = 0
 )
 
+data class DeveloperEvent(
+    val timeMs: Long,
+    val category: String,
+    val detail: String,
+    val error: String = ""
+)
+
 data class DeveloperSnapshot(
     val stages: List<DeveloperStage> = emptyList(),
+    val events: List<DeveloperEvent> = emptyList(),
     val publishers: Map<String, String> = emptyMap(),
     val articlesAdded: Int = 0,
     val gemmaProcessed: Int = 0,
@@ -29,6 +37,9 @@ data class DeveloperSnapshot(
     val publisherImagesFound: Int = 0,
     val pendingAi: Int = 0,
     val pendingImages: Int = 0,
+    val discoverCandidates: Int = 0,
+    val discoverImageVerified: Int = 0,
+    val discoverVisible: Int = 0,
     val lastUpdatedMs: Long = System.currentTimeMillis()
 )
 
@@ -36,6 +47,7 @@ class DeveloperMonitor {
     private val lock = Any()
     private val stageMap = linkedMapOf<String, DeveloperStage>()
     private val publisherMap = linkedMapOf<String, String>()
+    private val eventList = ArrayDeque<DeveloperEvent>()
     private var articlesAdded = 0
     private var gemmaProcessed = 0
     private var imagesDownloaded = 0
@@ -45,8 +57,19 @@ class DeveloperMonitor {
     private var publisherImagesFound = 0
     private var pendingAi = 0
     private var pendingImages = 0
+    private var discoverCandidates = 0
+    private var discoverImageVerified = 0
+    private var discoverVisible = 0
     private val _snapshot = MutableStateFlow(DeveloperSnapshot())
     val snapshot: StateFlow<DeveloperSnapshot> = _snapshot.asStateFlow()
+
+    fun event(category: String, detail: String, error: String = "") {
+        synchronized(lock) {
+            eventList.addFirst(DeveloperEvent(System.currentTimeMillis(), category, detail.take(240), error.take(300)))
+            while (eventList.size > 40) eventList.removeLast()
+            publish()
+        }
+    }
 
     fun start(name: String, detail: String = "") {
         synchronized(lock) {
@@ -77,15 +100,16 @@ class DeveloperMonitor {
                 lastError = error,
                 activeSinceMs = if (old.active <= 1) 0 else old.activeSinceMs
             )
+            if (!success || error.isNotBlank()) {
+                eventList.addFirst(DeveloperEvent(System.currentTimeMillis(), name, detail.ifBlank { "Operation failed" }, error))
+                while (eventList.size > 40) eventList.removeLast()
+            }
             publish()
         }
     }
 
     fun publisher(name: String, status: String) {
-        synchronized(lock) {
-            publisherMap[name] = status
-            publish()
-        }
+        synchronized(lock) { publisherMap[name] = status; publish() }
     }
 
     fun articleAdded(count: Int) {
@@ -121,10 +145,20 @@ class DeveloperMonitor {
         }
     }
 
+    fun updateDiscoverCounts(candidates: Int, imageVerified: Int, visible: Int) {
+        synchronized(lock) {
+            discoverCandidates = candidates.coerceAtLeast(0)
+            discoverImageVerified = imageVerified.coerceAtLeast(0)
+            discoverVisible = visible.coerceAtLeast(0)
+            publish()
+        }
+    }
+
     fun reset() {
         synchronized(lock) {
             stageMap.clear()
             publisherMap.clear()
+            eventList.clear()
             articlesAdded = 0
             gemmaProcessed = 0
             imagesDownloaded = 0
@@ -134,31 +168,46 @@ class DeveloperMonitor {
             publisherImagesFound = 0
             pendingAi = 0
             pendingImages = 0
+            discoverCandidates = 0
+            discoverImageVerified = 0
+            discoverVisible = 0
             publish()
         }
     }
 
     fun report(): String = synchronized(lock) {
         buildString {
-            appendLine("ODDLY AI DIAGNOSTICS")
+            appendLine("ODDLY PIPELINE DIAGNOSTICS")
+            appendLine("RSS items received: $feedItemsReceived")
+            appendLine("New articles added: $articlesAdded")
+            appendLine("Duplicate articles skipped: $duplicateArticlesSkipped")
+            appendLine("Invalid RSS entries: $invalidFeedEntries")
+            appendLine("Publisher RSS images found: $publisherImagesFound")
             appendLine("Gemma keyword extractions completed: $gemmaProcessed")
             appendLine("Pending keyword extraction: $pendingAi")
-            stageMap.values
-                .filter { stage ->
-                    val name = stage.name.lowercase()
-                    name.contains("ai") || name.contains("gemma") ||
-                        name.contains("article") || name.contains("curat") ||
-                        name.contains("extract") || name.contains("model")
-                }
-                .forEach { stage ->
-                    appendLine("${stage.name}: started=${stage.started}, completed=${stage.completed}, failed=${stage.failed}, active=${stage.active}, avgMs=${stage.averageDurationMs}, lastMs=${stage.lastDurationMs}, detail=${stage.currentDetail}, error=${stage.lastError}")
-                }
+            appendLine("Images downloaded: $imagesDownloaded")
+            appendLine("Images pending: $pendingImages")
+            appendLine("Discover candidates: $discoverCandidates")
+            appendLine("Discover images verified: $discoverImageVerified")
+            appendLine("Discover visible after filters: $discoverVisible")
+            appendLine()
+            appendLine("PUBLISHERS")
+            publisherMap.forEach { (name, status) -> appendLine("$name: $status") }
+            appendLine()
+            appendLine("PROCESSING STAGES")
+            stageMap.values.forEach { stage ->
+                appendLine("${stage.name}: started=${stage.started}, completed=${stage.completed}, failed=${stage.failed}, active=${stage.active}, avgMs=${stage.averageDurationMs}, lastMs=${stage.lastDurationMs}, detail=${stage.currentDetail}, error=${stage.lastError}")
+            }
+            appendLine()
+            appendLine("RECENT EVENTS")
+            eventList.forEach { appendLine("${it.category}: ${it.detail}${if (it.error.isNotBlank()) " | ERROR: ${it.error}" else ""}") }
         }
     }
 
     private fun publish() {
         _snapshot.value = DeveloperSnapshot(
             stages = stageMap.values.toList(),
+            events = eventList.toList(),
             publishers = publisherMap.toMap(),
             articlesAdded = articlesAdded,
             gemmaProcessed = gemmaProcessed,
@@ -168,7 +217,10 @@ class DeveloperMonitor {
             invalidFeedEntries = invalidFeedEntries,
             publisherImagesFound = publisherImagesFound,
             pendingAi = pendingAi,
-            pendingImages = pendingImages
+            pendingImages = pendingImages,
+            discoverCandidates = discoverCandidates,
+            discoverImageVerified = discoverImageVerified,
+            discoverVisible = discoverVisible
         )
     }
 }
