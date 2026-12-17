@@ -1,9 +1,6 @@
 package com.granvia536.oddly
 
 import android.os.Bundle
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -35,18 +32,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
@@ -98,15 +91,12 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val downloadState by viewModel.modelDownloadState.collectAsStateWithLifecycle()
     val engineStatus by viewModel.aiEngineStatus.collectAsStateWithLifecycle()
     val analysisProgress by viewModel.analysisProgress.collectAsStateWithLifecycle()
-    val developerSnapshot by viewModel.developerSnapshot.collectAsStateWithLifecycle()
     val isSyncingFeeds by viewModel.isSyncingFeeds.collectAsStateWithLifecycle()
     val selfTestResult by viewModel.selfTestResult.collectAsStateWithLifecycle()
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(OddlyTab.DISCOVER) }
     var developerOpen by rememberSaveable { mutableStateOf(false) }
-    var developerClock by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val context = LocalContext.current
     val tabStateHolder = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -125,13 +115,6 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     ) { uri ->
         if (uri != null) {
             viewModel.loadTasteBackup(uri)
-        }
-    }
-
-    LaunchedEffect(developerOpen) {
-        while (developerOpen) {
-            delay(1000)
-            developerClock = System.currentTimeMillis()
         }
     }
 
@@ -270,73 +253,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
             fontWeight = FontWeight.Bold
         )
         if (developerOpen) {
-            Column(
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 78.dp, start = 10.dp, end = 10.dp, bottom = 90.dp)
-                    .fillMaxWidth().heightIn(max = 620.dp)
-                    .background(Color(0xF20B0D10)).verticalScroll(rememberScrollState()).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text("ODDLY — PIPELINE DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("Live RSS → article extraction → Gemma → image → Discover diagnostics. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 10.sp)
-                Text("FEED / ARTICLE COUNTS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("RSS items: ${developerSnapshot.feedItemsReceived} · new articles: ${developerSnapshot.articlesAdded} · duplicates: ${developerSnapshot.duplicateArticlesSkipped} · invalid entries: ${developerSnapshot.invalidFeedEntries}", color = Color.White, fontSize = 11.sp)
-                Text("Publisher RSS images: ${developerSnapshot.publisherImagesFound} · images downloaded: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 11.sp)
-                Text("Pending AI: ${developerSnapshot.pendingAi} · pending images: ${developerSnapshot.pendingImages}", color = Color.White, fontSize = 11.sp)
-                Text("Discover candidates: ${developerSnapshot.discoverCandidates} · image verified: ${developerSnapshot.discoverImageVerified} · visible after filters: ${developerSnapshot.discoverVisible}", color = Color.White, fontSize = 11.sp)
-                Text("PUBLISHER FEED STATUS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.publishers.forEach { (publisher, status) ->
-                    Text("$publisher: $status", color = if (status.startsWith("FAILED")) Color(0xFFFFB36B) else Color.LightGray, fontSize = 10.sp)
-                }
-                Text("MODEL / ENGINE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text(engineStatus.toString(), color = Color.White, fontSize = 11.sp)
-                Text("MODEL DOWNLOAD", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text(downloadState.toString(), color = Color.White, fontSize = 11.sp)
-                Text("GEMMA STATUS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("Gemma keyword extractions completed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
-                Text("ALL PROCESSING STAGES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.stages.forEach { stage ->
-                    val activeFor = if (stage.active > 0 && stage.activeSinceMs > 0) developerClock - stage.activeSinceMs else 0L
-                    val stalled = activeFor >= 30000
-                    Text(
-                        text = "${stage.name}: ${stage.completed} done · ${stage.failed} failed · ${stage.active} active",
-                        color = if (stalled) Color(0xFFFFB36B) else Color.White,
-                        fontSize = 11.sp
-                    )
-                    Text(
-                        text = "Avg ${stage.averageDurationMs}ms · last ${stage.lastDurationMs}ms" +
-                            (if (activeFor > 0) " · running ${activeFor / 1000}s" else "") +
-                            (if (stage.currentDetail.isNotBlank()) " · ${stage.currentDetail.take(120)}" else "") +
-                            (if (stage.lastError.isNotBlank()) " · Error: ${stage.lastError}" else ""),
-                        color = Color.LightGray,
-                        fontSize = 10.sp
-                    )
-                }
-                Text("RECENT PIPELINE EVENTS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                if (developerSnapshot.events.isEmpty()) {
-                    Text("No pipeline events recorded yet.", color = Color.LightGray, fontSize = 10.sp)
-                } else {
-                    developerSnapshot.events.forEach { event ->
-                        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(event.timeMs))
-                        Text("$time · ${event.category}: ${event.detail}", color = Color.White, fontSize = 10.sp)
-                        if (event.error.isNotBlank()) Text("ERROR: ${event.error}", color = Color(0xFFFFB36B), fontSize = 10.sp)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Text("SAVE GEMMA TRACE", modifier = Modifier.clickable {
-                        viewModel.saveGemmaTraceToDownloads()
-                    }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("COPY REPORT", modifier = Modifier.clickable {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Oddly developer report", viewModel.developerReport()))
-                    }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("RESET COUNTERS", modifier = Modifier.clickable {
-                        viewModel.resetDeveloperMonitor()
-                    }, color = Color(0xFFFFC58A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Text("CLOSE", modifier = Modifier.clickable { developerOpen = false }, color = Color.White, fontSize = 11.sp)
-                }
-                Text("COPY REPORT includes publisher statuses, queue counts, Discover gating counts, stage timings/errors and the latest 40 pipeline events. SAVE GEMMA TRACE remains a separate Gemma-only log.", color = Color.LightGray, fontSize = 9.sp)
-                Text("An operation running for 30 seconds or more is highlighted. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 9.sp)
-            }
+            KeywordLearningDebugPanel(history = swipeHistory, weights = preferenceWeights, incoming = deck)
         }
         }
     }
