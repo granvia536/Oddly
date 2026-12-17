@@ -64,27 +64,55 @@ internal fun splitArticleTextIntoChunks(
  * Any non-empty set of valid keywords is accepted; only an empty result fails.
  * No JSON, summaries, editorial classifications or quality judgements.
  */
-internal fun parseGemmaKeywords(raw: String): List<String> {
+internal fun parseGemmaKeywords(raw: String, sourceText: String): List<String> {
     val cleaned = raw.trim()
     val entries = if (cleaned.contains('\n')) {
         cleaned.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList()
     } else {
         cleaned.split(Regex("[,;|]")).map { it.trim() }.filter { it.isNotBlank() }
     }
-    val keywords = entries.map {
-        it.replace(Regex("^\\s*(?:[-*•]+|\\d+[.)])\\s*"), "")
-            .trim().trim('"', '\'', '.', ',', ';', ':').replace(Regex("\\s+"), " ")
+
+    fun normalise(value: String): List<String> {
+        val decomposed = Normalizer.normalize(value.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        return decomposed.replace(Regex("\\p{Mn}+"), "")
+            .split(Regex("[^\\p{L}]+"))
+            .filter { it.isNotBlank() }
+    }
+
+    val stopWords = setOf(
+        "a", "an", "and", "are", "as", "at", "by", "de", "del", "desde", "during",
+        "el", "en", "es", "for", "from", "has", "have", "in", "into", "la", "las",
+        "le", "les", "los", "of", "on", "or", "para", "por", "que", "se", "su",
+        "the", "this", "to", "un", "una", "uno", "unos", "unas", "with", "y",
+        "noticias", "news", "article", "articulo", "actualidad", "tema", "general",
+        "technology", "tecnologia", "business", "negocios", "society", "sociedad",
+        "lifestyle", "hardware", "innovation", "innovacion"
+    )
+    val sourceWords = normalise(sourceText).toSet()
+
+    val keywords = entries.map { entry ->
+        entry.replace(Regex("^\\s*(?:[-*•]+|\\d+[.)])\\s*"), "")
+            .trim().trim('"', '\'', '.', ',', ';', ':')
+            .replace(Regex("\\s+"), " ")
+            // A bare number is never a subject; remove a leading list/count number too.
+            .replace(Regex("^\\d+(?:[.,]\\d+)?\\s+"), "")
     }.filter { candidate ->
-        val wordCount = candidate.split(' ').count { it.isNotBlank() }
+        val words = normalise(candidate)
+        val meaningfulWords = words.filter { it !in stopWords && it.any(Char::isLetter) }
+        val wordCount = words.size
+        val hasSourceEvidence = meaningfulWords.any { it in sourceWords }
         candidate.isNotBlank() &&
             candidate.length <= 60 &&
             wordCount in 1..5 &&
+            meaningfulWords.isNotEmpty() &&
+            hasSourceEvidence &&
             !candidate.endsWith("?") &&
             !candidate.endsWith("!")
     }
+
     val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }.take(4)
     require(distinct.isNotEmpty()) {
-        "Gemma returned no valid keywords. Raw response: ${raw.take(240)}"
+        "Gemma returned no relevant, source-grounded keywords. Raw response: ${raw.take(240)}"
     }
     return distinct
 }
@@ -314,7 +342,7 @@ class FullArticleGemmaProcessor(
                 )
 
                 val keywords = try {
-                    parseGemmaKeywords(rawResponse)
+                    parseGemmaKeywords(rawResponse, "${article.title}\\n$inputText")
                 } catch (error: Exception) {
                     val message = error.message ?: "Gemma returned no valid keywords."
                     traceLogger.record(
