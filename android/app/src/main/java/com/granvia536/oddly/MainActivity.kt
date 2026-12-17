@@ -218,6 +218,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     isRunningSelfTest = isRunningSelfTest,
                     onSetThemeMode = viewModel::setThemeMode,
                     onSetDarkArticleReader = viewModel::setDarkArticleReader,
+                    onSetMaxArticleViewsBeforeHide = viewModel::setMaxArticleViewsBeforeHide,
                     onSetLanguageFilter = viewModel::setLanguageFilter,
                     onSetRefreshInterval = viewModel::setRefreshIntervalHours,
                     onSetBackendPref = viewModel::setBackendPreference,

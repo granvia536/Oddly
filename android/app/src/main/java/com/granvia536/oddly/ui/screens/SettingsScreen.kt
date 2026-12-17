@@ -33,6 +33,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +67,7 @@ fun SettingsScreen(
     isRunningSelfTest: Boolean,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDarkArticleReader: (Boolean) -> Unit,
+    onSetMaxArticleViewsBeforeHide: (Int) -> Unit,
     onSetLanguageFilter: (LanguageFilter) -> Unit,
     onSetRefreshInterval: (Long) -> Unit,
     onSetBackendPref: (AiBackendPreference) -> Unit,
@@ -97,6 +100,30 @@ fun SettingsScreen(
                     text = "Local curation, content filters & privacy controls",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            var maxViewsDraft by remember(settings.maxArticleViewsBeforeHide) {
+                mutableStateOf(settings.maxArticleViewsBeforeHide.toString())
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Discover", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = maxViewsDraft,
+                    onValueChange = { value ->
+                        val digitsOnly = value.filter { it.isDigit() }.take(3)
+                        maxViewsDraft = digitsOnly
+                        digitsOnly.toIntOrNull()?.let { onSetMaxArticleViewsBeforeHide(it.coerceIn(1, 100)) }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Views before hiding") },
+                    supportingText = {
+                        Text("Hide an unread article after this many appearances in Discover (1–100). Reading an article hides it immediately unless it is liked or bookmarked.")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
         }

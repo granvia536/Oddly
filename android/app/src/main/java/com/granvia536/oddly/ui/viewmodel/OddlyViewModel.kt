@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -111,7 +112,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     // A database URI is not proof that its image still exists. Validate every
     // candidate on IO before it can enter Discover; clear stale/corrupt references
     // so the normal image pipeline can retry them.
-    private val verifiedDiscoverCandidates = articleDao.observeDiscoverCandidates(12000)
+    private val verifiedDiscoverCandidates = settings
+        .flatMapLatest { currentSettings ->
+            articleDao.observeDiscoverCandidates(12000, currentSettings.maxArticleViewsBeforeHide)
+        }
         .mapLatest { candidates ->
             withContext(Dispatchers.IO) {
                 val verified = candidates.filter { article ->
@@ -456,6 +460,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setLanguageFilter(lang: LanguageFilter) {
         container.preferences.update { it.copy(languageFilter = lang) }
+    }
+
+    fun setMaxArticleViewsBeforeHide(views: Int) {
+        container.preferences.update { it.copy(maxArticleViewsBeforeHide = views.coerceIn(1, 100)) }
     }
 
     fun setRefreshIntervalHours(hours: Long) {
