@@ -82,4 +82,23 @@ class ArticleReaderRepositoryTest {
 
         assertTrue(error is PublisherArticleRestrictedException)
     }
+
+    @Test
+    fun rejectsShortPublisherPreviewAsRestrictedContent() {
+        val repository = ArticleReaderRepository(OkHttpClient())
+        val html = """
+            <html>
+              <body>
+                <article>
+                  <p>This is only a short preview of the publisher's article and not the full story.</p>
+                  <p>The remaining paragraphs are hidden behind the publisher's subscription screen.</p>
+                </article>
+              </body>
+            </html>
+        """.trimIndent()
+
+        val error = runCatching { repository.extractReadableText(html) }.exceptionOrNull()
+
+        assertTrue(error is PublisherArticleRestrictedException)
+    }
 }
