@@ -74,9 +74,7 @@ internal fun parseGemmaKeywords(raw: String): List<String> {
         it.replace(Regex("^\\s*(?:[-*•]+|\\d+[.)])\\s*"), "")
             .trim().trim('"', '\'', '.', ',', ';', ':').replace(Regex("\\s+"), " ")
     }.filter { it.isNotBlank() }
-    val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }
-        .filter { it.length <= 48 && it.split(' ').size <= 4 }
-        .take(4)
+    val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }.take(4)
     require(distinct.isNotEmpty()) {
         "Gemma returned no valid keywords. Raw response: ${raw.take(240)}"
     }
