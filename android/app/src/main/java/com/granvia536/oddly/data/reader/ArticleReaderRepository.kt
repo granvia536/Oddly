@@ -138,8 +138,8 @@ class ArticleReaderRepository(
 
         val result = paragraphs.joinToString("\n\n").trim()
         if (result.length < 400 || paragraphs.size < 2) {
-            throw IllegalStateException(
-                "The publisher does not make the full article text available to Oddly."
+            throw PublisherArticleRestrictedException(
+                "The publisher does not provide the full article text to Oddly."
             )
         }
         return result
