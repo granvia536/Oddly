@@ -307,9 +307,9 @@ private fun KeywordLearningDebugPanel(
                     )
                     val weight = weightByKey[key]
                     Text(
-                        "\$keyword  \${if (liked) "+0.55" else "−0.55"} → weight " +
+                        "$keyword  ${if (liked) "+0.55" else "−0.55"} → weight " +
                             (weight?.weight?.let { String.format(java.util.Locale.US, "%.2f", it) } ?: "0.00") +
-                            "  (liked \${weight?.positiveCount ?: 0} · disliked \${weight?.negativeCount ?: 0})",
+                            "  (liked ${weight?.positiveCount ?: 0} · disliked ${weight?.negativeCount ?: 0})",
                         color = Color.White,
                         fontSize = 10.sp
                     )
@@ -339,7 +339,7 @@ private fun KeywordLearningDebugPanel(
                 }
                 val keywordContribution = matching.sumOf { it.second.toDouble() }.toFloat()
                 Text(
-                    "\${index + 1}. \${article.title}",
+                    "${index + 1}. ${article.title}",
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
@@ -347,13 +347,13 @@ private fun KeywordLearningDebugPanel(
                 Text("Keywords: " + article.keywords.joinToString(", ").ifBlank { "none" }, color = Color.LightGray, fontSize = 10.sp)
                 Text(
                     "Learned matches: " + (if (matching.isEmpty()) "none" else matching.joinToString(" · ") {
-                        "\${it.first} \${String.format(java.util.Locale.US, "%+.2f", it.second)}"
+                        "${it.first} ${String.format(java.util.Locale.US, "%+.2f", it.second)}"
                     }),
                     color = Color(0xFFB8D7E8),
                     fontSize = 10.sp
                 )
                 Text(
-                    "Keyword contribution: \${String.format(java.util.Locale.US, "%+.2f", keywordContribution)} · total ranking score: \${String.format(java.util.Locale.US, "%.3f", ranked.score)}",
+                    "Keyword contribution: ${String.format(java.util.Locale.US, "%+.2f", keywordContribution)} · total ranking score: ${String.format(java.util.Locale.US, "%.3f", ranked.score)}",
                     color = Color.White,
                     fontSize = 10.sp
                 )
