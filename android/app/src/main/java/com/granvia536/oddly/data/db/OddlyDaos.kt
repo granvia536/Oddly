@@ -22,6 +22,9 @@ interface ArticleDao {
     @Query("SELECT canonicalUrl FROM articles")
     suspend fun getAllCanonicalUrls(): List<String>
 
+    @Query("SELECT COUNT(*) FROM articles WHERE publisherId = :sourceId")
+    suspend fun countArticlesForSource(sourceId: String): Int
+
     @Query("SELECT normalizedTitle FROM articles WHERE fetchedAtEpochMs >= :sinceEpochMs")
     suspend fun getRecentNormalizedTitles(sinceEpochMs: Long): List<String>
 
