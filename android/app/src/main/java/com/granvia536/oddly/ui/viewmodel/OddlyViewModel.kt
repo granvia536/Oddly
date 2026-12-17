@@ -180,7 +180,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                 if (queue.isEmpty()) iterator.remove()
             }
         }
-        container.developerMonitor.updateDiscoverCounts(candidates.size, candidates.size, mixed.size)
+        container.developerMonitor.updateDiscoverVisible(mixed.size)
         mixed
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
