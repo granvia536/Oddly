@@ -154,6 +154,13 @@ class DeveloperMonitor {
         }
     }
 
+    fun updateDiscoverVisible(visible: Int) {
+        synchronized(lock) {
+            discoverVisible = visible.coerceAtLeast(0)
+            publish()
+        }
+    }
+
     fun reset() {
         synchronized(lock) {
             stageMap.clear()
