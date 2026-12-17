@@ -108,6 +108,7 @@ class ArticleReaderRepository(
         val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
             .map { it.normalizedText() }
             .filter { it.length >= 28 }
+            .filterNot(::isBoilerplateParagraph)
             .distinct()
 
         val result = paragraphs.joinToString("\n\n").trim()
@@ -117,6 +118,34 @@ class ArticleReaderRepository(
             )
         }
         return result
+    }
+
+    private fun isBoilerplateParagraph(text: String): Boolean {
+        val value = text.lowercase().replace(Regex("\\s+"), " ").trim()
+        val boilerplateStarts = listOf(
+            "advertisement",
+            "sponsored content",
+            "read more",
+            "related articles",
+            "related stories",
+            "you may also like",
+            "recommended for you",
+            "subscribe to",
+            "subscribe now",
+            "sign in to",
+            "log in to",
+            "follow us",
+            "share this article",
+            "share this story",
+            "download our app",
+            "accept all cookies",
+            "manage cookies",
+            "privacy policy",
+            "terms of service",
+            "all rights reserved",
+            "newsletter:"
+        )
+        return boilerplateStarts.any { value == it || value.startsWith("$it ") || value.startsWith("$it:") }
     }
 
     private fun Element.normalizedText(): String =
