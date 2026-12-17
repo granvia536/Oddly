@@ -46,6 +46,7 @@ class FullArticleTextChunkerTest {
         assertEquals(1, chunks.size)
         assertEquals(article.trim(), chunks.single())
     }
+
     @Test
     fun acceptsOneTwoThreeOrFourPlainTextKeywords() {
         assertEquals(listOf("coral reefs"), parseGemmaKeywords("coral reefs"))
@@ -79,8 +80,8 @@ class FullArticleTextChunkerTest {
         assertEquals(
             listOf("Royal Institution Christmas Lectures", "Professor Jim Al Khalili"),
             parseGemmaKeywords(
-                "Royal Institution Christmas Lectures\\n" +
-                    "Time speeds up as we age\\n" +
+                "Royal Institution Christmas Lectures\n" +
+                    "Time speeds up as we age\n" +
                     "Professor Jim Al Khalili"
             )
         )
@@ -108,5 +109,4 @@ class FullArticleTextChunkerTest {
         assertEquals(article.trim(), chunks.joinToString(" "))
         assertTrue(chunks.all { it.length <= 150 })
     }
-
 }
