@@ -59,7 +59,8 @@ internal fun splitArticleTextIntoChunks(
 }
 
 /**
- * Extract exactly four plain-text keywords from one article section.
+ * Extract up to four plain-text keywords from one article section.
+ * Any non-empty set of valid keywords is accepted; only an empty result fails.
  * No JSON, summaries, editorial classifications or quality judgements.
  */
 internal fun parseGemmaKeywords(raw: String): List<String> {
@@ -74,11 +75,10 @@ internal fun parseGemmaKeywords(raw: String): List<String> {
             .trim().trim('"', '\'', '.', ',', ';', ':').replace(Regex("\\s+"), " ")
     }.filter { it.isNotBlank() }
     val distinct = keywords.distinctBy { it.lowercase(Locale.ROOT) }
-    require(distinct.size == 4) {
-        "Expected exactly 4 distinct keywords, received ${distinct.size}. Raw response: ${raw.take(240)}"
-    }
-    require(distinct.all { it.length <= 48 && it.split(' ').size <= 4 }) {
-        "Each keyword must be at most 4 words and 48 characters."
+        .filter { it.length <= 48 && it.split(' ').size <= 4 }
+        .take(4)
+    require(distinct.isNotEmpty()) {
+        "Gemma returned no valid keywords. Raw response: ${raw.take(240)}"
     }
     return distinct
 }
@@ -229,7 +229,7 @@ class FullArticleGemmaProcessor(
                     "Title: ${article.title}\nArticle characters: ${fullText.length}\nChunk count: 1\nChunk size: ${inputText.length}\nMaximum chunks: 1\nCoverage: ${if (partialInput) "first 1800 characters only" else "entire extracted article"}\nJSON mode: OFF\nCategorisation: OFF"
                 )
 
-                val systemInstruction = "Extract exactly four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON."
+                val systemInstruction = "Extract up to four useful, specific keywords or short keyword phrases identifying the actual subjects of this article. Prefer concrete topics, people, places, species, technologies, events or ideas. Avoid generic words such as news, article, interesting, story or report. Return one keyword per line. Do not number them. Do not add explanations, headings, punctuation, categories, opinions, tone, humour, quality judgements or JSON."
 
                 traceLogger.record(
                     "KEYWORD REQUEST",
@@ -249,7 +249,7 @@ class FullArticleGemmaProcessor(
                                     "This is the complete extracted article."
                                 }
                             )
-                            appendLine("Extract exactly four keywords from the text below. Return one per line, without numbering or explanations.")
+                            appendLine("Extract up to four keywords from the text below. Return one per line, without numbering or explanations. If only one, two or three useful keywords are available, return those rather than inventing more.")
                             appendLine()
                             appendLine(inputText)
                         },
@@ -282,7 +282,7 @@ class FullArticleGemmaProcessor(
                 val keywords = try {
                     parseGemmaKeywords(rawResponse)
                 } catch (error: Exception) {
-                    val message = error.message ?: "Gemma did not return exactly four valid keywords."
+                    val message = error.message ?: "Gemma returned no valid keywords."
                     traceLogger.record(
                         "KEYWORD PARSE FAILURE",
                         "Title: ${article.title}\nReason: $message\nRaw response:\n$rawResponse"
@@ -331,7 +331,7 @@ class FullArticleGemmaProcessor(
                     "Gemma keyword generation",
                     true,
                     System.currentTimeMillis() - analysisStarted,
-                    "Input: ${inputText.length} chars | Raw: ${rawResponse.take(180)} | Parsed 4: ${keywords.joinToString(", ")}"
+                    "Input: ${inputText.length} chars | Raw: ${rawResponse.take(180)} | Parsed ${keywords.size}: ${keywords.joinToString(", ")}"
                 )
                 processed++
             } catch (cancelled: CancellationException) {
