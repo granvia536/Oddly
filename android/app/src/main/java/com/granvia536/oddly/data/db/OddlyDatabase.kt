@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PreferenceWeightEntity::class,
         FeedSourceEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class OddlyDatabase : RoomDatabase() {
@@ -54,6 +54,13 @@ abstract class OddlyDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN feedViewCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE articles ADD COLUMN readAtEpochMs INTEGER")
+            }
+        }
+
         private const val DB_NAME = "oddly_local.db"
 
         fun build(context: Context): OddlyDatabase =
@@ -62,7 +69,7 @@ abstract class OddlyDatabase : RoomDatabase() {
                 OddlyDatabase::class.java,
                 DB_NAME
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }
