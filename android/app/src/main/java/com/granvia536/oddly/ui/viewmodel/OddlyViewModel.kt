@@ -236,6 +236,18 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         _snackbarMessages.tryEmit("Full-article Gemma assessment queued.")
     }
 
+    fun recordArticleSeen(articleId: String) {
+        viewModelScope.launch {
+            articleDao.incrementFeedViewCount(articleId)
+        }
+    }
+
+    fun markArticleRead(articleId: String) {
+        viewModelScope.launch {
+            articleDao.markArticleRead(articleId, System.currentTimeMillis())
+        }
+    }
+
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
         viewModelScope.launch {
             container.preferenceEngine.recordSwipe(article, liked)
@@ -326,8 +338,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun replaySeenArticles() {
         viewModelScope.launch {
-            articleDao.resetSwipeStatesKeepSaved()
-            _snackbarMessages.tryEmit("Previously swiped stories returned to deck")
+            articleDao.resetDiscoverExposure()
+            _snackbarMessages.tryEmit("Previously seen stories returned to Discover")
         }
     }
 
