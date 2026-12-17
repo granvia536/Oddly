@@ -184,8 +184,6 @@ fun SwipeDeck(
             "reddit" !in identity
         }
     }
-    val publisherCount = eligibleDeck.map { it.article.publisherName.trim().lowercase() }
-        .filter { it.isNotBlank() }.distinct().size
     val articleIdsInFeedOrder = rememberSaveable(
         saver = listSaver(
             save = { state -> state.toList() },
@@ -234,9 +232,10 @@ fun SwipeDeck(
                 }
             }
     }
-    val fullVisibleDeck = if (
-        publisherCount >= 2 || orderedDeck.any { it.article.isGemmaRawOutputDiagnostic }
-    ) orderedDeck else emptyList()
+    // A single publisher can legitimately be the only source with ready,
+    // image-verified stories. Never hide an otherwise valid deck just because
+    // fewer than two publishers currently have articles available.
+    val fullVisibleDeck = orderedDeck
     val searchTerms = titleSearch.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     val visibleDeck = if (searchTerms.isEmpty()) fullVisibleDeck else fullVisibleDeck.filter { item ->
         val title = item.article.title.lowercase()
