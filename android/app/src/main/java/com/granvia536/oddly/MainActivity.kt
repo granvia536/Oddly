@@ -276,22 +276,25 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     .background(Color(0xF20B0D10)).verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text("ODDLY — AI DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("Live on-device AI status · counters reset when the app process restarts", color = Color.LightGray, fontSize = 10.sp)
+                Text("ODDLY — PIPELINE DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Live RSS → article extraction → Gemma → image → Discover diagnostics. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 10.sp)
+                Text("FEED / ARTICLE COUNTS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("RSS items: ${developerSnapshot.feedItemsReceived} · new articles: ${developerSnapshot.articlesAdded} · duplicates: ${developerSnapshot.duplicateArticlesSkipped} · invalid entries: ${developerSnapshot.invalidFeedEntries}", color = Color.White, fontSize = 11.sp)
+                Text("Publisher RSS images: ${developerSnapshot.publisherImagesFound} · images downloaded: ${developerSnapshot.imagesDownloaded}", color = Color.White, fontSize = 11.sp)
+                Text("Pending AI: ${developerSnapshot.pendingAi} · pending images: ${developerSnapshot.pendingImages}", color = Color.White, fontSize = 11.sp)
+                Text("Discover candidates: ${developerSnapshot.discoverCandidates} · image verified: ${developerSnapshot.discoverImageVerified} · visible after filters: ${developerSnapshot.discoverVisible}", color = Color.White, fontSize = 11.sp)
+                Text("PUBLISHER FEED STATUS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                developerSnapshot.publishers.forEach { (publisher, status) ->
+                    Text("$publisher: $status", color = if (status.startsWith("FAILED")) Color(0xFFFFB36B) else Color.LightGray, fontSize = 10.sp)
+                }
                 Text("MODEL / ENGINE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text(engineStatus.toString(), color = Color.White, fontSize = 11.sp)
                 Text("MODEL DOWNLOAD", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text(downloadState.toString(), color = Color.White, fontSize = 11.sp)
-                Text("AI QUEUE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("Waiting for assessment: ${developerSnapshot.pendingAi}", color = Color.White, fontSize = 12.sp)
-                Text("Gemma assessments completed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
-                Text("AI PROCESSING STAGES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.stages.filter { stage ->
-                    val stageName = stage.name.lowercase()
-                    stageName.contains("ai") || stageName.contains("gemma") ||
-                        stageName.contains("article") || stageName.contains("curat") ||
-                        stageName.contains("extract") || stageName.contains("model")
-                }.forEach { stage ->
+                Text("GEMMA STATUS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Gemma keyword extractions completed: ${developerSnapshot.gemmaProcessed}", color = Color.White, fontSize = 12.sp)
+                Text("ALL PROCESSING STAGES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                developerSnapshot.stages.forEach { stage ->
                     val activeFor = if (stage.active > 0 && stage.activeSinceMs > 0) developerClock - stage.activeSinceMs else 0L
                     val stalled = activeFor >= 30000
                     Text(
@@ -308,6 +311,16 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                         fontSize = 10.sp
                     )
                 }
+                Text("RECENT PIPELINE EVENTS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                if (developerSnapshot.events.isEmpty()) {
+                    Text("No pipeline events recorded yet.", color = Color.LightGray, fontSize = 10.sp)
+                } else {
+                    developerSnapshot.events.forEach { event ->
+                        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(event.timeMs))
+                        Text("$time · ${event.category}: ${event.detail}", color = Color.White, fontSize = 10.sp)
+                        if (event.error.isNotBlank()) Text("ERROR: ${event.error}", color = Color(0xFFFFB36B), fontSize = 10.sp)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Text("SAVE GEMMA TRACE", modifier = Modifier.clickable {
                         viewModel.saveGemmaTraceToDownloads()
@@ -321,7 +334,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     }, color = Color(0xFFFFC58A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("CLOSE", modifier = Modifier.clickable { developerOpen = false }, color = Color.White, fontSize = 11.sp)
                 }
-                Text("SAVE GEMMA TRACE writes the complete request prompts, article text, schemas, raw Gemma responses, fallback responses, timings and errors to a text file in Downloads. The trace is retained across app restarts and is not cleared by RESET COUNTERS.", color = Color.LightGray, fontSize = 9.sp)
+                Text("COPY REPORT includes publisher statuses, queue counts, Discover gating counts, stage timings/errors and the latest 40 pipeline events. SAVE GEMMA TRACE remains a separate Gemma-only log.", color = Color.LightGray, fontSize = 9.sp)
                 Text("An operation running for 30 seconds or more is highlighted. Counters reset when the app process restarts.", color = Color.LightGray, fontSize = 9.sp)
             }
         }
