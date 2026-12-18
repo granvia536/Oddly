@@ -3,6 +3,7 @@ package com.granvia536.oddly.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +29,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,11 +56,13 @@ fun ArticleReaderScreen(
     onLoadArticleText: suspend (String) -> String,
     onArticleRead: (String) -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
+    onSwipe: (ArticleEntity, Boolean) -> Unit,
 ) {
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
     var loadError by remember(article.id) { mutableStateOf<String?>(null) }
     var isLoading by remember(article.id) { mutableStateOf(true) }
     var isSaved by remember(article.id) { mutableStateOf(article.isSaved) }
+    var horizontalDrag by remember(article.id) { mutableFloatStateOf(0f) }
 
     LaunchedEffect(article.id, article.isSaved) {
         isSaved = article.isSaved
@@ -96,6 +102,34 @@ fun ArticleReaderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    translationX = horizontalDrag
+                    rotationZ = if (size.width > 0f) (horizontalDrag / size.width) * 5f else 0f
+                }
+                .pointerInput(article.id, article.swipeState) {
+                    if (article.swipeState != ArticleEntity.SWIPE_LIKED) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                val voteThreshold = size.width * 0.28f
+                                val vote = when {
+                                    horizontalDrag > voteThreshold -> true
+                                    horizontalDrag < -voteThreshold -> false
+                                    else -> null
+                                }
+                                horizontalDrag = 0f
+                                if (vote != null) {
+                                    onSwipe(article, vote)
+                                    onDismiss()
+                                }
+                            },
+                            onDragCancel = { horizontalDrag = 0f },
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                horizontalDrag += amount
+                            }
+                        )
+                    }
+                }
                 .background(pageBrush)
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .verticalScroll(rememberScrollState())
