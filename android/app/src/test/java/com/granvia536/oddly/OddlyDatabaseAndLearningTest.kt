@@ -185,6 +185,79 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
+    fun negativeKeywordWeightsDoNotDecayAndManualAdjustmentIsRequired() = runTest {
+        val oldTimestamp = 1_700_000_000_000L
+        val now = oldTimestamp + 90L * 86_400_000L
+        val article = sampleArticle("fixed-negative", "Blocked topic story", "Science", "Serious", "None")
+            .copy(keywordsCsv = "blocked topic")
+        db.articleDao().insertIgnore(listOf(article))
+        val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, "blocked topic")
+        db.preferenceWeightDao().upsertAll(listOf(
+            PreferenceWeightEntity(
+                key = key,
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "blocked topic",
+                weight = -2.0f,
+                positiveCount = 0,
+                negativeCount = 1,
+                lastUpdatedEpochMs = oldTimestamp
+            )
+        ))
+
+        val ranked = engine.rankCandidates(
+            listOf(article),
+            db.preferenceWeightDao().getAll(),
+            "all",
+            0.18f,
+            now
+        )
+        assertEquals(-2.0f, ranked.single().score - 0.10f, 0.02f)
+
+        engine.adjustKeywordWeight("blocked topic", increase = true, nowMs = now)
+        val manuallyChanged = db.preferenceWeightDao().getAll().single()
+        assertEquals(-1.45f, manuallyChanged.weight, 0.0001f)
+    }
+
+    @Test
+    fun articlesWithCombinedKeywordScoreAtOrBelowMinusThreeAreHidden() = runTest {
+        val now = 1_765_410_000_000L
+        val hidden = sampleArticle("hidden-minus-three", "Blocked story", "Science", "Serious", "None")
+            .copy(keywordsCsv = "blocked")
+        val visible = sampleArticle("visible-above-minus-three", "Less negative story", "Science", "Serious", "None")
+            .copy(keywordsCsv = "discouraged")
+        db.preferenceWeightDao().upsertAll(listOf(
+            PreferenceWeightEntity(
+                key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, "blocked"),
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "blocked",
+                weight = -3.0f,
+                positiveCount = 0,
+                negativeCount = 1,
+                lastUpdatedEpochMs = now
+            ),
+            PreferenceWeightEntity(
+                key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, "discouraged"),
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "discouraged",
+                weight = -2.45f,
+                positiveCount = 0,
+                negativeCount = 1,
+                lastUpdatedEpochMs = now
+            )
+        ))
+
+        val ranked = engine.rankCandidates(
+            listOf(hidden, visible),
+            db.preferenceWeightDao().getAll(),
+            "all",
+            0.18f,
+            now
+        )
+
+        assertEquals(listOf("visible-above-minus-three"), ranked.map { it.article.id })
+    }
+
+    @Test
     fun oneNegativeSwipeDoesNotPermanentlyBanKeyword() = runTest {
         val dislikedScience = sampleArticle("d1", "Dry chemistry paper", "Science", "Serious", "None")
             .copy(keywordsCsv = "chemistry,chemical reactions,lab research,molecules")

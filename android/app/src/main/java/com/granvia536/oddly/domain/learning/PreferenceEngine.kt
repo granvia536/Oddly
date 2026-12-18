@@ -104,10 +104,7 @@ class PreferenceEngine(
         if (label.isBlank()) return@withContext
         val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, label)
         val existing = preferenceWeightDao.getByKeys(listOf(key)).firstOrNull()
-        val decayedOld = if (existing != null) {
-            val ageDays = ((nowMs - existing.lastUpdatedEpochMs).coerceAtLeast(0L)) / DAY_MS.toDouble()
-            (existing.weight * exp(-ageDays / RECENCY_HALF_LIFE_DAYS)).toFloat()
-        } else 0f
+        val decayedOld = existing?.let { effectiveWeight(it.weight, it.lastUpdatedEpochMs, nowMs) } ?: 0f
         val adjustment = if (increase) KEYWORD_MANUAL_ADJUSTMENT else -KEYWORD_MANUAL_ADJUSTMENT
         preferenceWeightDao.upsertAll(listOf(
             PreferenceWeightEntity(
@@ -155,10 +152,7 @@ class PreferenceEngine(
         val updates = uniqueKeywords.map { keyword ->
             val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, keyword)
             val existing = existingByKey[key]
-            val decayedOld = if (existing != null) {
-                val ageDays = ((nowMs - existing.lastUpdatedEpochMs).coerceAtLeast(0L)) / DAY_MS.toDouble()
-                (existing.weight * exp(-ageDays / RECENCY_HALF_LIFE_DAYS)).toFloat()
-            } else 0f
+            val decayedOld = existing?.let { effectiveWeight(it.weight, it.lastUpdatedEpochMs, nowMs) } ?: 0f
             val delta = if (liked) KEYWORD_LIKE_DELTA else KEYWORD_DISLIKE_DELTA
             val nextPositive = ((existing?.positiveCount ?: 0) + when {
                 !reverse && liked -> 1
@@ -200,17 +194,17 @@ class PreferenceEngine(
         fun keywordWeight(keyword: String): Float {
             val item = keywordWeights[PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, keyword)]
                 ?: return 0f
-            val ageDays = ((nowMs - item.lastUpdatedEpochMs).coerceAtLeast(0L)) / DAY_MS.toDouble()
-            return (item.weight * exp(-ageDays / RECENCY_HALF_LIFE_DAYS)).toFloat()
+            return effectiveWeight(item.weight, item.lastUpdatedEpochMs, nowMs)
         }
 
-        return filtered.map { article ->
+        return filtered.mapNotNull { article ->
             val keywords = article.keywords.distinctBy { normalizeKeyword(it) }
             val matching = keywords.mapNotNull { keyword ->
                 val weight = keywordWeight(keyword)
                 if (weight == 0f) null else keyword to weight
             }
             val keywordScore = matching.sumOf { it.second.toDouble() }.toFloat()
+            if (keywordScore <= MIN_VISIBLE_KEYWORD_SCORE) return@mapNotNull null
             val ageHours = ((nowMs - article.publishedAtEpochMs).coerceAtLeast(0L)) / HOUR_MS.toFloat()
             val freshnessScore = 0.08f * exp(-ageHours / 72f)
             val imageScore = if (article.imageUrl.isNullOrBlank()) 0f else 0.02f
@@ -228,6 +222,13 @@ class PreferenceEngine(
         }.sortedByDescending { it.score }
     }
 
+    private fun effectiveWeight(weight: Float, lastUpdatedEpochMs: Long, nowMs: Long): Float {
+        // Negative preferences are deliberate exclusions and never fade with time.
+        if (weight < 0f) return weight
+        val ageDays = ((nowMs - lastUpdatedEpochMs).coerceAtLeast(0L)) / DAY_MS.toDouble()
+        return (weight * exp(-ageDays / RECENCY_HALF_LIFE_DAYS)).toFloat()
+    }
+
     private fun normalizeKeyword(value: String): String =
         value.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
 
@@ -237,6 +238,7 @@ class PreferenceEngine(
         private const val KEYWORD_MANUAL_ADJUSTMENT = 0.55f
         private const val MIN_WEIGHT = -3.0f
         private const val MAX_WEIGHT = 5.0f
+        private const val MIN_VISIBLE_KEYWORD_SCORE = -3.0f
         private const val RECENCY_HALF_LIFE_DAYS = 30.0
         private const val HOUR_MS = 3_600_000L
         private const val DAY_MS = 86_400_000L
