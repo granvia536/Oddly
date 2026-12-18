@@ -2,6 +2,7 @@ package com.granvia536.oddly.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +17,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -47,7 +53,12 @@ fun ArticleReaderScreen(
     darkMode: Boolean,
     onDismiss: () -> Unit,
     onLoadArticleText: suspend (String) -> String,
-    onArticleRead: (String) -> Unit
+    onArticleRead: (String) -> Unit,
+    onToggleSave: (ArticleEntity) -> Unit,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
 ) {
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
     var loadError by remember(article.id) { mutableStateOf<String?>(null) }
@@ -74,6 +85,7 @@ fun ArticleReaderScreen(
     val titleColor = if (darkMode) Color.White else Color(0xFF171717)
     val bodyColor = if (darkMode) Color(0xFFE0E0E0) else Color(0xFF252525)
     val mutedColor = if (darkMode) Color(0xFFBDBDBD) else Color(0xFF555555)
+    val swipeThresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
 
     BackHandler(onBack = onDismiss)
 
@@ -89,6 +101,23 @@ fun ArticleReaderScreen(
                 .fillMaxSize()
                 .background(pageBrush)
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .pointerInput(article.id, canGoPrevious, canGoNext) {
+                    var horizontalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            when {
+                                horizontalDrag <= -swipeThresholdPx && canGoNext -> onNext()
+                                horizontalDrag >= swipeThresholdPx && canGoPrevious -> onPrevious()
+                            }
+                            horizontalDrag = 0f
+                        },
+                        onDragCancel = { horizontalDrag = 0f },
+                        onHorizontalDrag = { change, amount ->
+                            change.consume()
+                            horizontalDrag += amount
+                        }
+                    )
+                }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -107,6 +136,15 @@ fun ArticleReaderScreen(
                         contentDescription = "Back",
                         tint = Color.White,
                         modifier = Modifier.padding(8.dp).size(25.dp)
+                    )
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                IconButton(onClick = { onToggleSave(article) }) {
+                    Icon(
+                        imageVector = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
+                        tint = Color.White,
+                        modifier = Modifier.size(25.dp)
                     )
                 }
             }

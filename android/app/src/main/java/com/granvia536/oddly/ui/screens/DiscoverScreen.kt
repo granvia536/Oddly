@@ -74,6 +74,7 @@ fun DiscoverScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
+    var selectedDetailDeck by remember { mutableStateOf<List<RankedArticle>>(emptyList()) }
 
     val headerStatus = when {
         deck.isNotEmpty() -> "${deck.size} stories ready"
@@ -95,8 +96,9 @@ fun DiscoverScreen(
                     onUndo = onUndo,
                     onToggleSave = onToggleSave,
                     onArticleSeen = onArticleSeen,
-                    onOpenDetails = {
-                        selectedDetail = it
+                    onOpenDetails = { item, readerOrder ->
+                        selectedDetailDeck = readerOrder
+                        selectedDetail = item
                     },
                     headerStatus = headerStatus,
                     isSyncingFeeds = isSyncingFeeds,
@@ -193,13 +195,25 @@ fun DiscoverScreen(
     }
 
     selectedDetail?.let { current ->
+        val readerIndex = selectedDetailDeck.indexOfFirst { it.article.id == current.article.id }
         val freshRanked = deck.firstOrNull { it.article.id == current.article.id } ?: current
         ArticleReaderScreen(
             article = freshRanked.article,
             darkMode = settings.darkArticleReader,
             onDismiss = { selectedDetail = null },
             onLoadArticleText = onLoadArticleText,
-            onArticleRead = onArticleRead
+            onArticleRead = onArticleRead,
+            onToggleSave = onToggleSave,
+            canGoPrevious = readerIndex > 0,
+            canGoNext = readerIndex >= 0 && readerIndex < selectedDetailDeck.lastIndex,
+            onPrevious = {
+                if (readerIndex > 0) selectedDetail = selectedDetailDeck[readerIndex - 1]
+            },
+            onNext = {
+                if (readerIndex >= 0 && readerIndex < selectedDetailDeck.lastIndex) {
+                    selectedDetail = selectedDetailDeck[readerIndex + 1]
+                }
+            }
         )
     }
 }
