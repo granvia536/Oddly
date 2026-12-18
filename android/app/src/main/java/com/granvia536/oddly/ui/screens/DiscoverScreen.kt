@@ -200,7 +200,8 @@ fun DiscoverScreen(
             onDismiss = { selectedDetail = null },
             onLoadArticleText = onLoadArticleText,
             onArticleRead = onArticleRead,
-            onToggleSave = onToggleSave
+            onToggleSave = onToggleSave,
+            onSwipe = onSwipe
         )
     }
 }
