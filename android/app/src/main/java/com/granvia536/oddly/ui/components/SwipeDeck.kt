@@ -170,7 +170,7 @@ fun SwipeDeck(
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
     onArticleSeen: (String) -> Unit,
-    onOpenDetails: (RankedArticle, List<RankedArticle>) -> Unit,
+    onOpenDetails: (RankedArticle) -> Unit,
     headerStatus: String,
     isSyncingFeeds: Boolean,
     onSyncFeeds: () -> Unit,
@@ -428,7 +428,7 @@ fun SwipeDeck(
                                 onSyncFeeds()
                             }
                         },
-                        onOpen = { onOpenDetails(item, visibleDeck) },
+                        onOpen = { onOpenDetails(item) },
                         onToggleSave = onToggleSave
                     )
                 }
