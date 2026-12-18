@@ -196,19 +196,19 @@ fun SwipeDeck(
     var titleSearch by rememberSaveable { mutableStateOf("") }
     var isTitleSearchOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Keep the existing reel in place. Newly curated stories are appended after
-    // the current last story instead of jumping to the top when Room re-sorts.
+    // Preserve the order of stories already in the reel, but put every newly
+    // curated batch at the top and return Discover to the first new story.
     LaunchedEffect(eligibleDeck) {
         val availableIds = eligibleDeck.map { it.article.id }.toSet()
         articleIdsInFeedOrder.removeAll { it !in availableIds }
 
         val alreadyOrdered = articleIdsInFeedOrder.toSet()
         val additions = eligibleDeck.filter { it.article.id !in alreadyOrdered }
-        val previousPublisher = articleIdsInFeedOrder.lastOrNull()
-            ?.let { lastId -> eligibleDeck.firstOrNull { it.article.id == lastId }?.article?.publisherName }
-        articleIdsInFeedOrder.addAll(
-            interleavePublishers(additions, previousPublisher).map { it.article.id }
-        )
+        if (additions.isNotEmpty()) {
+            val newStoryIds = interleavePublishers(additions).map { it.article.id }
+            articleIdsInFeedOrder.addAll(0, newStoryIds)
+            listState.scrollToItem(0)
+        }
     }
 
     val eligibleById = remember(eligibleDeck) { eligibleDeck.associateBy { it.article.id } }
