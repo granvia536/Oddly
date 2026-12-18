@@ -63,6 +63,11 @@ fun ArticleReaderScreen(
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
     var loadError by remember(article.id) { mutableStateOf<String?>(null) }
     var isLoading by remember(article.id) { mutableStateOf(true) }
+    var isSaved by remember(article.id) { mutableStateOf(article.isSaved) }
+
+    LaunchedEffect(article.id, article.isSaved) {
+        isSaved = article.isSaved
+    }
 
     LaunchedEffect(article.id, article.url) {
         isLoading = true
@@ -139,10 +144,13 @@ fun ArticleReaderScreen(
                     )
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                IconButton(onClick = { onToggleSave(article) }) {
+                IconButton(onClick = {
+                    onToggleSave(article.copy(isSaved = isSaved))
+                    isSaved = !isSaved
+                }) {
                     Icon(
-                        imageVector = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
+                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = if (isSaved) "Remove bookmark" else "Bookmark article",
                         tint = Color.White,
                         modifier = Modifier.size(25.dp)
                     )
