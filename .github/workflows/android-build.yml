@@ -65,6 +65,13 @@ jobs:
             echo "ODDLY_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
+      - name: Set app version for this build
+        run: |
+          VERSION_CODE=$((GITHUB_RUN_NUMBER - 11))
+          if [ "$VERSION_CODE" -lt 584 ]; then VERSION_CODE=584; fi
+          echo "ORG_GRADLE_PROJECT_versionCode=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Building Oddly version 1.0.$VERSION_CODE (version code $VERSION_CODE)"
+
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon --stacktrace
 
