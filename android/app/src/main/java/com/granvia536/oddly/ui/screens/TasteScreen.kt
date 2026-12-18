@@ -58,10 +58,12 @@ fun TasteScreen(
     onResetPreferences: () -> Unit,
     onDeleteSwipe: (Long) -> Unit,
     onAdjustKeywordWeight: (String, Boolean) -> Unit,
+    onDeleteKeyword: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showResetDialog by remember { mutableStateOf(false) }
     var swipePendingDeletion by remember { mutableStateOf<SwipeHistoryEntity?>(null) }
+    var keywordPendingDeletion by remember { mutableStateOf<PreferenceWeightEntity?>(null) }
 
     val keywordWeights = remember(weights) {
         weights.filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
@@ -127,7 +129,8 @@ fun TasteScreen(
                     title = "Article Keywords",
                     subtitle = "Liked keywords rise; disliked keywords fall",
                     items = keywordWeights,
-                    onAdjustKeywordWeight = onAdjustKeywordWeight
+                    onAdjustKeywordWeight = onAdjustKeywordWeight,
+                    onDeleteKeyword = { keywordPendingDeletion = it }
                 )
             }
 
@@ -190,6 +193,22 @@ fun TasteScreen(
         }
     }
 
+    if (keywordPendingDeletion != null) {
+        val pending = keywordPendingDeletion!!
+        AlertDialog(
+            onDismissRequest = { keywordPendingDeletion = null },
+            title = { Text("Delete keyword?") },
+            text = { Text("Remove ‘${pending.label}’ from Your Taste and erase its existing swipe-learning entries? This does not change the original article text.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteKeyword(pending.label)
+                    keywordPendingDeletion = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { keywordPendingDeletion = null }) { Text("Cancel") } }
+        )
+    }
+
     if (swipePendingDeletion != null) {
         val pending = swipePendingDeletion!!
         AlertDialog(
@@ -241,78 +260,33 @@ private fun TasteDimensionCard(
     title: String,
     subtitle: String,
     items: List<PreferenceWeightEntity>,
-    onAdjustKeywordWeight: (String, Boolean) -> Unit
+    onAdjustKeywordWeight: (String, Boolean) -> Unit,
+    onDeleteKeyword: (PreferenceWeightEntity) -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(1.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column {
-                Text(title, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    Card(shape = RoundedCornerShape(1.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
             if (items.isEmpty()) {
-                Text(
-                    "Keep swiping to populate this dimension.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text("Keep swiping to populate this dimension.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 val maxMag = items.maxOfOrNull { abs(it.weight) }?.coerceAtLeast(1f) ?: 1f
                 items.forEach { pref ->
                     val isPositive = pref.weight >= 0f
-                    val fraction = (abs(pref.weight) / maxMag).coerceIn(0.08f, 1f)
+                    val fraction = (abs(pref.weight) / maxMag).coerceIn(0.04f, 1f)
                     val barColor = if (isPositive) LikeGreen else DislikeCrimson
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = pref.label,
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "${if (isPositive) "+" else ""}${String.format("%.2f", pref.weight)}  ${pref.positiveCount} likes · ${pref.negativeCount} dislikes",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = barColor
-                                )
-                                IconButton(onClick = { onAdjustKeywordWeight(pref.label, false) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Decrease ${pref.label} by 0.55", modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(onClick = { onAdjustKeywordWeight(pref.label, true) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Increase ${pref.label} by 0.55", modifier = Modifier.size(18.dp))
-                                }
-                            }
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(pref.label, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${if (isPositive) "+" else ""}${String.format("%.2f", pref.weight)}  ·  ${pref.positiveCount} likes  ·  ${pref.negativeCount} dislikes", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, fontSize = 11.sp, lineHeight = 14.sp, color = barColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { onAdjustKeywordWeight(pref.label, false) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Outlined.Remove, contentDescription = "Decrease ${pref.label} by 0.55", modifier = Modifier.size(15.dp)) }
+                            IconButton(onClick = { onAdjustKeywordWeight(pref.label, true) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Outlined.Add, contentDescription = "Increase ${pref.label} by 0.55", modifier = Modifier.size(15.dp)) }
+                            IconButton(onClick = { onDeleteKeyword(pref) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Outlined.Delete, contentDescription = "Delete ${pref.label} keyword", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(15.dp)) }
                         }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(1.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(fraction)
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(1.dp))
-                                    .background(barColor)
-                            )
+                        Box(modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(1.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            Box(modifier = Modifier.fillMaxWidth(fraction).height(3.dp).clip(RoundedCornerShape(1.dp)).background(barColor))
                         }
                     }
                 }

@@ -119,6 +119,21 @@ class PreferenceEngine(
         ))
     }
 
+    suspend fun deleteKeywordPreference(keyword: String) = withContext(Dispatchers.IO) {
+        val label = keyword.trim()
+        if (label.isBlank()) return@withContext
+        val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, label)
+        preferenceWeightDao.deleteByKey(key)
+        // Remove the term from old swipe records so rebuilding preferences
+        // after deleting a swipe cannot silently restore this keyword.
+        val normalized = normalizeKeyword(label)
+        swipeHistoryDao.getAllForBackup().forEach { entry ->
+            val retained = entry.keywordsCsv.split(",").map { it.trim() }
+                .filter { it.isNotBlank() && normalizeKeyword(it) != normalized }
+            val updated = retained.joinToString(",")
+            if (updated != entry.keywordsCsv) swipeHistoryDao.update(entry.copy(keywordsCsv = updated))
+        }
+    }
     suspend fun toggleSave(article: ArticleEntity) = withContext(Dispatchers.IO) {
         val nextSaved = !article.isSaved
         articleDao.updateSaved(

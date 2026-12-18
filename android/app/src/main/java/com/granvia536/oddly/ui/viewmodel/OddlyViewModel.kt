@@ -330,6 +330,17 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun deleteKeywordPreference(keyword: String) {
+        viewModelScope.launch {
+            container.preferenceEngine.deleteKeywordPreference(keyword)
+            if (settings.value.saveTasteBackupLocally) {
+                localTasteBackup.save().onFailure {
+                    _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
+                }
+            }
+            _snackbarMessages.tryEmit("Removed ‘$keyword’ from Your Taste")
+        }
+    }
     fun deleteIndividualSwipe(id: Long) {
         viewModelScope.launch {
             val removed = container.preferenceEngine.deleteSwipeAndRebuildPreferences(id)

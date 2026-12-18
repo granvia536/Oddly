@@ -301,6 +301,9 @@ interface SwipeHistoryDao {
     @Query("DELETE FROM swipe_history WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @androidx.room.Update
+    suspend fun update(entry: SwipeHistoryEntity)
+
     @Query("SELECT * FROM swipe_history ORDER BY timestampEpochMs DESC LIMIT :limit")
     fun observeRecent(limit: Int = 30): Flow<List<SwipeHistoryEntity>>
 

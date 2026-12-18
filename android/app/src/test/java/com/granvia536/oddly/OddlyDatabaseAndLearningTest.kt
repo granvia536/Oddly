@@ -258,6 +258,21 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
+    fun deletingKeywordRemovesItsWeightAndExistingSwipeLearningEntries() = runTest {
+        val article = sampleArticle("delete-keyword", "Coral reef discovery", "Nature", "Curious", "None")
+            .copy(keywordsCsv = "coral reefs,marine life,fish")
+        db.articleDao().insertIgnore(listOf(article))
+        engine.recordSwipe(article, liked = true, nowMs = 1_765_410_000_000L)
+
+        engine.deleteKeywordPreference("marine life")
+
+        assertTrue(db.preferenceWeightDao().getAll().none { it.label == "marine life" })
+        val history = db.swipeHistoryDao().getAllForBackup().single()
+        assertEquals("coral reefs,fish", history.keywordsCsv)
+        engine.deleteSwipeAndRebuildPreferences(history.id)
+        assertTrue(db.preferenceWeightDao().getAll().none { it.label == "marine life" })
+    }
+    @Test
     fun oneNegativeSwipeDoesNotPermanentlyBanKeyword() = runTest {
         val dislikedScience = sampleArticle("d1", "Dry chemistry paper", "Science", "Serious", "None")
             .copy(keywordsCsv = "chemistry,chemical reactions,lab research,molecules")
