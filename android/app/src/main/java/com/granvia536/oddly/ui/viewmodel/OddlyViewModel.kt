@@ -114,7 +114,18 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     // so the normal image pipeline can retry them.
     private val verifiedDiscoverCandidates = settings
         .flatMapLatest { currentSettings ->
-            articleDao.observeDiscoverCandidates(12000, currentSettings.maxArticleViewsBeforeHide)
+            kotlinx.coroutines.flow.flow {
+                while (true) {
+                    emit(System.currentTimeMillis() - 24L * 60L * 60L * 1000L)
+                    kotlinx.coroutines.delay(60_000L)
+                }
+            }.flatMapLatest { expiryCutoff ->
+                articleDao.observeDiscoverCandidates(
+                    12000,
+                    currentSettings.maxArticleViewsBeforeHide,
+                    expiryCutoff
+                )
+            }
         }
         .mapLatest { candidates ->
             withContext(Dispatchers.IO) {
@@ -243,7 +254,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun recordArticleSeen(articleId: String) {
         viewModelScope.launch {
-            articleDao.incrementFeedViewCount(articleId)
+            articleDao.incrementFeedViewCount(articleId, System.currentTimeMillis())
         }
     }
 

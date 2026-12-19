@@ -62,6 +62,7 @@ data class ArticleEntity(
     val isSaved: Boolean = false,
     val savedAtEpochMs: Long? = null,
     @ColumnInfo(defaultValue = "0") val feedViewCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val firstFeedSeenAtEpochMs: Long? = null,
     val readAtEpochMs: Long? = null,
     /**
      * 0 = UNSEEN, 1 = LIKED, -1 = DISLIKED

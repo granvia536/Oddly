@@ -172,8 +172,8 @@ interface ArticleDao {
               OR (
                   readAtEpochMs IS NULL
                   AND (
-                      feedViewCount < :maxViews
-                      OR swipeState = 1
+                      (firstFeedSeenAtEpochMs IS NULL OR firstFeedSeenAtEpochMs > :expiryCutoffEpochMs)
+                      AND (feedViewCount < :maxViews OR swipeState = 1)
                   )
               )
           )
@@ -181,7 +181,7 @@ interface ArticleDao {
         LIMIT :limit
         """
     )
-    fun observeDiscoverCandidates(limit: Int = 300, maxViews: Int = 3): Flow<List<ArticleEntity>>
+    fun observeDiscoverCandidates(limit: Int = 300, maxViews: Int = 3, expiryCutoffEpochMs: Long = Long.MIN_VALUE): Flow<List<ArticleEntity>>
 
     @Query("SELECT * FROM articles WHERE swipeState != 0")
     suspend fun getSwipedArticlesForBackup(): List<ArticleEntity>
@@ -227,8 +227,13 @@ interface ArticleDao {
     )
     suspend fun updateSaved(articleId: String, isSaved: Boolean, savedAtEpochMs: Long?)
 
-    @Query("UPDATE articles SET feedViewCount = feedViewCount + 1 WHERE id = :articleId")
-    suspend fun incrementFeedViewCount(articleId: String)
+    @Query("""
+        UPDATE articles
+        SET feedViewCount = feedViewCount + 1,
+            firstFeedSeenAtEpochMs = COALESCE(firstFeedSeenAtEpochMs, :seenAtEpochMs)
+        WHERE id = :articleId
+    """)
+    suspend fun incrementFeedViewCount(articleId: String, seenAtEpochMs: Long)
 
     @Query("""
         UPDATE articles
@@ -241,6 +246,7 @@ interface ArticleDao {
         UPDATE articles
         SET feedViewCount = 0,
             readAtEpochMs = NULL,
+            firstFeedSeenAtEpochMs = NULL,
             swipeState = 0,
             swipedAtEpochMs = NULL
     """)

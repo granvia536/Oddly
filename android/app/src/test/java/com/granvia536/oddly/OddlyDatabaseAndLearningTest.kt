@@ -83,16 +83,23 @@ class OddlyDatabaseAndLearningTest {
             .copy(isSaved = true, readAtEpochMs = 1_765_410_000_000L)
         val lovedRead = sampleArticle("loved-read", "Loved read story", "Science", "Serious", "None")
             .copy(swipeState = ArticleEntity.SWIPE_LIKED, readAtEpochMs = 1_765_410_000_000L)
-        db.articleDao().insertIgnore(listOf(read, seenThreeTimes, savedRead, lovedRead))
+        val expired = sampleArticle("expired", "Expired story", "Science", "Serious", "None")
+            .copy(firstFeedSeenAtEpochMs = 1_765_400_000_000L)
+        val recentlySeen = sampleArticle("recent", "Recently seen story", "Science", "Serious", "None")
+            .copy(firstFeedSeenAtEpochMs = 1_765_500_000_000L)
+        db.articleDao().insertIgnore(listOf(read, seenThreeTimes, savedRead, lovedRead, expired, recentlySeen))
 
         db.articleDao().markArticleRead("read", 1_765_410_000_000L)
         repeat(3) { db.articleDao().incrementFeedViewCount("seen") }
 
-        val visibleIds = db.articleDao().observeDiscoverCandidates().first().map { it.id }.toSet()
+        val cutoff = 1_765_500_000_000L
+        val visibleIds = db.articleDao().observeDiscoverCandidates(expiryCutoffEpochMs = cutoff).first().map { it.id }.toSet()
         assertTrue("Read story should be hidden", "read" !in visibleIds)
         assertTrue("Third-time-seen story should be hidden", "seen" !in visibleIds)
         assertTrue("Bookmarked story should remain eligible", "saved-read" in visibleIds)
         assertTrue("A read article must stay hidden even if previously loved", "loved-read" !in visibleIds)
+        assertTrue("An article first seen more than 24 hours ago must stay hidden", "expired" !in visibleIds)
+        assertTrue("An article seen within 24 hours remains eligible", "recent" in visibleIds)
     }
 
     @Test
