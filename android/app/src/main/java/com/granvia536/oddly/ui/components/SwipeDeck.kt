@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Replay
@@ -169,8 +170,9 @@ fun SwipeDeck(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
+    onArticleSeen: (String) -> Unit,
+    onArticleRead: (String) -> Unit,
     onOpenDetails: (RankedArticle) -> Unit,
-    onOpenEditTags: (RankedArticle) -> Unit,
     headerStatus: String,
     isSyncingFeeds: Boolean,
     onSyncFeeds: () -> Unit,
@@ -185,36 +187,70 @@ fun SwipeDeck(
             "reddit" !in identity
         }
     }
-    val publisherCount = eligibleDeck.map { it.article.publisherName.trim().lowercase() }
-        .filter { it.isNotBlank() }.distinct().size
     val articleIdsInFeedOrder = rememberSaveable(
         saver = listSaver(
             save = { state -> state.toList() },
             restore = { restored -> mutableStateListOf<String>().apply { addAll(restored) } }
         )
     ) { mutableStateListOf<String>() }
+    val locallyMarkedReadIds = rememberSaveable { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
     val shuffleScope = rememberCoroutineScope()
     var titleSearch by rememberSaveable { mutableStateOf("") }
     var isTitleSearchOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Keep the existing reel in place. Newly curated stories are appended after
-    // the current last story instead of jumping to the top when Room re-sorts.
+    // Keep the article currently at the top of the viewport anchored.
+    // Insert newly curated stories directly after it so they are easy to find
+    // without shifting the visible article or interrupting the scroll.
     LaunchedEffect(eligibleDeck) {
         val availableIds = eligibleDeck.map { it.article.id }.toSet()
         articleIdsInFeedOrder.removeAll { it !in availableIds }
 
         val alreadyOrdered = articleIdsInFeedOrder.toSet()
         val additions = eligibleDeck.filter { it.article.id !in alreadyOrdered }
-        val previousPublisher = articleIdsInFeedOrder.lastOrNull()
-            ?.let { lastId -> eligibleDeck.firstOrNull { it.article.id == lastId }?.article?.publisherName }
-        articleIdsInFeedOrder.addAll(
-            interleavePublishers(additions, previousPublisher).map { it.article.id }
-        )
+        if (additions.isNotEmpty()) {
+            val newStoryIds = interleavePublishers(additions).map { it.article.id }
+            // Use the stable key of the first item that is actually visible.
+            // firstVisibleItemIndex alone can become stale while the incoming
+            // deck and the LazyColumn are updating. The key identifies the
+            // exact on-screen article, even when only a small part is visible.
+            val onScreenArticleId = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull()
+                ?.key as? String
+            val anchorIndex = onScreenArticleId?.let(articleIdsInFeedOrder::indexOf) ?: -1
+            val insertionIndex = when {
+                articleIdsInFeedOrder.isEmpty() -> 0
+                anchorIndex >= 0 -> anchorIndex + 1
+                else -> articleIdsInFeedOrder.size
+            }.coerceIn(0, articleIdsInFeedOrder.size)
+            articleIdsInFeedOrder.addAll(insertionIndex, newStoryIds)
+        }
     }
 
     val eligibleById = remember(eligibleDeck) { eligibleDeck.associateBy { it.article.id } }
     val orderedDeck = articleIdsInFeedOrder.mapNotNull { eligibleById[it] }
+
+    // Count a story each time at least half of its card enters the viewport.
+    // Leaving and later returning to the card counts as another appearance.
+    LaunchedEffect(listState) {
+        var previouslyVisibleIds = emptySet<String>()
+        snapshotFlow {
+            val layout = listState.layoutInfo
+            val viewportStart = layout.viewportStartOffset
+            val viewportEnd = layout.viewportEndOffset
+            layout.visibleItemsInfo.mapNotNull { item ->
+                val articleId = item.key as? String ?: return@mapNotNull null
+                val itemStart = item.offset
+                val itemEnd = item.offset + item.size
+                val visiblePixels = (minOf(itemEnd, viewportEnd) - maxOf(itemStart, viewportStart))
+                    .coerceAtLeast(0)
+                articleId.takeIf { visiblePixels >= item.size * 0.5f }
+            }.toSet()
+        }.collect { currentlyVisibleIds ->
+            (currentlyVisibleIds - previouslyVisibleIds).forEach(onArticleSeen)
+            previouslyVisibleIds = currentlyVisibleIds
+        }
+    }
 
     // Warm Coil's memory/disk cache for the next three cards while the current
     // story is on screen, reducing the delay when the user scrolls.
@@ -235,7 +271,10 @@ fun SwipeDeck(
                 }
             }
     }
-    val fullVisibleDeck = if (publisherCount >= 2) orderedDeck else emptyList()
+    // A single publisher can legitimately be the only source with ready,
+    // image-verified stories. Never hide an otherwise valid deck just because
+    // fewer than two publishers currently have articles available.
+    val fullVisibleDeck = orderedDeck.filter { it.article.id !in locallyMarkedReadIds }
     val searchTerms = titleSearch.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     val visibleDeck = if (searchTerms.isEmpty()) fullVisibleDeck else fullVisibleDeck.filter { item ->
         val title = item.article.title.lowercase()
@@ -379,7 +418,7 @@ fun SwipeDeck(
         if (visibleDeck.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Stories appear when at least two different publishers have articles. Your stored stories are kept.",
+                    "No stories to show. New stories appear as your feeds update.",
                     color = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.padding(28.dp)
                 )
@@ -394,6 +433,13 @@ fun SwipeDeck(
                 items(visibleDeck, key = { it.article.id }) { item ->
                     ArticleFeedCard(
                         ranked = item,
+                        onMarkRead = {
+                            if (item.article.id !in locallyMarkedReadIds) {
+                                locallyMarkedReadIds.add(item.article.id)
+                            }
+                            articleIdsInFeedOrder.remove(item.article.id)
+                            onArticleRead(item.article.id)
+                        },
                         onSwipe = { article, liked ->
                             onSwipe(article, liked)
                             if (
@@ -419,7 +465,8 @@ private fun ArticleFeedCard(
     ranked: RankedArticle,
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onOpen: () -> Unit,
-    onToggleSave: (ArticleEntity) -> Unit
+    onToggleSave: (ArticleEntity) -> Unit,
+    onMarkRead: () -> Unit
 ) {
     val article = ranked.article
     val context = LocalContext.current
@@ -544,6 +591,13 @@ private fun ArticleFeedCard(
                 tint = Color.White
             )
         }
+        RailAction(
+            icon = Icons.Outlined.MenuBook,
+            contentDescription = "Mark as read",
+            onClick = onMarkRead,
+            tint = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(22.dp)
+        )
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().clickable(onClick = onOpen)
                 .padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
@@ -632,12 +686,13 @@ private fun RailAction(
     contentDescription: String,
     tint: Color = Color.White,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = Modifier
+        modifier = modifier
             .clickable(enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f)
     ) {

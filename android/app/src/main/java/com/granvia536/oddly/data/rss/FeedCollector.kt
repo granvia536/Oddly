@@ -50,7 +50,8 @@ class FeedCollector(
     )
 
     companion object {
-        private const val MAX_ARTICLES_PER_FEED = 20
+        private const val MAX_ARTICLES_PER_FEED_PER_SYNC = 20
+        private const val MAX_STORED_ARTICLES_PER_FEED = 20
         private const val ARTICLES_PER_INSERT_BATCH = 8
         private const val FIRST_WAVE_PER_SOURCE = 5
     }
@@ -91,9 +92,13 @@ class FeedCollector(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
         val knownTitles = recentTitles.toHashSet()
-        // Match the collection ceiling to the per-feed cap: each enabled feed can
-        // contribute up to 20 fresh stories rather than sharing a 300-story global cap.
-        val targetNewArticles = MAX_ARTICLES_PER_FEED * enabledSources.size
+        // Each refresh can add up to twenty new stories per feed, up to twenty
+        // stored stories per feed in total.
+        val remainingBySource = enabledSources.associate { source ->
+            source.id to (MAX_STORED_ARTICLES_PER_FEED - articleDao.countArticlesForSource(source.id))
+                .coerceIn(0, MAX_ARTICLES_PER_FEED_PER_SYNC)
+        }
+        val targetNewArticles = remainingBySource.values.sum()
         val sourceById = enabledSources.associateBy { it.id }
         val pendingBySource = linkedMapOf<String, ArrayDeque<ParsedRssItem>>()
         val channel = Channel<FeedSnapshot>(Channel.UNLIMITED)
@@ -241,11 +246,12 @@ class FeedCollector(
                 )
                 succeeded++
 
-                // Keep a small first wave from every publisher ready immediately.
-                // Later waves are drained round-robin as more publishers respond.
+                // Fetch up to twenty new stories for this feed while its stored total
+                // remains below twenty.
                 val urlFreshItems = snapshot.items.filterNot { it.canonicalUrl in knownUrls }
                 monitor.duplicateArticlesSkipped(snapshot.items.size - urlFreshItems.size)
-                val freshItems = urlFreshItems.take(MAX_ARTICLES_PER_FEED)
+                val sourceAllowance = remainingBySource[source.id] ?: 0
+                val freshItems = urlFreshItems.take(sourceAllowance)
                 pendingBySource[source.id] = ArrayDeque(freshItems)
 
                 val firstWave = buildList {
@@ -258,8 +264,8 @@ class FeedCollector(
                 insertCandidates(firstWave)
             }
 
-            // Once all feeds have responded, finish the remaining pool in balanced
-            // publisher rounds, up to the per-source collection ceiling.
+            // Drain remaining candidates in balanced publisher rounds, respecting
+            // each feed's individual allowance and twenty-story storage ceiling.
             while (totalInserted < targetNewArticles) {
                 val round = takeFairRound()
                 if (round.isEmpty()) break

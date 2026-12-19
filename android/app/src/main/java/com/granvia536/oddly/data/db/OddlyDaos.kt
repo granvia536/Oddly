@@ -22,21 +22,35 @@ interface ArticleDao {
     @Query("SELECT canonicalUrl FROM articles")
     suspend fun getAllCanonicalUrls(): List<String>
 
+    @Query("SELECT COUNT(*) FROM articles WHERE publisherId = :sourceId")
+    suspend fun countArticlesForSource(sourceId: String): Int
+
     @Query("SELECT normalizedTitle FROM articles WHERE fetchedAtEpochMs >= :sinceEpochMs")
     suspend fun getRecentNormalizedTitles(sinceEpochMs: Long): List<String>
 
     @Query(
         """
         SELECT * FROM articles
-        WHERE aiProcessed = 0
+        WHERE (
+            aiProcessed = 0
+            OR (aiExcluded = 0 AND keywordsCsv = '')
+          )
+          AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
     )
-    suspend fun getUnprocessedArticles(limit: Int): List<ArticleEntity>
+    suspend fun getUnprocessedArticles(limit: Int, nowEpochMs: Long): List<ArticleEntity>
 
-    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0 OR (aiExcluded = 0 AND keywordsCsv = '')")
     suspend fun countUnprocessedArticles(): Int
+
+    @Query("""
+        SELECT COUNT(*) FROM articles
+        WHERE (aiProcessed = 0 OR (aiExcluded = 0 AND keywordsCsv = ''))
+          AND (aiNextAttemptAtEpochMs IS NULL OR aiNextAttemptAtEpochMs <= :nowEpochMs)
+    """)
+    suspend fun countEligibleUnprocessedArticles(nowEpochMs: Long): Int
 
     /** Re-queue rows promoted by the earlier headline-only Gemma-disabled test. */
     @Query("""
@@ -53,6 +67,12 @@ interface ArticleDao {
             aiExclusionReason = NULL,
             aiSimilaritySummary = NULL,
             aiConfidence = 0.0,
+            aiAttemptCount = 0,
+            aiNextAttemptAtEpochMs = NULL,
+            aiLastError = NULL,
+            aiArticleTextLength = 0,
+            aiChunkCount = 0,
+            keywordsCsv = '',
             imageSearchTerms = ''
         WHERE aiSimilaritySummary = 'Gemma disabled performance test'
     """)
@@ -130,7 +150,7 @@ interface ArticleDao {
     """)
     suspend fun clearInvalidLocalArticleImage(articleId: String, expectedImageUrl: String)
 
-    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0 OR (aiExcluded = 0 AND keywordsCsv = '')")
     fun observePendingAiCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 1 AND aiExcluded = 0")
@@ -146,12 +166,22 @@ interface ArticleDao {
           AND aiProcessed = 1
           AND aiExcluded = 0
           AND imageUrl NOT LIKE 'http%'
-          AND swipeState != -1
+          AND (swipeState != -1 OR isSaved = 1)
+          AND (
+              isSaved = 1
+              OR (
+                  readAtEpochMs IS NULL
+                  AND (
+                      (firstFeedSeenAtEpochMs IS NULL OR firstFeedSeenAtEpochMs > :expiryCutoffEpochMs)
+                      AND (feedViewCount < :maxViews OR swipeState = 1)
+                  )
+              )
+          )
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
         """
     )
-    fun observeDiscoverCandidates(limit: Int = 300): Flow<List<ArticleEntity>>
+    fun observeDiscoverCandidates(limit: Int = 300, maxViews: Int = 3, expiryCutoffEpochMs: Long = Long.MIN_VALUE): Flow<List<ArticleEntity>>
 
     @Query("SELECT * FROM articles WHERE swipeState != 0")
     suspend fun getSwipedArticlesForBackup(): List<ArticleEntity>
@@ -197,6 +227,31 @@ interface ArticleDao {
     )
     suspend fun updateSaved(articleId: String, isSaved: Boolean, savedAtEpochMs: Long?)
 
+    @Query("""
+        UPDATE articles
+        SET feedViewCount = feedViewCount + 1,
+            firstFeedSeenAtEpochMs = COALESCE(firstFeedSeenAtEpochMs, :seenAtEpochMs)
+        WHERE id = :articleId
+    """)
+    suspend fun incrementFeedViewCount(articleId: String, seenAtEpochMs: Long)
+
+    @Query("""
+        UPDATE articles
+        SET readAtEpochMs = COALESCE(readAtEpochMs, :readAtEpochMs)
+        WHERE id = :articleId
+    """)
+    suspend fun markArticleRead(articleId: String, readAtEpochMs: Long)
+
+    @Query("""
+        UPDATE articles
+        SET feedViewCount = 0,
+            readAtEpochMs = NULL,
+            firstFeedSeenAtEpochMs = NULL,
+            swipeState = 0,
+            swipedAtEpochMs = NULL
+    """)
+    suspend fun resetDiscoverExposure()
+
     @Query(
         """
         UPDATE articles
@@ -229,7 +284,13 @@ interface ArticleDao {
             aiExcluded = 0,
             aiExclusionReason = NULL,
             aiSimilaritySummary = NULL,
-            aiConfidence = 0.0
+            aiConfidence = 0.0,
+            aiAttemptCount = 0,
+            aiNextAttemptAtEpochMs = NULL,
+            aiLastError = NULL,
+            aiArticleTextLength = 0,
+            aiChunkCount = 0,
+            keywordsCsv = ''
     """)
     suspend fun markAllForReanalysis(): Int
 
@@ -250,6 +311,9 @@ interface SwipeHistoryDao {
 
     @Query("DELETE FROM swipe_history WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @androidx.room.Update
+    suspend fun update(entry: SwipeHistoryEntity)
 
     @Query("SELECT * FROM swipe_history ORDER BY timestampEpochMs DESC LIMIT :limit")
     fun observeRecent(limit: Int = 30): Flow<List<SwipeHistoryEntity>>
