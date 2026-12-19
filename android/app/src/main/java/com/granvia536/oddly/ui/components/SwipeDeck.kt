@@ -210,11 +210,19 @@ fun SwipeDeck(
         val additions = eligibleDeck.filter { it.article.id !in alreadyOrdered }
         if (additions.isNotEmpty()) {
             val newStoryIds = interleavePublishers(additions).map { it.article.id }
-            val insertionIndex = if (articleIdsInFeedOrder.isEmpty()) {
-                0
-            } else {
-                (listState.firstVisibleItemIndex + 1).coerceIn(0, articleIdsInFeedOrder.size)
-            }
+            // Use the stable key of the first item that is actually visible.
+            // firstVisibleItemIndex alone can become stale while the incoming
+            // deck and the LazyColumn are updating. The key identifies the
+            // exact on-screen article, even when only a small part is visible.
+            val onScreenArticleId = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull()
+                ?.key as? String
+            val anchorIndex = onScreenArticleId?.let(articleIdsInFeedOrder::indexOf) ?: -1
+            val insertionIndex = when {
+                articleIdsInFeedOrder.isEmpty() -> 0
+                anchorIndex >= 0 -> anchorIndex + 1
+                else -> articleIdsInFeedOrder.size
+            }.coerceIn(0, articleIdsInFeedOrder.size)
             articleIdsInFeedOrder.addAll(insertionIndex, newStoryIds)
         }
     }
