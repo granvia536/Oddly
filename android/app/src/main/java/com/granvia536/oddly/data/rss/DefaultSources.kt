@@ -264,6 +264,18 @@ object DefaultSources {
             categoryHint = "Electric Motorcycles & Future Transport", enabled = true
         ),
         FeedSourceEntity(
+            id = "new_atlas_outdoors", name = "New Atlas — Outdoors",
+            publisher = "New Atlas",
+            feedUrl = "https://newatlas.com/outdoors/index.rss", language = "en",
+            categoryHint = "Adventure & Travel", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "guardian_travel", name = "The Guardian — Travel",
+            publisher = "The Guardian",
+            feedUrl = "https://www.theguardian.com/uk/travel/rss", language = "en",
+            categoryHint = "Travel & Destinations", enabled = true
+        ),
+        FeedSourceEntity(
             id = "gentlemans_gazette", name = "Gentleman's Gazette",
             publisher = "Gentleman's Gazette",
             feedUrl = "https://www.gentlemansgazette.com/feed/", language = "en",
