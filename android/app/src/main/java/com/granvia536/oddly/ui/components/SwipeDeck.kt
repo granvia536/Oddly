@@ -433,7 +433,13 @@ fun SwipeDeck(
                 items(visibleDeck, key = { it.article.id }) { item ->
                     ArticleFeedCard(
                         ranked = item,
-                        onArticleRead = onArticleRead,
+                        onMarkRead = {
+                            if (item.article.id !in locallyMarkedReadIds) {
+                                locallyMarkedReadIds.add(item.article.id)
+                            }
+                            articleIdsInFeedOrder.remove(item.article.id)
+                            onArticleRead(item.article.id)
+                        },
                         onSwipe = { article, liked ->
                             onSwipe(article, liked)
                             if (
@@ -460,7 +466,7 @@ private fun ArticleFeedCard(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onOpen: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
-    onArticleRead: (String) -> Unit
+    onMarkRead: () -> Unit
 ) {
     val article = ranked.article
     val context = LocalContext.current
@@ -588,11 +594,7 @@ private fun ArticleFeedCard(
         RailAction(
             icon = Icons.Outlined.MenuBook,
             contentDescription = "Mark as read",
-            onClick = {
-                if (article.id !in locallyMarkedReadIds) locallyMarkedReadIds.add(article.id)
-                articleIdsInFeedOrder.remove(article.id)
-                onArticleRead(article.id)
-            },
+            onClick = onMarkRead,
             tint = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(22.dp)
         )
