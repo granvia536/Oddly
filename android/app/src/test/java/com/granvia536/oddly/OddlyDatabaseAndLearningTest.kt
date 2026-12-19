@@ -86,7 +86,7 @@ class OddlyDatabaseAndLearningTest {
         val expired = sampleArticle("expired", "Expired story", "Science", "Serious", "None")
             .copy(firstFeedSeenAtEpochMs = 1_765_400_000_000L)
         val recentlySeen = sampleArticle("recent", "Recently seen story", "Science", "Serious", "None")
-            .copy(firstFeedSeenAtEpochMs = 1_765_500_000_000L)
+            .copy(firstFeedSeenAtEpochMs = 1_765_500_000_001L)
         db.articleDao().insertIgnore(listOf(read, seenThreeTimes, savedRead, lovedRead, expired, recentlySeen))
 
         db.articleDao().markArticleRead("read", 1_765_410_000_000L)
