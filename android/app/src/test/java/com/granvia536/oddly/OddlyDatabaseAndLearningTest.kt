@@ -165,6 +165,64 @@ class OddlyDatabaseAndLearningTest {
     }
 
     @Test
+    fun apostropheVariantsMergeAndNewSwipesIncrementTheSameKeyword() = runTest {
+        val now = 1_765_410_000_000L
+        db.preferenceWeightDao().upsertAll(listOf(
+            PreferenceWeightEntity(
+                key = "KEYWORD:anna's archive",
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "Anna's Archive",
+                weight = 0.55f,
+                positiveCount = 1,
+                negativeCount = 0,
+                lastUpdatedEpochMs = now
+            ),
+            PreferenceWeightEntity(
+                key = "KEYWORD:annas archive",
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "Annas Archive",
+                weight = 0.55f,
+                positiveCount = 1,
+                negativeCount = 0,
+                lastUpdatedEpochMs = now + 1
+            ),
+            PreferenceWeightEntity(
+                key = "KEYWORD:sam’s club",
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "Sam’s Club",
+                weight = 0.55f,
+                positiveCount = 1,
+                negativeCount = 0,
+                lastUpdatedEpochMs = now
+            ),
+            PreferenceWeightEntity(
+                key = "KEYWORD:sams club",
+                dimension = PreferenceWeightEntity.DIM_KEYWORD,
+                label = "Sams Club",
+                weight = 0.55f,
+                positiveCount = 1,
+                negativeCount = 0,
+                lastUpdatedEpochMs = now + 1
+            )
+        ))
+
+        engine.consolidateKeywordPreferences()
+        val merged = db.preferenceWeightDao().getAll().sortedBy { it.label }
+        assertEquals(2, merged.size)
+        assertEquals(setOf("annas archive", "sams club"), merged.map { it.key.substringAfter(":") }.toSet())
+        assertTrue(merged.all { it.weight == 1.10f && it.positiveCount == 2 })
+
+        val article = sampleArticle("same-keyword", "Anna Archive news", "Technology", "Neutral", "None")
+            .copy(keywordsCsv = "Annas Archive, Sam's Club")
+        db.articleDao().insertIgnore(listOf(article))
+        engine.recordSwipe(article, liked = true, nowMs = now + 2)
+
+        val afterSwipe = db.preferenceWeightDao().getAll()
+        assertEquals(2, afterSwipe.size)
+        assertTrue(afterSwipe.all { it.weight == 1.65f && it.positiveCount == 3 })
+    }
+
+    @Test
     fun manualKeywordAdjustmentChangesScoreByExactly055AndPreservesSwipeCounts() = runTest {
         val article = sampleArticle("manual-1", "Coral reef discovery", "Nature", "Curious", "None")
             .copy(keywordsCsv = "coral reefs,marine life")

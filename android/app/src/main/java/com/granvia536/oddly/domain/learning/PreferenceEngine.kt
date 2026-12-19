@@ -29,6 +29,7 @@ class PreferenceEngine(
         liked: Boolean,
         nowMs: Long = System.currentTimeMillis()
     ) = withContext(Dispatchers.IO) {
+        consolidateKeywordPreferences()
         val action = if (liked) ArticleEntity.SWIPE_LIKED else ArticleEntity.SWIPE_DISLIKED
         articleDao.updateSwipeState(article.id, action, nowMs)
         val keywords = article.keywords.distinctBy { normalizeKeyword(it) }
@@ -100,6 +101,7 @@ class PreferenceEngine(
     ) = Unit
 
     suspend fun adjustKeywordWeight(keyword: String, increase: Boolean, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        consolidateKeywordPreferences()
         val label = keyword.trim()
         if (label.isBlank()) return@withContext
         val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, label)
@@ -120,6 +122,7 @@ class PreferenceEngine(
     }
 
     suspend fun deleteKeywordPreference(keyword: String) = withContext(Dispatchers.IO) {
+        consolidateKeywordPreferences()
         val label = keyword.trim()
         if (label.isBlank()) return@withContext
         val key = PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, label)
@@ -149,6 +152,27 @@ class PreferenceEngine(
             swipeHistoryDao = swipeHistoryDao,
             preferenceWeightDao = preferenceWeightDao
         )
+    }
+
+    suspend fun consolidateKeywordPreferences() = withContext(Dispatchers.IO) {
+        val existing = preferenceWeightDao.getAll()
+            .filter { it.dimension == PreferenceWeightEntity.DIM_KEYWORD }
+        val groups = existing.groupBy {
+            PreferenceWeightEntity.makeKey(PreferenceWeightEntity.DIM_KEYWORD, it.label)
+        }
+        groups.forEach { (canonicalKey, duplicates) ->
+            val keeper = duplicates.first()
+            val merged = keeper.copy(
+                key = canonicalKey,
+                label = duplicates.maxByOrNull { it.label.length }?.label ?: keeper.label,
+                weight = duplicates.sumOf { it.weight.toDouble() }.toFloat().coerceIn(MIN_WEIGHT, MAX_WEIGHT),
+                positiveCount = duplicates.sumOf { it.positiveCount },
+                negativeCount = duplicates.sumOf { it.negativeCount },
+                lastUpdatedEpochMs = duplicates.maxOf { it.lastUpdatedEpochMs }
+            )
+            preferenceWeightDao.upsertAll(listOf(merged))
+            duplicates.filter { it.key != canonicalKey }.forEach { preferenceWeightDao.deleteByKey(it.key) }
+        }
     }
 
     private suspend fun applyKeywordWeightUpdates(
@@ -245,7 +269,7 @@ class PreferenceEngine(
     }
 
     private fun normalizeKeyword(value: String): String =
-        value.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().replace(Regex("\\s+"), " ")
+        PreferenceWeightEntity.normalizeKeywordLabel(value)
 
     companion object {
         private const val KEYWORD_LIKE_DELTA = 0.55f

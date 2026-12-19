@@ -201,6 +201,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            container.preferenceEngine.consolidateKeywordPreferences()
             container.feedCollector.ensureDefaultSourcesSeeded()
         }
         WorkManager.getInstance(app)

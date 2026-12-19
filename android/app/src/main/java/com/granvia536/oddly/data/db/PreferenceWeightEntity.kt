@@ -24,7 +24,17 @@ data class PreferenceWeightEntity(
         const val DIM_SUBJECT_TONE = "SUBJECT_TONE_PAIR"
         const val DIM_KEYWORD = "KEYWORD"
 
-        fun makeKey(dimension: String, label: String): String =
-            "$dimension:${label.trim().lowercase()}"
+        fun normalizeKeywordLabel(value: String): String =
+            value.lowercase()
+                .replace(Regex("[’‘`´]"), "")
+                .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+
+        fun makeKey(dimension: String, label: String): String {
+            val normalized = if (dimension == DIM_KEYWORD) normalizeKeywordLabel(label)
+            else label.trim().lowercase()
+            return "$dimension:$normalized"
+        }
     }
 }
