@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Replay
@@ -170,6 +171,7 @@ fun SwipeDeck(
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
     onArticleSeen: (String) -> Unit,
+    onArticleRead: (String) -> Unit,
     onOpenDetails: (RankedArticle) -> Unit,
     headerStatus: String,
     isSyncingFeeds: Boolean,
@@ -417,6 +419,7 @@ fun SwipeDeck(
                 items(visibleDeck, key = { it.article.id }) { item ->
                     ArticleFeedCard(
                         ranked = item,
+                        onArticleRead = onArticleRead,
                         onSwipe = { article, liked ->
                             onSwipe(article, liked)
                             if (
@@ -442,7 +445,8 @@ private fun ArticleFeedCard(
     ranked: RankedArticle,
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onOpen: () -> Unit,
-    onToggleSave: (ArticleEntity) -> Unit
+    onToggleSave: (ArticleEntity) -> Unit,
+    onArticleRead: (String) -> Unit
 ) {
     val article = ranked.article
     val context = LocalContext.current
@@ -567,6 +571,13 @@ private fun ArticleFeedCard(
                 tint = Color.White
             )
         }
+        RailAction(
+            icon = Icons.Outlined.MarkEmailRead,
+            contentDescription = "Mark as read",
+            onClick = { onArticleRead(article.id) },
+            tint = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(22.dp)
+        )
         Column(
             Modifier.align(Alignment.BottomStart).fillMaxWidth().clickable(onClick = onOpen)
                 .padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
@@ -655,12 +666,13 @@ private fun RailAction(
     contentDescription: String,
     tint: Color = Color.White,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = Modifier
+        modifier = modifier
             .clickable(enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.38f)
     ) {

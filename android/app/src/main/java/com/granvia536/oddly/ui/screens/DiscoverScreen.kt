@@ -95,6 +95,7 @@ fun DiscoverScreen(
                     onUndo = onUndo,
                     onToggleSave = onToggleSave,
                     onArticleSeen = onArticleSeen,
+                    onArticleRead = onArticleRead,
                     onOpenDetails = {
                         selectedDetail = it
                     },
