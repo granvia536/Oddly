@@ -127,8 +127,9 @@ class ArticleReaderRepository(
             )
         }
 
-        // Oddly does not follow links to other stories or retain their linked text.
-        articleRoot.select("a").remove()
+        // Keep the words in links so sentences remain readable, but strip the
+        // link elements and their destinations before extracting plain text.
+        articleRoot.select("a").unwrap()
 
         val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
             .map { it.normalizedText() }

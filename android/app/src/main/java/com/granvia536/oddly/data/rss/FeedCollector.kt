@@ -50,7 +50,7 @@ class FeedCollector(
     )
 
     companion object {
-        private const val MAX_ARTICLES_PER_FEED_PER_SYNC = 5
+        private const val MAX_ARTICLES_PER_FEED_PER_SYNC = 20
         private const val MAX_STORED_ARTICLES_PER_FEED = 20
         private const val ARTICLES_PER_INSERT_BATCH = 8
         private const val FIRST_WAVE_PER_SOURCE = 5
@@ -92,7 +92,7 @@ class FeedCollector(
             now - TimeUnit.HOURS.toMillis(72)
         ).toMutableList()
         val knownTitles = recentTitles.toHashSet()
-        // Each refresh adds at most five new stories per feed, up to twenty
+        // Each refresh can add up to twenty new stories per feed, up to twenty
         // stored stories per feed in total.
         val remainingBySource = enabledSources.associate { source ->
             source.id to (MAX_STORED_ARTICLES_PER_FEED - articleDao.countArticlesForSource(source.id))
@@ -246,7 +246,7 @@ class FeedCollector(
                 )
                 succeeded++
 
-                // Only fetch the next five for this feed while its stored total
+                // Fetch up to twenty new stories for this feed while its stored total
                 // remains below twenty.
                 val urlFreshItems = snapshot.items.filterNot { it.canonicalUrl in knownUrls }
                 monitor.duplicateArticlesSkipped(snapshot.items.size - urlFreshItems.size)

@@ -244,5 +244,30 @@ object DefaultSources {
             feedUrl = "https://www.gq.com/feed/rss", language = "en",
             categoryHint = "Style, Culture & Grooming", enabled = true
         ),
+
+        // Added December 2026: ocean science, travel, transport and classic men's style.
+        FeedSourceEntity(
+            id = "mbari", name = "MBARI", publisher = "MBARI",
+            feedUrl = "https://www.mbari.org/feed/", language = "en",
+            categoryHint = "Marine Biology & Deep-Sea Research", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "national_oceanography_centre", name = "National Oceanography Centre",
+            publisher = "National Oceanography Centre",
+            feedUrl = "https://www.noc.ac.uk/rss.xml", language = "en",
+            categoryHint = "Marine Biology & Ocean Science", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "new_atlas_transport", name = "New Atlas — Transport",
+            publisher = "New Atlas",
+            feedUrl = "https://newatlas.com/transport/index.rss", language = "en",
+            categoryHint = "Electric Motorcycles & Future Transport", enabled = true
+        ),
+        FeedSourceEntity(
+            id = "gentlemans_gazette", name = "Gentleman's Gazette",
+            publisher = "Gentleman's Gazette",
+            feedUrl = "https://www.gentlemansgazette.com/feed/", language = "en",
+            categoryHint = "Classic Men's Style & Grooming", enabled = true
+        ),
     ).filterNot { it.id in setOf("padi_blog", "reefs_com", "barcelona_ajuntament", "barcelona_navigator", "efe_english", "shbarcelona", "the_gadgeteer", "xiaomi_corporation", "xiaomi_time", "aquarium_coop", "skinnytaste", "cnet", "cracked") }
 }

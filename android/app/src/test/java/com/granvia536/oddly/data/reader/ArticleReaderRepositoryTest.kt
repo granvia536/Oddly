@@ -36,7 +36,7 @@ class ArticleReaderRepositoryTest {
     }
     
     @Test
-    fun removesAllHyperlinkTextButKeepsUnlinkedArticleText() {
+    fun keepsHyperlinkWordsButRemovesTheLinkMarkup() {
         val repository = ArticleReaderRepository(OkHttpClient())
         val firstParagraph = "Researchers at the Marine Institute have identified a new pattern in coral reef recovery. " +
             "Their measurements show that water temperature and local biodiversity both influence how quickly damaged reefs recover."
@@ -47,7 +47,7 @@ class ArticleReaderRepositoryTest {
               <body>
                 <article>
                   <h1>How coral reefs recover</h1>
-                  <p>$firstParagraph <a href="/velociraptors">Discover two new velociraptor species in the Gobi Desert</a></p>
+                  <p>$firstParagraph <a href="/device">including a Samsung Galaxy Fold</a></p>
                   <p>$secondParagraph <a href="/paper">Read the scientific paper</a></p>
                 </article>
               </body>
@@ -58,8 +58,8 @@ class ArticleReaderRepositoryTest {
 
         assertTrue(extracted.contains(firstParagraph))
         assertTrue(extracted.contains(secondParagraph))
-        assertFalse(extracted.contains("velociraptor"))
-        assertFalse(extracted.contains("scientific paper"))
+        assertTrue(extracted.contains("including a Samsung Galaxy Fold"))
+        assertTrue(extracted.contains("Read the scientific paper"))
     }
 
     @Test
