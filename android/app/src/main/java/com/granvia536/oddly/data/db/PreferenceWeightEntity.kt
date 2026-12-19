@@ -26,7 +26,7 @@ data class PreferenceWeightEntity(
 
         fun normalizeKeywordLabel(value: String): String =
             value.lowercase()
-                .replace(Regex("[’‘`´]"), "")
+                .replace(Regex("[’‘`´\u0027]"), "")
                 .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
                 .trim()
                 .replace(Regex("\\s+"), " ")
