@@ -92,7 +92,7 @@ class OddlyDatabaseAndLearningTest {
         assertTrue("Read story should be hidden", "read" !in visibleIds)
         assertTrue("Third-time-seen story should be hidden", "seen" !in visibleIds)
         assertTrue("Bookmarked story should remain eligible", "saved-read" in visibleIds)
-        assertTrue("Loved story should remain eligible", "loved-read" in visibleIds)
+        assertTrue("A read article must stay hidden even if previously loved", "loved-read" !in visibleIds)
     }
 
     @Test

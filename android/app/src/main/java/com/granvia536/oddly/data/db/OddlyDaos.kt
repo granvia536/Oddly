@@ -168,9 +168,14 @@ interface ArticleDao {
           AND imageUrl NOT LIKE 'http%'
           AND (swipeState != -1 OR isSaved = 1)
           AND (
-              (readAtEpochMs IS NULL AND feedViewCount < :maxViews)
-              OR isSaved = 1
-              OR swipeState = 1
+              isSaved = 1
+              OR (
+                  readAtEpochMs IS NULL
+                  AND (
+                      feedViewCount < :maxViews
+                      OR swipeState = 1
+                  )
+              )
           )
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit

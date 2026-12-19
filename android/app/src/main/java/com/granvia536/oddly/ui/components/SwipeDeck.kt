@@ -44,7 +44,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Replay
@@ -193,6 +193,7 @@ fun SwipeDeck(
             restore = { restored -> mutableStateListOf<String>().apply { addAll(restored) } }
         )
     ) { mutableStateListOf<String>() }
+    val locallyMarkedReadIds = rememberSaveable { mutableStateListOf<String>() }
     val listState = rememberLazyListState()
     val shuffleScope = rememberCoroutineScope()
     var titleSearch by rememberSaveable { mutableStateOf("") }
@@ -265,7 +266,7 @@ fun SwipeDeck(
     // A single publisher can legitimately be the only source with ready,
     // image-verified stories. Never hide an otherwise valid deck just because
     // fewer than two publishers currently have articles available.
-    val fullVisibleDeck = orderedDeck
+    val fullVisibleDeck = orderedDeck.filter { it.article.id !in locallyMarkedReadIds }
     val searchTerms = titleSearch.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     val visibleDeck = if (searchTerms.isEmpty()) fullVisibleDeck else fullVisibleDeck.filter { item ->
         val title = item.article.title.lowercase()
@@ -577,9 +578,13 @@ private fun ArticleFeedCard(
             )
         }
         RailAction(
-            icon = Icons.Outlined.MarkEmailRead,
+            icon = Icons.Outlined.MenuBook,
             contentDescription = "Mark as read",
-            onClick = { onArticleRead(article.id) },
+            onClick = {
+                if (article.id !in locallyMarkedReadIds) locallyMarkedReadIds.add(article.id)
+                articleIdsInFeedOrder.remove(article.id)
+                onArticleRead(article.id)
+            },
             tint = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(22.dp)
         )
