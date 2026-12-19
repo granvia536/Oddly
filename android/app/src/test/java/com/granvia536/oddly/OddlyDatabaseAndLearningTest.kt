@@ -219,7 +219,7 @@ class OddlyDatabaseAndLearningTest {
 
         val afterSwipe = db.preferenceWeightDao().getAll()
         assertEquals(2, afterSwipe.size)
-        assertTrue(afterSwipe.all { it.weight == 1.65f && it.positiveCount == 3 })
+        assertTrue(afterSwipe.all { kotlin.math.abs(it.weight - 1.65f) < 0.0001f && it.positiveCount == 3 })
     }
 
     @Test
