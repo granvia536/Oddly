@@ -90,7 +90,7 @@ class OddlyDatabaseAndLearningTest {
         db.articleDao().insertIgnore(listOf(read, seenThreeTimes, savedRead, lovedRead, expired, recentlySeen))
 
         db.articleDao().markArticleRead("read", 1_765_410_000_000L)
-        repeat(3) { db.articleDao().incrementFeedViewCount("seen") }
+        repeat(3) { db.articleDao().incrementFeedViewCount("seen", 1_765_400_000_000L) }
 
         val cutoff = 1_765_500_000_000L
         val visibleIds = db.articleDao().observeDiscoverCandidates(expiryCutoffEpochMs = cutoff).first().map { it.id }.toSet()
