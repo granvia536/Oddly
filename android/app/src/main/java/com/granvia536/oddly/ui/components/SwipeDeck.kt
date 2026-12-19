@@ -198,8 +198,10 @@ fun SwipeDeck(
     var titleSearch by rememberSaveable { mutableStateOf("") }
     var isTitleSearchOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Preserve the order of stories already in the reel, but put every newly
-    // curated batch at the top and return Discover to the first new story.
+    // Preserve the order of stories already in the reel, but put newly
+    // curated stories at the top without moving the card currently in view.
+    // Stable LazyColumn item keys keep the visible article anchored when items
+    // are inserted before it, including its current scroll offset.
     LaunchedEffect(eligibleDeck) {
         val availableIds = eligibleDeck.map { it.article.id }.toSet()
         articleIdsInFeedOrder.removeAll { it !in availableIds }
@@ -209,7 +211,6 @@ fun SwipeDeck(
         if (additions.isNotEmpty()) {
             val newStoryIds = interleavePublishers(additions).map { it.article.id }
             articleIdsInFeedOrder.addAll(0, newStoryIds)
-            listState.scrollToItem(0)
         }
     }
 
