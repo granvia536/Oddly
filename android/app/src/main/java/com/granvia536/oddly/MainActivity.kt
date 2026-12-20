@@ -358,6 +358,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     val p = inventoryById[source.id]
                     val sourceStatus = developerSnapshot.publishers[source.name]
                         ?: if (source.enabled) "No fetch recorded this session" else "Disabled"
+                    val session = developerSnapshot.publisherStats[source.name]
                     Text(
                         text = "${source.publisher} [${source.id}] — ${sourceStatus}",
                         color = if (sourceStatus.startsWith("FAILED")) Color(0xFFFFB36B) else Color.White,
@@ -365,7 +366,12 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${p?.total ?: 0} | ${p?.pendingAi ?: 0} | ${p?.approved ?: 0} | ${p?.excluded ?: 0} | ${((p?.withImage ?: 0) - (p?.remoteImage ?: 0)).coerceAtLeast(0)} | ${p?.remoteImage ?: 0} | ${p?.withoutImage ?: 0} | ${p?.eligibleBeforeImageVerification ?: 0} | ${visibleByPublisher[source.id] ?: 0}",
+                        text = "SESSION raw ${session?.raw ?: 0} · pulled ${session?.pulled ?: 0} · inserted ${session?.inserted ?: 0} · duplicates ${session?.duplicates ?: 0} · cap skipped ${session?.capSkipped ?: 0} · invalid ${session?.invalid ?: 0} · RSS image URLs ${session?.imageUrls ?: 0}",
+                        color = Color(0xFFB8D7E8),
+                        fontSize = 9.sp
+                    )
+                    Text(
+                        text = "DATABASE total ${p?.total ?: 0} · pending ${p?.pendingAi ?: 0} · approved ${p?.approved ?: 0} · excluded ${p?.excluded ?: 0} · local refs ${((p?.withImage ?: 0) - (p?.remoteImage ?: 0)).coerceAtLeast(0)} · remote refs ${p?.remoteImage ?: 0} · no image ${p?.withoutImage ?: 0} · eligible ${p?.eligibleBeforeImageVerification ?: 0} · visible ${visibleByPublisher[source.id] ?: 0}",
                         color = Color.LightGray,
                         fontSize = 9.sp
                     )
