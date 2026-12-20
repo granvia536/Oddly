@@ -347,7 +347,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                 val inventoryEligible = publisherInventory.sumOf { it.eligibleBeforeImageVerification }
                 Text("DATABASE TOTAL: $inventoryTotal articles", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("Pending processing: $inventoryPending · Approved: $inventoryApproved · Excluded: $inventoryExcluded", color = Color.White, fontSize = 11.sp)
-                Text("Image references — local: $inventoryLocalImages · remote only: $inventoryRemoteImages · missing: $inventoryMissingImages", color = Color.White, fontSize = 11.sp)
+                Text("Image references — non-remote: $inventoryLocalImages · remote only: $inventoryRemoteImages · missing: $inventoryMissingImages", color = Color.White, fontSize = 11.sp)
                 Text("Eligible before physical image verification: $inventoryEligible", color = Color.White, fontSize = 11.sp)
                 Text("Currently displayed in Discover: ${deck.size}", color = Color(0xFFB8D7E8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("PER-PUBLISHER BREAKDOWN — ALL SOURCES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -371,7 +371,12 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                         fontSize = 9.sp
                     )
                     Text(
-                        text = "DATABASE total ${p?.total ?: 0} · pending ${p?.pendingAi ?: 0} · approved ${p?.approved ?: 0} · excluded ${p?.excluded ?: 0} · local refs ${((p?.withImage ?: 0) - (p?.remoteImage ?: 0)).coerceAtLeast(0)} · remote refs ${p?.remoteImage ?: 0} · no image ${p?.withoutImage ?: 0} · eligible ${p?.eligibleBeforeImageVerification ?: 0} · visible ${visibleByPublisher[source.id] ?: 0}",
+                        text = "DATABASE total ${p?.total ?: 0} · pending ${p?.pendingAi ?: 0} · approved ${p?.approved ?: 0} · excluded ${p?.excluded ?: 0} · non-remote refs ${((p?.withImage ?: 0) - (p?.remoteImage ?: 0)).coerceAtLeast(0)} · remote refs ${p?.remoteImage ?: 0} · no image ${p?.withoutImage ?: 0} · eligible ${p?.eligibleBeforeImageVerification ?: 0} · visible ${visibleByPublisher[source.id] ?: 0}",
+                        color = Color.LightGray,
+                        fontSize = 9.sp
+                    )
+                    Text(
+                        text = "USER STATE disliked ${p?.disliked ?: 0} · liked ${p?.liked ?: 0} · saved ${p?.saved ?: 0} · unseen ${p?.unseen ?: 0}",
                         color = Color.LightGray,
                         fontSize = 9.sp
                     )
