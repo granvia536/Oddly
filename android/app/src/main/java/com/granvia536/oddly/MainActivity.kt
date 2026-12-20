@@ -1,6 +1,9 @@
 package com.granvia536.oddly
 
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -16,6 +19,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,8 +38,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Brush
@@ -89,8 +98,11 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val isSyncingFeeds by viewModel.isSyncingFeeds.collectAsStateWithLifecycle()
     val selfTestResult by viewModel.selfTestResult.collectAsStateWithLifecycle()
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsStateWithLifecycle()
+    val developerSnapshot by viewModel.developerSnapshot.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableStateOf(OddlyTab.DISCOVER) }
+    var developerOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     val tabStateHolder = rememberSaveableStateHolder()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -240,6 +252,141 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     modifier = contentModifier
                 )
             }
+            }
+        }
+        Text(
+            text = if (developerOpen) "CLOSE DEV" else "DEV",
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 12.dp)
+                .background(Color(0xE6222528)).clickable { developerOpen = !developerOpen }
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+        if (developerOpen) {
+            Column(
+                modifier = Modifier.align(Alignment.TopCenter)
+                    .padding(top = 78.dp, start = 10.dp, end = 10.dp, bottom = 88.dp)
+                    .fillMaxWidth().heightIn(max = 650.dp)
+                    .background(Color(0xF20B0D10))
+                    .verticalScroll(rememberScrollState())
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("ODDLY · FEED DIAGNOSTICS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(
+                    "Session counters · Pulled = valid RSS/Atom entries parsed · Added = inserted into the database",
+                    color = Color.LightGray,
+                    fontSize = 9.sp
+                )
+                val publisherRows = feedSources.sortedBy { it.name.lowercase() }
+                val rawTotal = developerSnapshot.publisherStats.values.sumOf { it.rawEntries }
+                val capTotal = developerSnapshot.publisherStats.values.sumOf { it.capSkipped }
+                Text(
+                    "TOTALS  Raw $rawTotal · Pulled ${developerSnapshot.feedItemsReceived} · Added ${developerSnapshot.articlesAdded}",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Duplicates ${developerSnapshot.duplicateArticlesSkipped} · Invalid ${developerSnapshot.invalidFeedEntries} · Blocked by per-source storage cap $capTotal",
+                    color = Color.LightGray,
+                    fontSize = 10.sp
+                )
+                Text("PER PUBLISHER  ·  stored limit: 20 per source", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("PUBLISHER", color = Color.LightGray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text("PULLED / ADDED / STORED", color = Color.LightGray, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                publisherRows.forEach { source ->
+                    val p = developerSnapshot.publisherStats[source.id]
+                    val status = if (!source.enabled) "DISABLED" else (p?.status ?: source.lastStatus ?: "NOT FETCHED")
+                    val error = p?.lastError?.takeIf { it.isNotBlank() } ?: source.lastError.orEmpty()
+                    val lastFetch = p?.lastFetchMs?.takeIf { it > 0L } ?: source.lastFetchedEpochMs ?: 0L
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (source.id == "gq") Color(0x553B3426) else Color(0x221FFFFFFF))
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (source.id == "gq") "GQ  ·  ${source.name}" else source.name,
+                                color = if (source.id == "gq") Color(0xFFFFD18A) else Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                status,
+                                color = if (status == "FAILED" || status == "UNAVAILABLE") Color(0xFFFF9C8F) else Color.LightGray,
+                                fontSize = 9.sp
+                            )
+                        }
+                        Text(
+                            "Pulled ${p?.pulled ?: 0}  ·  Added ${p?.inserted ?: 0}  ·  Stored ${p?.stored?.toString() ?: "—"} / 20",
+                            color = Color.White,
+                            fontSize = 10.sp
+                        )
+                        Text(
+                            "Raw ${p?.rawEntries ?: 0}  ·  Duplicates ${p?.duplicates ?: 0}  ·  Cap-blocked ${p?.capSkipped ?: 0}  ·  Invalid ${p?.invalid ?: 0}  ·  RSS images ${p?.publisherImages ?: 0}",
+                            color = Color.LightGray,
+                            fontSize = 9.sp
+                        )
+                        if (lastFetch > 0L) {
+                            Text(
+                                "Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(lastFetch))} · ${p?.lastDurationMs ?: 0} ms",
+                                color = Color.LightGray,
+                                fontSize = 9.sp
+                            )
+                        }
+                        if (error.isNotBlank()) {
+                            Text("ERROR: $error", color = Color(0xFFFF9C8F), fontSize = 9.sp)
+                        }
+                    }
+                }
+                Text("DOWNSTREAM PIPELINE", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text(
+                    "Waiting for curation ${developerSnapshot.pendingAi} · Waiting for images ${developerSnapshot.pendingImages}",
+                    color = Color.White,
+                    fontSize = 10.sp
+                )
+                Text(
+                    "Discover candidates ${developerSnapshot.discoverCandidates} · Image verified ${developerSnapshot.discoverImageVerified} · Visible ${developerSnapshot.discoverVisible} · Deck now ${deck.size}",
+                    color = Color.White,
+                    fontSize = 10.sp
+                )
+                developerSnapshot.stages.firstOrNull { it.name == "Publisher fetch" }?.let { stage ->
+                    Text(
+                        "Fetch jobs: ${stage.completed} succeeded · ${stage.failed} failed · ${stage.active} active",
+                        color = Color.White,
+                        fontSize = 10.sp
+                    )
+                }
+                if (developerSnapshot.events.isNotEmpty()) {
+                    Text("RECENT ERRORS / EVENTS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    developerSnapshot.events.take(6).forEach { event ->
+                        Text(
+                            "${event.category}: ${event.detail}" + if (event.error.isNotBlank()) " · ${event.error}" else "",
+                            color = if (event.error.isNotBlank()) Color(0xFFFF9C8F) else Color.LightGray,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Text("COPY REPORT", modifier = Modifier.clickable {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Oddly feed diagnostics", viewModel.developerReport()))
+                    }, color = Color(0xFFB8D7E8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("RESET SESSION", modifier = Modifier.clickable {
+                        viewModel.resetDeveloperMonitor()
+                    }, color = Color(0xFFFFC58A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("CLOSE", modifier = Modifier.clickable { developerOpen = false }, color = Color.White, fontSize = 10.sp)
+                }
+                Text(
+                    "Pulled / Added / duplicate / cap-blocked counts reset when the app process restarts. Stored counts come from the database.",
+                    color = Color.LightGray,
+                    fontSize = 9.sp
+                )
             }
         }
         }
