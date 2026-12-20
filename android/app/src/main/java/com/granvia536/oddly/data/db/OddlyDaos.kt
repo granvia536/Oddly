@@ -8,6 +8,23 @@ import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+data class PublisherArticleCounts(
+    val publisherId: String,
+    val publisherName: String,
+    val total: Int,
+    val pendingAi: Int,
+    val approved: Int,
+    val excluded: Int,
+    val withImage: Int,
+    val withoutImage: Int,
+    val remoteImage: Int,
+    val disliked: Int,
+    val liked: Int,
+    val saved: Int,
+    val unseen: Int,
+    val eligibleBeforeImageVerification: Int
+)
+
 @Dao
 interface ArticleDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -129,6 +146,32 @@ interface ArticleDao {
         WHERE id = :articleId AND imageUrl = :expectedImageUrl
     """)
     suspend fun clearInvalidLocalArticleImage(articleId: String, expectedImageUrl: String)
+
+    @Query(
+        """
+        SELECT
+            publisherId AS publisherId,
+            publisherName AS publisherName,
+            COUNT(*) AS total,
+            SUM(CASE WHEN aiProcessed = 0 THEN 1 ELSE 0 END) AS pendingAi,
+            SUM(CASE WHEN aiProcessed = 1 AND aiExcluded = 0 THEN 1 ELSE 0 END) AS approved,
+            SUM(CASE WHEN aiProcessed = 1 AND aiExcluded = 1 THEN 1 ELSE 0 END) AS excluded,
+            SUM(CASE WHEN imageUrl IS NOT NULL AND imageUrl != '' THEN 1 ELSE 0 END) AS withImage,
+            SUM(CASE WHEN imageUrl IS NULL OR imageUrl = '' THEN 1 ELSE 0 END) AS withoutImage,
+            SUM(CASE WHEN imageUrl LIKE 'http%' THEN 1 ELSE 0 END) AS remoteImage,
+            SUM(CASE WHEN swipeState = -1 THEN 1 ELSE 0 END) AS disliked,
+            SUM(CASE WHEN swipeState = 1 THEN 1 ELSE 0 END) AS liked,
+            SUM(CASE WHEN isSaved = 1 THEN 1 ELSE 0 END) AS saved,
+            SUM(CASE WHEN swipeState = 0 THEN 1 ELSE 0 END) AS unseen,
+            SUM(CASE WHEN imageUrl IS NOT NULL AND imageUrl != ''
+                AND aiProcessed = 1 AND aiExcluded = 0 AND imageUrl NOT LIKE 'http%'
+                AND swipeState != -1 THEN 1 ELSE 0 END) AS eligibleBeforeImageVerification
+        FROM articles
+        GROUP BY publisherId, publisherName
+        ORDER BY publisherName COLLATE NOCASE
+        """
+    )
+    fun observePublisherArticleCounts(): Flow<List<PublisherArticleCounts>>
 
     @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 0")
     fun observePendingAiCount(): Flow<Int>
