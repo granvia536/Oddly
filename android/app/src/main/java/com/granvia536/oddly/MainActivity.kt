@@ -351,7 +351,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                 Text("Eligible before physical image verification: $inventoryEligible", color = Color.White, fontSize = 11.sp)
                 Text("Currently displayed in Discover: ${deck.size}", color = Color(0xFFB8D7E8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("PER-PUBLISHER BREAKDOWN — ALL SOURCES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                Text("DB total | pending | approved | excluded | local img | remote img | no img | eligible | visible", color = Color.LightGray, fontSize = 9.sp)
+                Text("DB total | pending | approved | excluded | non-remote img refs | remote img refs | no img | eligible | visible", color = Color.LightGray, fontSize = 9.sp)
                 val inventoryById = publisherInventory.associateBy { it.publisherId }
                 val visibleByPublisher = deck.groupingBy { it.article.publisherId }.eachCount()
                 feedSources.sortedBy { it.publisher.lowercase() }.forEach { source ->
