@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -214,6 +215,13 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             container.preferenceEngine.consolidateKeywordPreferences()
             container.feedCollector.ensureDefaultSourcesSeeded()
+            feedSourceDao.observeAll().first().forEach { source ->
+                container.developerMonitor.publisherStored(
+                    source.id,
+                    source.name,
+                    articleDao.countArticlesForSource(source.id)
+                )
+            }
         }
         WorkManager.getInstance(app)
             .getWorkInfosForUniqueWorkLiveData("oddly_immediate_feed_sync")
