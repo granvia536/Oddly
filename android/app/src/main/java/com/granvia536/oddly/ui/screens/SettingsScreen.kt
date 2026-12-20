@@ -13,12 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Refresh
@@ -31,13 +28,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.granvia536.oddly.data.ai.AiEngineStatus
 import com.granvia536.oddly.data.ai.ModelDownloadState
 import com.granvia536.oddly.data.ai.SelfTestResult
@@ -72,6 +67,7 @@ fun SettingsScreen(
     isRunningSelfTest: Boolean,
     onSetThemeMode: (ThemeMode) -> Unit,
     onSetDarkArticleReader: (Boolean) -> Unit,
+    onSetMaxArticleViewsBeforeHide: (Int) -> Unit,
     onSetLanguageFilter: (LanguageFilter) -> Unit,
     onSetRefreshInterval: (Long) -> Unit,
     onSetBackendPref: (AiBackendPreference) -> Unit,
@@ -86,14 +82,11 @@ fun SettingsScreen(
     onSetSaveTasteBackupLocally: (Boolean) -> Unit,
     onSaveTasteBackup: () -> Unit,
     onLoadTasteBackup: () -> Unit,
-    learnedKeywordStrikes: Map<String, Int> = emptyMap(),
-    onToggleLearnedKeywordAllowed: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var strictKeywordsDraft by remember(settings.customBlockedKeywords) {
         mutableStateOf(settings.customBlockedKeywords)
     }
-    var showLearnedExclusions by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -111,9 +104,33 @@ fun SettingsScreen(
             }
         }
 
-        // Model setup is visible even while normal feed curation remains Kotlin-only.
         item {
-            Text("Gemma is used only for the separate overnight keyword-learning task. Normal feed curation continues to use Kotlin rules.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            var maxViewsDraft by remember(settings.maxArticleViewsBeforeHide) {
+                mutableStateOf(settings.maxArticleViewsBeforeHide.toString())
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Discover", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = maxViewsDraft,
+                    onValueChange = { value ->
+                        val digitsOnly = value.filter { it.isDigit() }.take(3)
+                        maxViewsDraft = digitsOnly
+                        digitsOnly.toIntOrNull()?.let { onSetMaxArticleViewsBeforeHide(it.coerceIn(1, 100)) }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Views before hiding") },
+                    supportingText = {
+                        Text("Hide an unread article after this many appearances in Discover (1–100). Reading an article hides it immediately unless it is liked or bookmarked.")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            }
+        }
+
+        // Model setup for full-article Gemma assessment.
+        item {
+            Text("New stories are extracted from the publisher page and assessed by on-device Gemma before entering Discover. Incomplete or restricted articles are not treated as assessed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // On-device AI Model Status & Live Self-Test
         item {
@@ -236,19 +253,6 @@ fun SettingsScreen(
         }
 
 
-        // Strict Content Exclusions
-        item {
-            Card(shape = RoundedCornerShape(1.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Learned Exclusions", style = MaterialTheme.typography.headlineSmall)
-                    Text("${learnedKeywordStrikes.size} phrases learned from your rejected articles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { showLearnedExclusions = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("View and manage learned exclusions")
-                    }
-                }
-            }
-        }
-
         item {
             Card(
                 shape = RoundedCornerShape(1.dp),
@@ -260,7 +264,7 @@ fun SettingsScreen(
                 ) {
                     Text("Strict Content Exclusions", style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        text = "Local Kotlin rules run without Gemma. They check new stories against these filters before they enter the feed. (${stats.excludedCount} previously filtered)",
+                        text = "These strict exclusions are checked against the extracted full article before it enters the feed. (${stats.excludedCount} previously filtered)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -459,55 +463,4 @@ fun SettingsScreen(
         }
     }
 
-    if (showLearnedExclusions) {
-        Dialog(
-            onDismissRequest = { showLearnedExclusions = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    IconButton(onClick = { showLearnedExclusions = false }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                    Text("Learned Exclusions", style = MaterialTheme.typography.headlineSmall)
-                }
-                Text(
-                    "A phrase is blocked after five different rejected articles within 60 days. Mixed-topic articles remain eligible if they contain another subject keyword.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (learnedKeywordStrikes.isEmpty()) {
-                    Text("No rejection patterns learned yet.", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    learnedKeywordStrikes.toList()
-                        .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
-                        .forEach { (phrase, count) ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(phrase, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                    Text(
-                                        "$count rejected articles" + if (count >= 5) " · automatic block" else " · learning",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                TextButton(onClick = { onToggleLearnedKeywordAllowed(phrase) }) {
-                                    Text(if (settings.learnedAllowedKeywords.split(",").any { it.trim().equals(phrase, true) }) "Block again" else "Allow")
-                                }
-                            }
-                            HorizontalDivider()
-                        }
-                }
-            }
-        }
-    }
 }

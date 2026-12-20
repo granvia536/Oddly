@@ -62,7 +62,8 @@ fun DiscoverScreen(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
-    onCorrectTags: (articleId: String, subject: String, tone: String, humour: String) -> Unit,
+    onArticleSeen: (String) -> Unit,
+    onArticleRead: (String) -> Unit,
     onSyncFeeds: () -> Unit,
     onAnalyzeMore: () -> Unit,
     onReplaySeen: () -> Unit,
@@ -73,7 +74,6 @@ fun DiscoverScreen(
     modifier: Modifier = Modifier
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
-    var openInEditMode by remember { mutableStateOf(false) }
 
     val headerStatus = when {
         deck.isNotEmpty() -> "${deck.size} stories ready"
@@ -94,12 +94,9 @@ fun DiscoverScreen(
                     onSwipe = onSwipe,
                     onUndo = onUndo,
                     onToggleSave = onToggleSave,
+                    onArticleSeen = onArticleSeen,
+                    onArticleRead = onArticleRead,
                     onOpenDetails = {
-                        openInEditMode = false
-                        selectedDetail = it
-                    },
-                    onOpenEditTags = {
-                        openInEditMode = true
                         selectedDetail = it
                     },
                     headerStatus = headerStatus,
@@ -130,7 +127,11 @@ fun DiscoverScreen(
                         Text(
                             text = when {
                                 analysisProgress.isRunning -> "Getting stories ready…"
-                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Waiting for Local Rules"
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
+                                    "${stats.pendingAiCount} Stories Waiting for Gemma"
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.Error ->
+                                    "Gemma Could Not Start"
+                                stats.pendingAiCount > 0 -> "${stats.pendingAiCount} Stories Waiting for Gemma"
                                 else -> "You're All Caught Up"
                             },
                             style = MaterialTheme.typography.headlineSmall,
@@ -140,8 +141,12 @@ fun DiscoverScreen(
                             text = when {
                                 analysisProgress.isRunning ->
                                     "New stories will appear here as soon as they are downloaded."
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.ModelMissing ->
+                                    "Import your .litertlm model in Settings. Oddly will extract four keywords from articles automatically once Gemma is ready."
+                                stats.pendingAiCount > 0 && engineStatus is AiEngineStatus.Error ->
+                                    (engineStatus as AiEngineStatus.Error).message
                                 stats.pendingAiCount > 0 ->
-                                    "Tap below to process the next batch using local Kotlin rules."
+                                    "Gemma is extracting four keywords from publisher articles. Stories appear here after keyword extraction and image preparation."
                                 else ->
                                     "Fetch fresh articles from your publishers or replay previously seen cards if you'd like another look."
                             },
@@ -151,11 +156,15 @@ fun DiscoverScreen(
 
                         if (stats.pendingAiCount > 0 && !analysisProgress.isRunning) {
                             Button(
-                                onClick = onAnalyzeMore,
+                                onClick = if (engineStatus is AiEngineStatus.ModelMissing) onImportLocalModel else onAnalyzeMore,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(1.dp)
                             ) {
-                                Text("Curate Next Batch (${stats.pendingAiCount} pending)", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    if (engineStatus is AiEngineStatus.ModelMissing) "Import Gemma Model"
+                                    else "Retry Keyword Extraction",
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
                         } else if (!analysisProgress.isRunning) {
                             Button(
@@ -190,7 +199,10 @@ fun DiscoverScreen(
             article = freshRanked.article,
             darkMode = settings.darkArticleReader,
             onDismiss = { selectedDetail = null },
-            onLoadArticleText = onLoadArticleText
+            onLoadArticleText = onLoadArticleText,
+            onArticleRead = onArticleRead,
+            onToggleSave = onToggleSave,
+            onSwipe = onSwipe
         )
     }
 }

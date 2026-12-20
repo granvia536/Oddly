@@ -22,8 +22,9 @@ android {
         applicationId = "com.granvia536.oddly"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        val appVersionCode = providers.gradleProperty("versionCode").orElse("584").get().toInt()
+        versionCode = appVersionCode
+        versionName = "1.0.$appVersionCode"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

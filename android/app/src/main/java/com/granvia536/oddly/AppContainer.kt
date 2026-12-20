@@ -1,10 +1,11 @@
 package com.granvia536.oddly
 
 import android.content.Context
-import com.granvia536.oddly.data.ai.GemmaKeywordStore
 import com.granvia536.oddly.data.ai.LocalAiEngineManager
+import com.granvia536.oddly.data.ai.FullArticleGemmaProcessor
 import com.granvia536.oddly.data.ai.ModelDownloadManager
 import com.granvia536.oddly.data.debug.DeveloperMonitor
+import com.granvia536.oddly.data.debug.GemmaTraceLogger
 import com.granvia536.oddly.data.db.OddlyDatabase
 import com.granvia536.oddly.data.prefs.AppPreferences
 import com.granvia536.oddly.data.rss.FeedCollector
@@ -18,8 +19,8 @@ class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
     val developerMonitor: DeveloperMonitor = DeveloperMonitor()
+    val gemmaTraceLogger: GemmaTraceLogger = GemmaTraceLogger(appContext)
     val preferences: AppPreferences = AppPreferences(appContext)
-    val gemmaKeywordStore: GemmaKeywordStore = GemmaKeywordStore(appContext)
     val database: OddlyDatabase = OddlyDatabase.build(appContext)
 
     val okHttpClient: OkHttpClient = OkHttpClient.Builder()
@@ -47,7 +48,17 @@ class AppContainer(context: Context) {
     val aiEngineManager: LocalAiEngineManager = LocalAiEngineManager(
         context = appContext,
         downloadManager = modelDownloadManager,
-        preferences = preferences
+        preferences = preferences,
+        traceLogger = gemmaTraceLogger
+    )
+
+    val fullArticleGemmaProcessor: FullArticleGemmaProcessor = FullArticleGemmaProcessor(
+        articleDao = database.articleDao(),
+        articleReader = articleReaderRepository,
+        aiEngine = aiEngineManager,
+        preferences = preferences,
+        monitor = developerMonitor,
+        traceLogger = gemmaTraceLogger
     )
 
     val feedCollector: FeedCollector = FeedCollector(

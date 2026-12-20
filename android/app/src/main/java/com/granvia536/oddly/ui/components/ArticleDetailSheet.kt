@@ -269,66 +269,83 @@ fun ArticleDetailSheet(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "On-Device Gemma 3 1B Analysis",
+                                text = if (article.isGemmaRawOutputDiagnostic) "Gemma raw response test" else "On-Device Gemma 3 1B Analysis",
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
-                        TextButton(onClick = { isEditing = !isEditing }) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (isEditing) "Close" else "Correct")
+                        if (!article.isGemmaRawOutputDiagnostic) {
+                            TextButton(onClick = { isEditing = !isEditing }) {
+                                Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(if (isEditing) "Close" else "Correct")
+                            }
                         }
                     }
 
-                    Text(
-                        text = "Why recommended: ${ranked.recommendationReason}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    if (!article.aiSimilaritySummary.isNullOrBlank()) {
+                    if (article.isGemmaRawOutputDiagnostic) {
                         Text(
-                            text = "Taste similarity: ${article.aiSimilaritySummary}",
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "RAW GEMMA RESPONSE · PLAIN TEXT TEST · NOT PARSED OR CATEGORISED",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = article.aiSimilaritySummary.orEmpty()
+                                .removePrefix(com.granvia536.oddly.data.db.ArticleEntity.GEMMA_RAW_OUTPUT_PREFIX),
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
+                    } else {
+                        Text(
+                            text = "Why recommended: ${ranked.recommendationReason}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
 
-                    HorizontalDivider()
-
-                    MetadataRow("Main Subject", article.effectiveSubject)
-                    if (article.subcategories.isNotEmpty()) {
-                        MetadataRow("Subcategories", article.subcategories.joinToString(" · "))
-                    }
-                    MetadataRow("Editorial Tone", article.effectiveTone)
-                    MetadataRow("Humour Type", article.effectiveHumour)
-                    if (article.qualities.isNotEmpty()) {
-                        MetadataRow("Qualities", article.qualities.joinToString(", "))
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text("Unusualness Score", style = MaterialTheme.typography.labelMedium)
+                        if (!article.aiSimilaritySummary.isNullOrBlank()) {
                             Text(
-                                "${(article.aiUnusualnessScore * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
+                                text = "Article summary: ${article.aiSimilaritySummary}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { article.aiUnusualnessScore.coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                        )
+
+                        HorizontalDivider()
+
+                        MetadataRow("Main Subject", article.effectiveSubject)
+                        if (article.subcategories.isNotEmpty()) {
+                            MetadataRow("Subcategories", article.subcategories.joinToString(" · "))
+                        }
+                        MetadataRow("Editorial Tone", article.effectiveTone)
+                        MetadataRow("Humour Type", article.effectiveHumour)
+                        if (article.qualities.isNotEmpty()) {
+                            MetadataRow("Qualities", article.qualities.joinToString(", "))
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Unusualness Score", style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    "${(article.aiUnusualnessScore * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { article.aiUnusualnessScore.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            if (isEditing) {
+            if (isEditing && !article.isGemmaRawOutputDiagnostic) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)

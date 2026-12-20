@@ -47,6 +47,11 @@ data class ArticleEntity(
     val aiExclusionReason: String? = null,
     val aiSimilaritySummary: String? = null,
     val aiConfidence: Float = 0f,
+    @ColumnInfo(defaultValue = "0") val aiAttemptCount: Int = 0,
+    val aiNextAttemptAtEpochMs: Long? = null,
+    val aiLastError: String? = null,
+    @ColumnInfo(defaultValue = "0") val aiArticleTextLength: Int = 0,
+    @ColumnInfo(defaultValue = "0") val aiChunkCount: Int = 0,
 
     // User correction overrides
     val userCorrectedSubject: String? = null,
@@ -56,6 +61,9 @@ data class ArticleEntity(
     // User state
     val isSaved: Boolean = false,
     val savedAtEpochMs: Long? = null,
+    @ColumnInfo(defaultValue = "0") val feedViewCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val firstFeedSeenAtEpochMs: Long? = null,
+    val readAtEpochMs: Long? = null,
     /**
      * 0 = UNSEEN, 1 = LIKED, -1 = DISLIKED
      */
@@ -80,13 +88,18 @@ data class ArticleEntity(
     val subcategories: List<String>
         get() = aiSubcategoriesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-    val keywords: List<String>
-        get() = keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
     val qualities: List<String>
         get() = aiQualitiesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
+    val keywords: List<String>
+        get() = keywordsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** True when aiSimilaritySummary contains an unparsed diagnostic model response. */
+    val isGemmaRawOutputDiagnostic: Boolean
+        get() = aiSimilaritySummary?.startsWith(GEMMA_RAW_OUTPUT_PREFIX) == true
+
     companion object {
+        const val GEMMA_RAW_OUTPUT_PREFIX = "[ODDLY_GEMMA_RAW_OUTPUT]\\n"
         const val SWIPE_UNSEEN = 0
         const val SWIPE_LIKED = 1
         const val SWIPE_DISLIKED = -1

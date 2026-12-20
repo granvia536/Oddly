@@ -3,6 +3,7 @@ package com.granvia536.oddly.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,19 +19,25 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,18 +53,29 @@ fun ArticleReaderScreen(
     article: ArticleEntity,
     darkMode: Boolean,
     onDismiss: () -> Unit,
-    onLoadArticleText: suspend (String) -> String
+    onLoadArticleText: suspend (String) -> String,
+    onArticleRead: (String) -> Unit,
+    onToggleSave: (ArticleEntity) -> Unit,
+    onSwipe: (ArticleEntity, Boolean) -> Unit,
 ) {
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
     var loadError by remember(article.id) { mutableStateOf<String?>(null) }
     var isLoading by remember(article.id) { mutableStateOf(true) }
+    var isSaved by remember(article.id) { mutableStateOf(article.isSaved) }
+    var horizontalDrag by remember(article.id) { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(article.id, article.isSaved) {
+        isSaved = article.isSaved
+    }
 
     LaunchedEffect(article.id, article.url) {
         isLoading = true
         articleText = null
         loadError = null
         try {
-            articleText = onLoadArticleText(article.url)
+            val loadedText = onLoadArticleText(article.url)
+            articleText = loadedText
+            if (loadedText.isNotBlank()) onArticleRead(article.id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -84,6 +102,34 @@ fun ArticleReaderScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer {
+                    translationX = horizontalDrag
+                    rotationZ = if (size.width > 0f) (horizontalDrag / size.width) * 5f else 0f
+                }
+                .pointerInput(article.id, article.swipeState) {
+                    if (article.swipeState != ArticleEntity.SWIPE_LIKED) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                val voteThreshold = size.width * 0.28f
+                                val vote = when {
+                                    horizontalDrag > voteThreshold -> true
+                                    horizontalDrag < -voteThreshold -> false
+                                    else -> null
+                                }
+                                horizontalDrag = 0f
+                                if (vote != null) {
+                                    onSwipe(article, vote)
+                                    onDismiss()
+                                }
+                            },
+                            onDragCancel = { horizontalDrag = 0f },
+                            onHorizontalDrag = { change, amount ->
+                                change.consume()
+                                horizontalDrag += amount
+                            }
+                        )
+                    }
+                }
                 .background(pageBrush)
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .verticalScroll(rememberScrollState())
@@ -106,26 +152,18 @@ fun ArticleReaderScreen(
                         modifier = Modifier.padding(8.dp).size(25.dp)
                     )
                 }
-            }
-
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = "EXTRACTED KEYWORDS",
-                    color = mutedColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Text(
-                    text = article.keywords.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-                        ?: "No keywords extracted yet",
-                    color = mutedColor,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp
-                )
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                IconButton(onClick = {
+                    onToggleSave(article.copy(isSaved = isSaved))
+                    isSaved = !isSaved
+                }) {
+                    Icon(
+                        imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = if (isSaved) "Remove bookmark" else "Bookmark article",
+                        tint = Color.White,
+                        modifier = Modifier.size(25.dp)
+                    )
+                }
             }
 
             Text(
@@ -135,6 +173,16 @@ fun ArticleReaderScreen(
                 lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold
             )
+
+            if (article.keywords.isNotEmpty()) {
+                Text(
+                    text = "KEYWORDS  ·  " + article.keywords.joinToString("  ·  "),
+                    color = mutedColor,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
 
             when {
                 isLoading -> Box(
