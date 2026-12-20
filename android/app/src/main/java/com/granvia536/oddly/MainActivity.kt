@@ -100,6 +100,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
     val engineStatus by viewModel.aiEngineStatus.collectAsStateWithLifecycle()
     val analysisProgress by viewModel.analysisProgress.collectAsStateWithLifecycle()
     val developerSnapshot by viewModel.developerSnapshot.collectAsStateWithLifecycle()
+    val publisherInventory by viewModel.publisherInventory.collectAsStateWithLifecycle()
     val gemmaNightStatus by viewModel.gemmaNightStatus.collectAsStateWithLifecycle()
     val isSyncingFeeds by viewModel.isSyncingFeeds.collectAsStateWithLifecycle()
     val selfTestResult by viewModel.selfTestResult.collectAsStateWithLifecycle()
@@ -335,9 +336,39 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                         fontSize = 10.sp
                     )
                 }
-                Text("PUBLISHERS", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                developerSnapshot.publishers.forEach { (name, status) ->
-                    Text("$name — $status", color = Color.White, fontSize = 10.sp)
+                Text("LIVE DATABASE INVENTORY", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                val inventoryTotal = publisherInventory.sumOf { it.total }
+                val inventoryPending = publisherInventory.sumOf { it.pendingAi }
+                val inventoryApproved = publisherInventory.sumOf { it.approved }
+                val inventoryExcluded = publisherInventory.sumOf { it.excluded }
+                val inventoryLocalImages = publisherInventory.sumOf { (it.withImage - it.remoteImage).coerceAtLeast(0) }
+                val inventoryRemoteImages = publisherInventory.sumOf { it.remoteImage }
+                val inventoryMissingImages = publisherInventory.sumOf { it.withoutImage }
+                val inventoryEligible = publisherInventory.sumOf { it.eligibleBeforeImageVerification }
+                Text("DATABASE TOTAL: $inventoryTotal articles", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("Pending processing: $inventoryPending · Approved: $inventoryApproved · Excluded: $inventoryExcluded", color = Color.White, fontSize = 11.sp)
+                Text("Image references — local: $inventoryLocalImages · remote only: $inventoryRemoteImages · missing: $inventoryMissingImages", color = Color.White, fontSize = 11.sp)
+                Text("Eligible before physical image verification: $inventoryEligible", color = Color.White, fontSize = 11.sp)
+                Text("Currently displayed in Discover: ${deck.size}", color = Color(0xFFB8D7E8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("PER-PUBLISHER BREAKDOWN — ALL SOURCES", color = Color(0xFFB8C6D0), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("DB total | pending | approved | excluded | local img | remote img | no img | eligible | visible", color = Color.LightGray, fontSize = 9.sp)
+                val inventoryById = publisherInventory.associateBy { it.publisherId }
+                val visibleByPublisher = deck.groupingBy { it.article.publisherId }.eachCount()
+                feedSources.sortedBy { it.publisher.lowercase() }.forEach { source ->
+                    val p = inventoryById[source.id]
+                    val sourceStatus = developerSnapshot.publishers[source.name]
+                        ?: if (source.enabled) "No fetch recorded this session" else "Disabled"
+                    Text(
+                        text = "${source.publisher} [${source.id}] — ${sourceStatus}",
+                        color = if (sourceStatus.startsWith("FAILED")) Color(0xFFFFB36B) else Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "${p?.total ?: 0} | ${p?.pendingAi ?: 0} | ${p?.approved ?: 0} | ${p?.excluded ?: 0} | ${((p?.withImage ?: 0) - (p?.remoteImage ?: 0)).coerceAtLeast(0)} | ${p?.remoteImage ?: 0} | ${p?.withoutImage ?: 0} | ${p?.eligibleBeforeImageVerification ?: 0} | ${visibleByPublisher[source.id] ?: 0}",
+                        color = Color.LightGray,
+                        fontSize = 9.sp
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Text("COPY REPORT", modifier = Modifier.clickable {
