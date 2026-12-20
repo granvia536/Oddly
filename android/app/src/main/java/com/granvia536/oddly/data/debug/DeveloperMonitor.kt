@@ -255,7 +255,19 @@ class DeveloperMonitor {
         synchronized(lock) {
             stageMap.clear()
             publisherMap.clear()
+            val storedPublisherStats = publisherStatsMap.values.map { publisher ->
+                publisher.copy(
+                    rawEntries = 0,
+                    pulled = 0,
+                    inserted = 0,
+                    duplicates = 0,
+                    capSkipped = 0,
+                    invalid = 0,
+                    publisherImages = 0
+                )
+            }
             publisherStatsMap.clear()
+            storedPublisherStats.forEach { publisherStatsMap[it.sourceId] = it }
             eventList.clear()
             articlesAdded = 0
             gemmaProcessed = 0
