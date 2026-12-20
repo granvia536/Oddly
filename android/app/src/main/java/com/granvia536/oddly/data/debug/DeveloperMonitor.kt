@@ -24,10 +24,28 @@ data class DeveloperEvent(
     val error: String = ""
 )
 
+data class DeveloperPublisherStats(
+    val sourceId: String,
+    val name: String,
+    val rawEntries: Int = 0,
+    val pulled: Int = 0,
+    val inserted: Int = 0,
+    val duplicates: Int = 0,
+    val capSkipped: Int = 0,
+    val invalid: Int = 0,
+    val publisherImages: Int = 0,
+    val stored: Int = 0,
+    val status: String = "Not fetched",
+    val lastError: String = "",
+    val lastFetchMs: Long = 0,
+    val lastDurationMs: Long = 0
+)
+
 data class DeveloperSnapshot(
     val stages: List<DeveloperStage> = emptyList(),
     val events: List<DeveloperEvent> = emptyList(),
     val publishers: Map<String, String> = emptyMap(),
+    val publisherStats: Map<String, DeveloperPublisherStats> = emptyMap(),
     val articlesAdded: Int = 0,
     val gemmaProcessed: Int = 0,
     val imagesDownloaded: Int = 0,
@@ -47,6 +65,7 @@ class DeveloperMonitor {
     private val lock = Any()
     private val stageMap = linkedMapOf<String, DeveloperStage>()
     private val publisherMap = linkedMapOf<String, String>()
+    private val publisherStatsMap = linkedMapOf<String, DeveloperPublisherStats>()
     private val eventList = ArrayDeque<DeveloperEvent>()
     private var articlesAdded = 0
     private var gemmaProcessed = 0
@@ -112,6 +131,77 @@ class DeveloperMonitor {
         synchronized(lock) { publisherMap[name] = status; publish() }
     }
 
+    fun publisherFetchStarted(sourceId: String, name: String) {
+        synchronized(lock) {
+            val old = publisherStatsMap[sourceId] ?: DeveloperPublisherStats(sourceId, name)
+            publisherStatsMap[sourceId] = old.copy(name = name, status = "FETCHING", lastError = "")
+            publish()
+        }
+    }
+
+    fun publisherFetchResult(
+        sourceId: String,
+        name: String,
+        rawEntries: Int,
+        pulled: Int,
+        invalid: Int,
+        publisherImages: Int,
+        success: Boolean,
+        error: String,
+        durationMs: Long
+    ) {
+        synchronized(lock) {
+            val old = publisherStatsMap[sourceId] ?: DeveloperPublisherStats(sourceId, name)
+            publisherStatsMap[sourceId] = old.copy(
+                name = name,
+                rawEntries = old.rawEntries + rawEntries.coerceAtLeast(0),
+                pulled = old.pulled + pulled.coerceAtLeast(0),
+                invalid = old.invalid + invalid.coerceAtLeast(0),
+                publisherImages = old.publisherImages + publisherImages.coerceAtLeast(0),
+                status = if (success) "OK" else "FAILED",
+                lastError = error.take(300),
+                lastFetchMs = System.currentTimeMillis(),
+                lastDurationMs = durationMs.coerceAtLeast(0)
+            )
+            publish()
+        }
+    }
+
+    fun publisherAdded(sourceId: String, name: String, count: Int) {
+        if (count <= 0) return
+        synchronized(lock) {
+            val old = publisherStatsMap[sourceId] ?: DeveloperPublisherStats(sourceId, name)
+            publisherStatsMap[sourceId] = old.copy(name = name, inserted = old.inserted + count)
+            publish()
+        }
+    }
+
+    fun publisherDuplicate(sourceId: String, name: String, count: Int = 1) {
+        if (count <= 0) return
+        synchronized(lock) {
+            val old = publisherStatsMap[sourceId] ?: DeveloperPublisherStats(sourceId, name)
+            publisherStatsMap[sourceId] = old.copy(name = name, duplicates = old.duplicates + count)
+            publish()
+        }
+    }
+
+    fun publisherCapSkipped(sourceId: String, name: String, count: Int) {
+        if (count <= 0) return
+        synchronized(lock) {
+            val old = publisherStatsMap[sourceId] ?: DeveloperPublisherStats(sourceId, name)
+            publisherStatsMap[sourceId] = old.copy(name = name, capSkipped = old.capSkipped + count)
+            publish()
+        }
+    }
+
+    fun publisherStored(sourceId: String, name: String, count: Int) {
+        synchronized(lock) {
+            val old = publisherStatsMap[sourceId] ?: DeveloperPublisherStats(sourceId, name)
+            publisherStatsMap[sourceId] = old.copy(name = name, stored = count.coerceAtLeast(0))
+            publish()
+        }
+    }
+
     fun articleAdded(count: Int) {
         synchronized(lock) { articlesAdded += count; publish() }
     }
@@ -165,6 +255,7 @@ class DeveloperMonitor {
         synchronized(lock) {
             stageMap.clear()
             publisherMap.clear()
+            publisherStatsMap.clear()
             eventList.clear()
             articlesAdded = 0
             gemmaProcessed = 0
@@ -198,7 +289,10 @@ class DeveloperMonitor {
             appendLine("Discover images verified: $discoverImageVerified")
             appendLine("Discover visible after filters: $discoverVisible")
             appendLine()
-            appendLine("PUBLISHERS")
+            appendLine("PUBLISHERS (session totals)")
+            publisherStatsMap.values.sortedBy { it.name.lowercase() }.forEach { p ->
+                appendLine(p.name + " [" + p.sourceId + "]: raw=" + p.rawEntries + ", pulled=" + p.pulled + ", inserted=" + p.inserted + ", duplicates=" + p.duplicates + ", capSkipped=" + p.capSkipped + ", invalid=" + p.invalid + ", images=" + p.publisherImages + ", stored=" + p.stored + "/20, status=" + p.status + ", lastError=" + p.lastError + ", lastFetchMs=" + p.lastFetchMs + ", durationMs=" + p.lastDurationMs)
+            }
             publisherMap.forEach { (name, status) -> appendLine("$name: $status") }
             appendLine()
             appendLine("PROCESSING STAGES")
@@ -216,6 +310,7 @@ class DeveloperMonitor {
             stages = stageMap.values.toList(),
             events = eventList.toList(),
             publishers = publisherMap.toMap(),
+            publisherStats = publisherStatsMap.toMap(),
             articlesAdded = articlesAdded,
             gemmaProcessed = gemmaProcessed,
             imagesDownloaded = imagesDownloaded,
