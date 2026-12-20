@@ -300,7 +300,8 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                 }
                 publisherRows.forEach { source ->
                     val p = developerSnapshot.publisherStats[source.id]
-                    val status = if (!source.enabled) "DISABLED" else (p?.status ?: source.lastStatus ?: "NOT FETCHED")
+                    val status = if (!source.enabled) "DISABLED" else
+                        p?.status?.takeIf { it != "Not fetched" } ?: source.lastStatus ?: "NOT FETCHED"
                     val error = p?.lastError?.takeIf { it.isNotBlank() } ?: source.lastError.orEmpty()
                     val lastFetch = p?.lastFetchMs?.takeIf { it > 0L } ?: source.lastFetchedEpochMs ?: 0L
                     Column(
