@@ -17,6 +17,7 @@ import com.granvia536.oddly.data.debug.DeveloperSnapshot
 import com.granvia536.oddly.data.db.ArticleEntity
 import com.granvia536.oddly.data.db.FeedSourceEntity
 import com.granvia536.oddly.data.db.PreferenceWeightEntity
+import com.granvia536.oddly.data.db.PublisherArticleCounts
 import com.granvia536.oddly.data.db.SwipeHistoryEntity
 import com.granvia536.oddly.data.prefs.AiBackendPreference
 import com.granvia536.oddly.data.prefs.LanguageFilter
@@ -71,7 +72,18 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     val gemmaNightStatus = container.gemmaKeywordStore.status
 
     fun resetDeveloperMonitor() = container.developerMonitor.reset()
-    fun developerReport(): String = container.developerMonitor.report()
+    val publisherInventory: StateFlow<List<PublisherArticleCounts>> = articleDao.observePublisherArticleCounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun developerReport(): String = buildString {
+        append(container.developerMonitor.report())
+        appendLine()
+        appendLine("DATABASE INVENTORY BY PUBLISHER")
+        appendLine("publisher | total | pending AI | approved | excluded | image refs | remote refs | missing refs | disliked | liked | saved | unseen | eligible before file verification")
+        publisherInventory.value.forEach { p ->
+            appendLine("${p.publisherName} [${p.publisherId}] | ${p.total} | ${p.pendingAi} | ${p.approved} | ${p.excluded} | ${p.withImage} | ${p.remoteImage} | ${p.withoutImage} | ${p.disliked} | ${p.liked} | ${p.saved} | ${p.unseen} | ${p.eligibleBeforeImageVerification}")
+        }
+    }
 
     val feedSources: StateFlow<List<FeedSourceEntity>> = feedSourceDao.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
