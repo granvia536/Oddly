@@ -17,9 +17,21 @@ data class DeveloperStage(
     val activeSinceMs: Long = 0
 )
 
+data class PublisherSessionStats(
+    val name: String,
+    val raw: Int = 0,
+    val pulled: Int = 0,
+    val inserted: Int = 0,
+    val duplicates: Int = 0,
+    val capSkipped: Int = 0,
+    val invalid: Int = 0,
+    val imageUrls: Int = 0
+)
+
 data class DeveloperSnapshot(
     val stages: List<DeveloperStage> = emptyList(),
     val publishers: Map<String, String> = emptyMap(),
+    val publisherStats: Map<String, PublisherSessionStats> = emptyMap(),
     val articlesAdded: Int = 0,
     val gemmaProcessed: Int = 0,
     val imagesDownloaded: Int = 0,
@@ -36,6 +48,7 @@ class DeveloperMonitor {
     private val lock = Any()
     private val stageMap = linkedMapOf<String, DeveloperStage>()
     private val publisherMap = linkedMapOf<String, String>()
+    private val publisherStatsMap = linkedMapOf<String, PublisherSessionStats>()
     private var articlesAdded = 0
     private var gemmaProcessed = 0
     private var imagesDownloaded = 0
@@ -88,6 +101,43 @@ class DeveloperMonitor {
         }
     }
 
+    fun recordPublisherFetch(name: String, raw: Int, pulled: Int, invalid: Int, imageUrls: Int) {
+        synchronized(lock) {
+            val old = publisherStatsMap[name] ?: PublisherSessionStats(name)
+            publisherStatsMap[name] = old.copy(
+                raw = old.raw + raw.coerceAtLeast(0),
+                pulled = old.pulled + pulled.coerceAtLeast(0),
+                invalid = old.invalid + invalid.coerceAtLeast(0),
+                imageUrls = old.imageUrls + imageUrls.coerceAtLeast(0)
+            )
+            publish()
+        }
+    }
+
+    fun publisherInserted(name: String, count: Int) {
+        synchronized(lock) {
+            val old = publisherStatsMap[name] ?: PublisherSessionStats(name)
+            publisherStatsMap[name] = old.copy(inserted = old.inserted + count.coerceAtLeast(0))
+            publish()
+        }
+    }
+
+    fun publisherDuplicates(name: String, count: Int) {
+        synchronized(lock) {
+            val old = publisherStatsMap[name] ?: PublisherSessionStats(name)
+            publisherStatsMap[name] = old.copy(duplicates = old.duplicates + count.coerceAtLeast(0))
+            publish()
+        }
+    }
+
+    fun publisherCapSkipped(name: String, count: Int) {
+        synchronized(lock) {
+            val old = publisherStatsMap[name] ?: PublisherSessionStats(name)
+            publisherStatsMap[name] = old.copy(capSkipped = old.capSkipped + count.coerceAtLeast(0))
+            publish()
+        }
+    }
+
     fun articleAdded(count: Int) {
         synchronized(lock) { articlesAdded += count; publish() }
     }
@@ -125,6 +175,7 @@ class DeveloperMonitor {
         synchronized(lock) {
             stageMap.clear()
             publisherMap.clear()
+            publisherStatsMap.clear()
             articlesAdded = 0
             gemmaProcessed = 0
             imagesDownloaded = 0
@@ -153,7 +204,11 @@ class DeveloperMonitor {
             stageMap.values.forEach {
                 appendLine("${it.name}: started=${it.started}, completed=${it.completed}, failed=${it.failed}, active=${it.active}, avgMs=${it.averageDurationMs}, lastMs=${it.lastDurationMs}, detail=${it.currentDetail}, error=${it.lastError}")
             }
-            appendLine("Publishers:")
+            appendLine("PUBLISHERS — SESSION TOTALS")
+            publisherStatsMap.values.sortedBy { it.name.lowercase() }.forEach {
+                appendLine("${it.name}: raw=${it.raw}, pulled=${it.pulled}, inserted=${it.inserted}, duplicates=${it.duplicates}, capSkipped=${it.capSkipped}, invalid=${it.invalid}, imageUrls=${it.imageUrls}")
+            }
+            appendLine("Publisher fetch status:")
             publisherMap.forEach { (name, status) -> appendLine("$name: $status") }
         }
     }
@@ -162,6 +217,7 @@ class DeveloperMonitor {
         _snapshot.value = DeveloperSnapshot(
             stages = stageMap.values.toList(),
             publishers = publisherMap.toMap(),
+            publisherStats = publisherStatsMap.toMap(),
             articlesAdded = articlesAdded,
             gemmaProcessed = gemmaProcessed,
             imagesDownloaded = imagesDownloaded,
