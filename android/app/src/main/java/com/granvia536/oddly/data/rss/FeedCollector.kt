@@ -111,11 +111,13 @@ class FeedCollector(
                 val item = candidate.item
                 if (!knownUrls.add(item.canonicalUrl)) {
                     monitor.duplicateArticlesSkipped(1)
+                    monitor.publisherDuplicates(source.name, 1)
                     continue
                 }
 
                 if (!knownTitles.add(item.normalizedTitle)) {
                     monitor.duplicateArticlesSkipped(1)
+                    monitor.publisherDuplicates(source.name, 1)
                     continue
                 }
                 val isDuplicateTitle = recentTitles.any { existing ->
@@ -123,6 +125,7 @@ class FeedCollector(
                 }
                 if (isDuplicateTitle) {
                     monitor.duplicateArticlesSkipped(1)
+                    monitor.publisherDuplicates(source.name, 1)
                     continue
                 }
                 recentTitles.add(item.normalizedTitle)
@@ -151,6 +154,10 @@ class FeedCollector(
                 val insertedIds = articleDao.insertIgnore(entities)
                 val actuallyInserted = insertedIds.count { it != -1L }
                 monitor.duplicateArticlesSkipped(entities.size - actuallyInserted)
+                entities.zip(insertedIds).groupBy { it.first.publisherName }.forEach { (publisherName, rows) ->
+                    monitor.publisherInserted(publisherName, rows.count { it.second != -1L })
+                    monitor.publisherDuplicates(publisherName, rows.count { it.second == -1L })
+                }
                 totalInserted += actuallyInserted
                 if (actuallyInserted > 0) {
                     monitor.articleAdded(actuallyInserted)
@@ -200,10 +207,19 @@ class FeedCollector(
                         error = snapshot.error.orEmpty()
                     )
                     if (snapshot.error == null) {
+                        val invalidCount = (snapshot.rawItemCount - snapshot.items.size).coerceAtLeast(0)
+                        val publisherImageCount = snapshot.items.count { !it.imageUrl.isNullOrBlank() }
                         monitor.recordFeedItems(
                             received = snapshot.items.size,
-                            invalid = (snapshot.rawItemCount - snapshot.items.size).coerceAtLeast(0),
-                            publisherImages = snapshot.items.count { !it.imageUrl.isNullOrBlank() }
+                            invalid = invalidCount,
+                            publisherImages = publisherImageCount
+                        )
+                        monitor.recordPublisherFetch(
+                            name = source.name,
+                            raw = snapshot.rawItemCount,
+                            pulled = snapshot.items.size,
+                            invalid = invalidCount,
+                            imageUrls = publisherImageCount
                         )
                     }
                     monitor.publisher(
@@ -244,8 +260,11 @@ class FeedCollector(
                 // Keep a small first wave from every publisher ready immediately.
                 // Later waves are drained round-robin as more publishers respond.
                 val urlFreshItems = snapshot.items.filterNot { it.canonicalUrl in knownUrls }
-                monitor.duplicateArticlesSkipped(snapshot.items.size - urlFreshItems.size)
+                val alreadyStored = snapshot.items.size - urlFreshItems.size
+                monitor.duplicateArticlesSkipped(alreadyStored)
+                monitor.publisherDuplicates(source.name, alreadyStored)
                 val freshItems = urlFreshItems.take(MAX_ARTICLES_PER_FEED)
+                monitor.publisherCapSkipped(source.name, urlFreshItems.size - freshItems.size)
                 pendingBySource[source.id] = ArrayDeque(freshItems)
 
                 val firstWave = buildList {
