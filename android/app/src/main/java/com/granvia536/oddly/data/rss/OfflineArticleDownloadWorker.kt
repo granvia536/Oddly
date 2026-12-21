@@ -34,7 +34,7 @@ class OfflineArticleDownloadWorker(
                     val preview = buildString {
                         append(article.title.trim())
                         if (article.description.isNotBlank()) {
-                            append("\\n\\n")
+                            append("\n\n")
                             append(article.description.trim())
                         }
                     }.trim()
@@ -48,7 +48,7 @@ class OfflineArticleDownloadWorker(
                     }
                 }
             }
-            if (batch.size == BATCH_SIZE && dao.countPendingOfflineText() > 0) {
+            if (batch.size == BATCH_SIZE && dao.countPendingOfflineText(retryBefore) > 0) {
                 enqueue(applicationContext)
             }
             Result.success()
