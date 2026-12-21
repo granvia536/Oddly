@@ -56,7 +56,7 @@ data class ArticleEntity(
     // User state
     val isSaved: Boolean = false,
     val savedAtEpochMs: Long? = null,
-    val isRead: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isRead: Boolean = false,
     val readAtEpochMs: Long? = null,
     /**
      * 0 = UNSEEN, 1 = LIKED, -1 = DISLIKED
