@@ -252,8 +252,13 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val snackbarMessages = _snackbarMessages.asSharedFlow()
 
-    suspend fun loadArticleText(url: String): String =
-        container.articleReaderRepository.fetchArticleText(url)
+    suspend fun loadArticleText(article: ArticleEntity): String {
+        val current = articleDao.getById(article.id) ?: article
+        current.offlineText?.takeIf { it.isNotBlank() }?.let { return it }
+        val text = container.articleReaderRepository.fetchArticleText(current.url)
+        articleDao.saveOfflineText(current.id, text, System.currentTimeMillis())
+        return text
+    }
 
     fun syncFeedsAndAnalyze(analyzeBatchLimit: Int = 10) {
         // Retained parameter for existing UI call sites; WorkManager owns batch sizing.
