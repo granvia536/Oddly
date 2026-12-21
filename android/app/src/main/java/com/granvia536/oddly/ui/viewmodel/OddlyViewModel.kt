@@ -80,9 +80,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         append(container.developerMonitor.report())
         appendLine()
         appendLine("DATABASE INVENTORY BY PUBLISHER")
-        appendLine("publisher | total | pending AI | approved | excluded | image refs | remote refs | missing refs | disliked | liked | saved | unseen | eligible before file verification")
+        appendLine("publisher | total | pending AI | approved | excluded | image refs | remote refs | missing refs | disliked | liked | saved | unseen | eligible before file verification | full text saved | preview only | text pending")
         publisherInventory.value.forEach { p ->
-            appendLine("${p.publisherName} [${p.publisherId}] | ${p.total} | ${p.pendingAi} | ${p.approved} | ${p.excluded} | ${p.withImage} | ${p.remoteImage} | ${p.withoutImage} | ${p.disliked} | ${p.liked} | ${p.saved} | ${p.unseen} | ${p.eligibleBeforeImageVerification}")
+            appendLine("${p.publisherName} [${p.publisherId}] | ${p.total} | ${p.pendingAi} | ${p.approved} | ${p.excluded} | ${p.withImage} | ${p.remoteImage} | ${p.withoutImage} | ${p.disliked} | ${p.liked} | ${p.saved} | ${p.unseen} | ${p.eligibleBeforeImageVerification} | ${p.offlineTextDownloaded} | ${p.offlineTextSummaryOnly} | ${p.offlineTextPending}")
         }
     }
 
