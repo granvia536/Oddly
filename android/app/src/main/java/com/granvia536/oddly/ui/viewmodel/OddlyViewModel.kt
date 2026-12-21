@@ -26,6 +26,7 @@ import com.granvia536.oddly.data.prefs.LocalTasteBackup
 import com.granvia536.oddly.data.prefs.ThemeMode
 import com.granvia536.oddly.data.rss.FeedSyncSummary
 import com.granvia536.oddly.data.rss.FeedSyncWorker
+import com.granvia536.oddly.data.rss.OfflineArticleDownloadWorker
 import com.granvia536.oddly.domain.learning.RankedArticle
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -227,6 +228,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             container.feedCollector.ensureDefaultSourcesSeeded()
+            OfflineArticleDownloadWorker.enqueue(app)
         }
         WorkManager.getInstance(app)
             .getWorkInfosForUniqueWorkLiveData("oddly_immediate_feed_sync")
