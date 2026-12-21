@@ -320,6 +320,13 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun markArticleRead(article: ArticleEntity) {
+        viewModelScope.launch {
+            articleDao.markRead(article.id, System.currentTimeMillis())
+            _snackbarMessages.tryEmit("Marked as read")
+        }
+    }
+
     fun correctCategorisation(
         articleId: String,
         newSubject: String,
