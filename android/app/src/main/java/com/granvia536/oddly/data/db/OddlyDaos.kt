@@ -46,8 +46,13 @@ interface ArticleDao {
     """)
     suspend fun getArticlesNeedingOfflineText(limit: Int, retryBeforeEpochMs: Long): List<ArticleEntity>
 
-    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 1 AND aiExcluded = 0 AND offlineText IS NULL AND offlineTextAttemptedAtEpochMs IS NULL")
-    suspend fun countPendingOfflineText(): Int
+    @Query("""
+        SELECT COUNT(*) FROM articles
+        WHERE aiProcessed = 1 AND aiExcluded = 0
+          AND (offlineText IS NULL OR offlineTextStatus = 'SUMMARY_ONLY')
+          AND (offlineTextAttemptedAtEpochMs IS NULL OR offlineTextAttemptedAtEpochMs < :retryBeforeEpochMs)
+    """)
+    suspend fun countPendingOfflineText(retryBeforeEpochMs: Long): Int
 
     @Query("""
         UPDATE articles SET offlineText = :text, offlineTextStatus = 'DOWNLOADED',
