@@ -186,6 +186,7 @@ interface ArticleDao {
         """
         SELECT * FROM articles
         WHERE imageUrl IS NOT NULL
+          AND isRead = 0
           AND aiProcessed = 1
           AND aiExcluded = 0
           AND imageUrl NOT LIKE 'http%'
@@ -239,6 +240,15 @@ interface ArticleDao {
         """
     )
     suspend fun updateSaved(articleId: String, isSaved: Boolean, savedAtEpochMs: Long?)
+
+    @Query(
+        """
+        UPDATE articles
+        SET isRead = 1, readAtEpochMs = :readAtEpochMs
+        WHERE id = :articleId
+        """
+    )
+    suspend fun markRead(articleId: String, readAtEpochMs: Long?)
 
     @Query(
         """
