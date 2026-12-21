@@ -71,6 +71,7 @@ fun DiscoverScreen(
     onCancelModelDownload: () -> Unit,
     onImportLocalModel: () -> Unit,
     onLoadArticleText: suspend (ArticleEntity) -> String,
+    onRetryArticleText: suspend (ArticleEntity) -> String,
     modifier: Modifier = Modifier
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
@@ -193,7 +194,8 @@ fun DiscoverScreen(
             darkMode = settings.darkArticleReader,
             onDismiss = { selectedDetail = null },
             onToggleSave = onToggleSave,
-            onLoadArticleText = onLoadArticleText
+            onLoadArticleText = onLoadArticleText,
+            onRetryArticleText = onRetryArticleText
         )
     }
 }
