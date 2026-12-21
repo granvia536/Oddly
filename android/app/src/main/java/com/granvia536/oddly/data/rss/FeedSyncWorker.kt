@@ -75,6 +75,7 @@ class FeedSyncWorker(
                 shouldContinueCuration = true
             }
             if (shouldContinueCuration) enqueueCurationContinuation(applicationContext)
+            OfflineArticleDownloadWorker.enqueue(applicationContext)
 
             Result.success()
         } catch (cancelled: CancellationException) {
