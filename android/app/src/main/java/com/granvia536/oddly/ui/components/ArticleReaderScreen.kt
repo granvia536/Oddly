@@ -24,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +43,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.granvia536.oddly.LivingGradientBackground
 import com.granvia536.oddly.data.db.ArticleEntity
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 @Composable
 fun ArticleReaderScreen(
@@ -49,11 +52,18 @@ fun ArticleReaderScreen(
     darkMode: Boolean,
     onDismiss: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
-    onLoadArticleText: suspend (ArticleEntity) -> String
+    onLoadArticleText: suspend (ArticleEntity) -> String,
+    onRetryArticleText: suspend (ArticleEntity) -> String
 ) {
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
     var loadError by remember(article.id) { mutableStateOf<String?>(null) }
     var isLoading by remember(article.id) { mutableStateOf(true) }
+    var isRetrying by remember(article.id) { mutableStateOf(false) }
+    var retryError by remember(article.id) { mutableStateOf<String?>(null) }
+    var isFullTextSaved by remember(article.id) {
+        mutableStateOf(article.offlineTextStatus == "DOWNLOADED")
+    }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(article.id, article.url) {
         isLoading = true
@@ -161,7 +171,7 @@ fun ArticleReaderScreen(
                 }
 
                 articleText != null -> {
-                    if (article.offlineTextStatus == "SUMMARY_ONLY") {
+                    if (article.offlineTextStatus == "SUMMARY_ONLY" && !isFullTextSaved) {
                         Text(
                             text = "OFFLINE PREVIEW · Full publisher text could not be saved",
                             color = mutedColor,
@@ -169,6 +179,44 @@ fun ArticleReaderScreen(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
                         )
+                        TextButton(
+                            enabled = !isRetrying,
+                            onClick = {
+                                scope.launch {
+                                    isRetrying = true
+                                    retryError = null
+                                    try {
+                                        articleText = onRetryArticleText(article)
+                                        isFullTextSaved = true
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        retryError = error.message
+                                            ?: "The publisher could not provide the full article."
+                                    } finally {
+                                        isRetrying = false
+                                    }
+                                }
+                            }
+                        ) {
+                            if (isRetrying) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = titleColor,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("RETRY FULL TEXT", color = titleColor, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        retryError?.let { message ->
+                            Text(
+                                text = "Retry failed: $message",
+                                color = mutedColor,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp
+                            )
+                        }
                     }
                     Text(
                         text = articleText.orEmpty(),
