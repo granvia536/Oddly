@@ -488,12 +488,6 @@ private fun ArticleFeedCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             RailAction(
-                icon = Icons.Outlined.MenuBook,
-                contentDescription = "Mark article as read",
-                onClick = { onMarkRead(article) },
-                tint = Color.White
-            )
-            RailAction(
                 icon = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
                 onClick = { onToggleSave(article) },
@@ -551,6 +545,14 @@ private fun ArticleFeedCard(
                         }
                     }
                 },
+                tint = Color.White
+            )
+        }
+        Box(Modifier.align(Alignment.TopEnd).padding(22.dp)) {
+            RailAction(
+                icon = Icons.Outlined.MenuBook,
+                contentDescription = "Mark article as read",
+                onClick = { onMarkRead(article) },
                 tint = Color.White
             )
         }
