@@ -203,7 +203,7 @@ interface ArticleDao {
                 AND swipeState != -1 THEN 1 ELSE 0 END) AS eligibleBeforeImageVerification,
             SUM(CASE WHEN offlineTextStatus = 'DOWNLOADED' AND LENGTH(TRIM(COALESCE(offlineText, ''))) >= 400 THEN 1 ELSE 0 END) AS offlineTextDownloaded,
             SUM(CASE WHEN offlineTextStatus = 'SUMMARY_ONLY' THEN 1 ELSE 0 END) AS offlineTextSummaryOnly,
-            SUM(CASE WHEN offlineTextStatus = 'PENDING' OR offlineText IS NULL THEN 1 ELSE 0 END) AS offlineTextPending
+            SUM(CASE WHEN aiProcessed = 1 AND aiExcluded = 0 AND (offlineTextStatus = 'PENDING' OR offlineText IS NULL) THEN 1 ELSE 0 END) AS offlineTextPending
         FROM articles
         GROUP BY publisherId, publisherName
         ORDER BY publisherName COLLATE NOCASE
