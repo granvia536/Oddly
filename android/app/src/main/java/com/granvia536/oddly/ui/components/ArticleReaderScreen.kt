@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -46,6 +48,7 @@ fun ArticleReaderScreen(
     article: ArticleEntity,
     darkMode: Boolean,
     onDismiss: () -> Unit,
+    onToggleSave: (ArticleEntity) -> Unit,
     onLoadArticleText: suspend (String) -> String
 ) {
     var articleText by remember(article.id) { mutableStateOf<String?>(null) }
@@ -92,6 +95,7 @@ fun ArticleReaderScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
@@ -102,6 +106,18 @@ fun ArticleReaderScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
+                        tint = Color.White,
+                        modifier = Modifier.padding(8.dp).size(25.dp)
+                    )
+                }
+                Surface(
+                    color = Color.Black.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(1.dp),
+                    modifier = Modifier.clickable { onToggleSave(article) }
+                ) {
+                    Icon(
+                        imageVector = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
                         tint = Color.White,
                         modifier = Modifier.padding(8.dp).size(25.dp)
                     )
