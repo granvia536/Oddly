@@ -160,12 +160,23 @@ fun ArticleReaderScreen(
                     CircularProgressIndicator(color = titleColor)
                 }
 
-                articleText != null -> Text(
-                    text = articleText.orEmpty(),
-                    color = bodyColor,
-                    fontSize = 17.sp,
-                    lineHeight = 28.sp
-                )
+                articleText != null -> {
+                    if (article.offlineTextStatus == "SUMMARY_ONLY") {
+                        Text(
+                            text = "OFFLINE PREVIEW · Full publisher text could not be saved",
+                            color = mutedColor,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                    Text(
+                        text = articleText.orEmpty(),
+                        color = bodyColor,
+                        fontSize = 17.sp,
+                        lineHeight = 28.sp
+                    )
+                }
 
                 else -> Text(
                     text = loadError ?: "The full article text is not available.",
