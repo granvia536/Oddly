@@ -6,6 +6,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
 
 class ArticleReaderRepository(
     private val okHttpClient: OkHttpClient
@@ -21,7 +24,7 @@ class ArticleReaderRepository(
             .url(url)
             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 OddlyReader/1.0")
             .header("Accept", "text/html,application/xhtml+xml")
-            .header("Accept-Language", "en-US,en;q=0.9,es;q=0.8")
+            .header("Accept-Language", "en-US,en;q=0.9,es-ES;q=0.8,es;q=0.7")
             .build()
 
         okHttpClient.newCall(request).execute().use { response ->
@@ -51,6 +54,21 @@ class ArticleReaderRepository(
     internal fun extractReadableText(html: String, baseUrl: String = ""): String {
         val document = Jsoup.parse(html, baseUrl)
 
+        // Publishers often expose the complete body in JSON-LD. Read it before
+        // removing scripts; deleting scripts first silently discarded this source.
+        val structuredBody = document.select("script[type=application/ld+json]")
+            .asSequence()
+            .mapNotNull { script ->
+                runCatching { findArticleBody(JSONTokener(script.data()).nextValue()) }.getOrNull()
+            }
+            .firstOrNull { it.length >= MIN_FULL_TEXT_LENGTH }
+            ?.let(::normalizeStructuredBody)
+
+        if (!structuredBody.isNullOrBlank()) {
+            validateFullText(structuredBody)
+            return structuredBody
+        }
+
         document.select(
             "script, style, noscript, svg, iframe, nav, footer, header, aside, form, button, " +
                 "[role=navigation], [role=advertisement], .advert, .advertisement, " +
@@ -59,7 +77,15 @@ class ArticleReaderRepository(
                 "[class*=related], [class*=recommend], [class*=promo], [class*=sponsor]"
         ).remove()
 
-        val articleRoot = document.selectFirst("[itemprop=articleBody]")
+        // Prefer explicit article-body containers used by publishers (including
+        // Spanish-language sites such as El País) over a generic page-wide <article>.
+        val preferredRoot = document.select(
+            "[itemprop=articleBody], [data-dtm-region*=articulo_cuerpo], " +
+                ".articulo-cuerpo, [class*=article-body], [class*=articleBody], " +
+                "[id*=article-body], [id*=articulo-cuerpo]"
+        ).maxByOrNull { it.text().length }
+
+        val articleRoot = preferredRoot?.takeIf { it.text().length >= 250 }
             ?: document.select("article")
                 .maxByOrNull { it.text().length }
                 ?.takeIf { it.text().length >= 400 }
@@ -72,7 +98,48 @@ class ArticleReaderRepository(
                 "The publisher does not expose a readable article body to Oddly."
             )
 
-        val articleBodyLower = articleRoot.text().lowercase()
+        validatePaywall(articleRoot.text())
+        articleRoot.select("a").unwrap()
+
+        val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
+            .map { it.normalizedText() }
+            .filter { it.length >= 28 }
+            .distinct()
+
+        val result = paragraphs.joinToString("\n\n").trim()
+        validateFullText(result, paragraphs.size)
+        return result
+    }
+
+    private fun findArticleBody(value: Any?): String? = when (value) {
+        is JSONObject -> {
+            val direct = value.optString("articleBody").takeIf { it.isNotBlank() }
+            direct ?: value.keys().asSequence()
+                .filter { it != "articleBody" }
+                .mapNotNull { key -> runCatching { findArticleBody(value.get(key)) }.getOrNull() }
+                .firstOrNull()
+        }
+        is JSONArray -> (0 until value.length())
+            .asSequence()
+            .mapNotNull { index -> runCatching { findArticleBody(value.get(index)) }.getOrNull() }
+            .firstOrNull()
+        else -> null
+    }
+
+    private fun normalizeStructuredBody(raw: String): String =
+        Jsoup.parse(raw).text().replace(Regex("\\s+"), " ").trim()
+
+    private fun validateFullText(text: String, paragraphCount: Int = 2) {
+        validatePaywall(text)
+        if (text.length < MIN_FULL_TEXT_LENGTH || paragraphCount < 2) {
+            throw IllegalStateException(
+                "The publisher does not make the full article text available to Oddly."
+            )
+        }
+    }
+
+    private fun validatePaywall(text: String) {
+        val articleBodyLower = text.lowercase()
         val paywallIndicators = listOf(
             "suscríbete para seguir leyendo",
             "solo para suscriptores",
@@ -92,23 +159,12 @@ class ArticleReaderRepository(
                 "The publisher restricts the full article to subscribers."
             )
         }
-
-        articleRoot.select("a").unwrap()
-
-        val paragraphs = articleRoot.select("h2, h3, p, blockquote, li")
-            .map { it.normalizedText() }
-            .filter { it.length >= 28 }
-            .distinct()
-
-        val result = paragraphs.joinToString("\n\n").trim()
-        if (result.length < 400 || paragraphs.size < 2) {
-            throw IllegalStateException(
-                "The publisher does not make the full article text available to Oddly."
-            )
-        }
-        return result
     }
 
     private fun Element.normalizedText(): String =
         text().replace(Regex("\\s+"), " ").trim()
+
+    companion object {
+        private const val MIN_FULL_TEXT_LENGTH = 400
+    }
 }
