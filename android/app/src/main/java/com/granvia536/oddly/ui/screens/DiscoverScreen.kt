@@ -70,7 +70,7 @@ fun DiscoverScreen(
     onStartModelDownload: (url: String, token: String) -> Unit,
     onCancelModelDownload: () -> Unit,
     onImportLocalModel: () -> Unit,
-    onLoadArticleText: suspend (String) -> String,
+    onLoadArticleText: suspend (ArticleEntity) -> String,
     modifier: Modifier = Modifier
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
