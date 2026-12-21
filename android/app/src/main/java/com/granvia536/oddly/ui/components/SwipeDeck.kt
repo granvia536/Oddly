@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Search
@@ -169,6 +170,7 @@ fun SwipeDeck(
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
+    onMarkRead: (ArticleEntity) -> Unit,
     onOpenDetails: (RankedArticle) -> Unit,
     onOpenEditTags: (RankedArticle) -> Unit,
     headerStatus: String,
@@ -406,7 +408,8 @@ fun SwipeDeck(
                             }
                         },
                         onOpen = { onOpenDetails(item) },
-                        onToggleSave = onToggleSave
+                        onToggleSave = onToggleSave,
+                        onMarkRead = onMarkRead
                     )
                 }
             }
@@ -419,7 +422,8 @@ private fun ArticleFeedCard(
     ranked: RankedArticle,
     onSwipe: (ArticleEntity, Boolean) -> Unit,
     onOpen: () -> Unit,
-    onToggleSave: (ArticleEntity) -> Unit
+    onToggleSave: (ArticleEntity) -> Unit,
+    onMarkRead: (ArticleEntity) -> Unit
 ) {
     val article = ranked.article
     val context = LocalContext.current
@@ -483,6 +487,12 @@ private fun ArticleFeedCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            RailAction(
+                icon = Icons.Outlined.MenuBook,
+                contentDescription = "Mark article as read",
+                onClick = { onMarkRead(article) },
+                tint = Color.White
+            )
             RailAction(
                 icon = if (article.isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (article.isSaved) "Remove bookmark" else "Bookmark article",
