@@ -31,11 +31,21 @@ class OfflineArticleDownloadWorker(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    dao.markOfflineTextUnavailable(
-                        article.id,
-                        System.currentTimeMillis(),
-                        (error.message ?: "Publisher text unavailable").take(240)
-                    )
+                    val preview = buildString {
+                        append(article.title.trim())
+                        if (article.description.isNotBlank()) {
+                            append("\\n\\n")
+                            append(article.description.trim())
+                        }
+                    }.trim()
+                    if (preview.isNotBlank()) {
+                        dao.saveOfflineSummary(
+                            article.id,
+                            preview,
+                            System.currentTimeMillis(),
+                            (error.message ?: "Full publisher text unavailable").take(240)
+                        )
+                    }
                 }
             }
             if (batch.size == BATCH_SIZE && dao.countPendingOfflineText() > 0) {
