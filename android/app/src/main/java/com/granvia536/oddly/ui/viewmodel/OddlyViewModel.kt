@@ -262,6 +262,32 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         return text
     }
 
+    suspend fun retryArticleText(article: ArticleEntity): String {
+        val current = articleDao.getById(article.id) ?: article
+        return try {
+            val text = container.articleReaderRepository.fetchArticleText(current.url)
+            articleDao.saveOfflineText(current.id, text, System.currentTimeMillis())
+            text
+        } catch (error: Exception) {
+            val preview = current.offlineText?.takeIf { it.isNotBlank() } ?: buildString {
+                append(current.title.trim())
+                if (current.description.isNotBlank()) {
+                    append("\n\n")
+                    append(current.description.trim())
+                }
+            }.trim()
+            if (preview.isNotBlank()) {
+                articleDao.saveOfflineSummary(
+                    current.id,
+                    preview,
+                    System.currentTimeMillis(),
+                    (error.message ?: "Full publisher text unavailable").take(240)
+                )
+            }
+            throw error
+        }
+    }
+
     fun syncFeedsAndAnalyze(analyzeBatchLimit: Int = 10) {
         // Retained parameter for existing UI call sites; WorkManager owns batch sizing.
         FeedSyncWorker.enqueueNow(app)
