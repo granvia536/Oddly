@@ -39,7 +39,7 @@ interface ArticleDao {
     @Query("""
         SELECT * FROM articles
         WHERE aiProcessed = 1 AND aiExcluded = 0
-          AND offlineText IS NULL
+          AND (offlineText IS NULL OR offlineTextStatus = 'SUMMARY_ONLY')
           AND (offlineTextAttemptedAtEpochMs IS NULL OR offlineTextAttemptedAtEpochMs < :retryBeforeEpochMs)
         ORDER BY publishedAtEpochMs DESC
         LIMIT :limit
@@ -57,11 +57,11 @@ interface ArticleDao {
     suspend fun saveOfflineText(articleId: String, text: String, attemptedAtEpochMs: Long)
 
     @Query("""
-        UPDATE articles SET offlineTextStatus = 'UNAVAILABLE',
+        UPDATE articles SET offlineText = :summary, offlineTextStatus = 'SUMMARY_ONLY',
             offlineTextAttemptedAtEpochMs = :attemptedAtEpochMs, offlineTextError = :error
-        WHERE id = :articleId AND offlineText IS NULL
+        WHERE id = :articleId AND offlineTextStatus != 'DOWNLOADED'
     """)
-    suspend fun markOfflineTextUnavailable(articleId: String, attemptedAtEpochMs: Long, error: String)
+    suspend fun saveOfflineSummary(articleId: String, summary: String, attemptedAtEpochMs: Long, error: String)
 
     @Query("SELECT canonicalUrl FROM articles")
     suspend fun getAllCanonicalUrls(): List<String>
