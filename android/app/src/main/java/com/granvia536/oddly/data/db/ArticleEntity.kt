@@ -58,6 +58,10 @@ data class ArticleEntity(
     val savedAtEpochMs: Long? = null,
     @ColumnInfo(defaultValue = "0") val isRead: Boolean = false,
     val readAtEpochMs: Long? = null,
+    @ColumnInfo(defaultValue = "'PENDING'") val offlineTextStatus: String = "PENDING",
+    val offlineText: String? = null,
+    val offlineTextAttemptedAtEpochMs: Long? = null,
+    val offlineTextError: String? = null,
     /**
      * 0 = UNSEEN, 1 = LIKED, -1 = DISLIKED
      */
