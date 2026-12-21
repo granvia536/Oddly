@@ -209,7 +209,8 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     onSwipe = viewModel::swipeArticle,
                     onUndo = viewModel::undoLastSwipe,
                     onToggleSave = viewModel::toggleSave,
-                    onCorrectTags = viewModel::correctCategorisation,
+                    onMarkRead = viewModel::markArticleRead,
+                    onCorrectTags = viewModel::correctCategorisation
                     onSyncFeeds = { viewModel.syncFeedsAndAnalyze() },
                     onAnalyzeMore = { viewModel.analyzeMorePending() },
                     onReplaySeen = viewModel::replaySeenArticles,
