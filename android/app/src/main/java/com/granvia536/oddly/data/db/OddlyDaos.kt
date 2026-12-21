@@ -36,6 +36,33 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ArticleEntity?
 
+    @Query("""
+        SELECT * FROM articles
+        WHERE aiProcessed = 1 AND aiExcluded = 0
+          AND offlineText IS NULL
+          AND (offlineTextAttemptedAtEpochMs IS NULL OR offlineTextAttemptedAtEpochMs < :retryBeforeEpochMs)
+        ORDER BY publishedAtEpochMs DESC
+        LIMIT :limit
+    """)
+    suspend fun getArticlesNeedingOfflineText(limit: Int, retryBeforeEpochMs: Long): List<ArticleEntity>
+
+    @Query("SELECT COUNT(*) FROM articles WHERE aiProcessed = 1 AND aiExcluded = 0 AND offlineText IS NULL AND offlineTextAttemptedAtEpochMs IS NULL")
+    suspend fun countPendingOfflineText(): Int
+
+    @Query("""
+        UPDATE articles SET offlineText = :text, offlineTextStatus = 'DOWNLOADED',
+            offlineTextAttemptedAtEpochMs = :attemptedAtEpochMs, offlineTextError = NULL
+        WHERE id = :articleId
+    """)
+    suspend fun saveOfflineText(articleId: String, text: String, attemptedAtEpochMs: Long)
+
+    @Query("""
+        UPDATE articles SET offlineTextStatus = 'UNAVAILABLE',
+            offlineTextAttemptedAtEpochMs = :attemptedAtEpochMs, offlineTextError = :error
+        WHERE id = :articleId AND offlineText IS NULL
+    """)
+    suspend fun markOfflineTextUnavailable(articleId: String, attemptedAtEpochMs: Long, error: String)
+
     @Query("SELECT canonicalUrl FROM articles")
     suspend fun getAllCanonicalUrls(): List<String>
 
