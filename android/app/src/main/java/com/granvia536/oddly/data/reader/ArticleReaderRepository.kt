@@ -66,6 +66,8 @@ class ArticleReaderRepository(
             ?: document.select("main")
                 .maxByOrNull { it.text().length }
                 ?.takeIf { it.text().length >= 400 }
+            ?: document.body()
+                ?.takeIf { it.text().length >= 400 }
             ?: throw IllegalStateException(
                 "The publisher does not expose a readable article body to Oddly."
             )
