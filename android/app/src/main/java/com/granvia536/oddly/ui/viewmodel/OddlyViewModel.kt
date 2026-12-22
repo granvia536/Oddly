@@ -354,10 +354,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun markArticleRead(article: ArticleEntity) {
-        viewModelScope.launch {
-            articleDao.markRead(article.id, System.currentTimeMillis())
-            _snackbarMessages.tryEmit("Marked as read")
-        }
+        // Do not tie this database write to viewModelScope: closing Discover
+        // immediately after tapping the book icon could cancel the coroutine.
+        app.persistArticleRead(article.id)
+        _snackbarMessages.tryEmit("Marked as read")
     }
 
     fun correctCategorisation(
