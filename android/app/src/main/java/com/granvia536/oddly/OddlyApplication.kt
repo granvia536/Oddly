@@ -233,6 +233,20 @@ class OddlyApplication : Application() {
         )
     }
 
+    /**
+     * Read acknowledgements must outlive the Activity/ViewModel that initiated them.
+     * Keep this tiny Room write in the Application scope so immediately closing
+     * Discover cannot cancel the persistence operation.
+     */
+    fun persistArticleRead(articleId: String) {
+        appScope.launch {
+            container.database.articleDao().markRead(
+                articleId = articleId,
+                readAtEpochMs = System.currentTimeMillis()
+            )
+        }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (::container.isInitialized) {
