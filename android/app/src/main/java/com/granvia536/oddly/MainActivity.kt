@@ -388,6 +388,9 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Oddly developer report", viewModel.developerReport()))
                     }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("SAVE UN-SHOWN LIST TO DOWNLOADS", modifier = Modifier.clickable {
+                        viewModel.exportUnshownArticlesReport()
+                    }, color = Color(0xFFB8D7E8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     Text("RESET COUNTERS", modifier = Modifier.clickable {
                         viewModel.resetDeveloperMonitor()
                     }, color = Color(0xFFFFC58A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
