@@ -39,6 +39,9 @@ interface ArticleDao {
     @Query("SELECT * FROM articles WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): ArticleEntity?
 
+    @Query("SELECT * FROM articles ORDER BY publishedAtEpochMs DESC")
+    suspend fun getAllForDeveloperReport(): List<ArticleEntity>
+
     @Query("""
         SELECT * FROM articles
         WHERE aiProcessed = 1 AND aiExcluded = 0
