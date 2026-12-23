@@ -94,6 +94,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
      * Exports every locally stored article that is not currently in Discover,
      * together with the curation or eligibility reason available on this phone.
      */
+    @Suppress("NewApi")
     fun exportUnshownArticlesReport() {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
