@@ -98,8 +98,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        "Automatic Downloads export requires Android 10 or later."
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        error("Automatic Downloads export requires Android 10 or later.")
                     }
                     val articles = articleDao.getAllForDeveloperReport()
                     val visibleIds = discoverDeck.value.map { it.article.id }.toSet()
