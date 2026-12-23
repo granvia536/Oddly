@@ -127,12 +127,12 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                             article.swipeState == ArticleEntity.SWIPE_DISLIKED -> "Previously disliked"
                             currentSettings.languageFilter.code != "all" &&
                                 !article.language.equals(currentSettings.languageFilter.code, ignoreCase = true) ->
-                                "Language filter: \${currentSettings.languageFilter.code}"
+                                "Language filter: ${currentSettings.languageFilter.code}"
                             article.imageUrl.isNullOrBlank() -> "No image available; Discover requires a local image"
                             article.imageUrl?.startsWith("http", ignoreCase = true) == true ->
                                 "Image URL is remote; waiting for a verified local image"
                             learnedMatches.isNotEmpty() && !hasOtherMeaningfulKeyword ->
-                                "Learned keyword restriction: \${learnedMatches.distinct().joinToString(", ")}"
+                                "Learned keyword restriction: ${learnedMatches.distinct().joinToString(", ")}"
                             else -> "Not in the current Discover selection (publisher balancing/ranking or display limit)"
                         }
                     }
@@ -140,11 +140,11 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     val grouped = unshown.groupBy(::reason).toSortedMap()
                     val report = buildString {
                         appendLine("ODDLY — ARTICLES NOT CURRENTLY SHOWN IN DISCOVER")
-                        appendLine("Generated: \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}")
-                        appendLine("App version: \${com.granvia536.oddly.BuildConfig.VERSION_NAME}")
-                        appendLine("Stored articles checked: \${articles.size}")
-                        appendLine("Currently in Discover: \${visibleIds.size}")
-                        appendLine("Stored articles not currently shown: \${unshown.size}")
+                        appendLine("Generated: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}")
+                        appendLine("App version: ${com.granvia536.oddly.BuildConfig.VERSION_NAME}")
+                        appendLine("Stored articles checked: ${articles.size}")
+                        appendLine("Currently in Discover: ${visibleIds.size}")
+                        appendLine("Stored articles not currently shown: ${unshown.size}")
                         appendLine()
                         appendLine("ACTIVE STRICT KEYWORDS")
                         if (strictBlocked.isEmpty()) appendLine("(none)") else strictBlocked.forEach { appendLine("- $it") }
@@ -158,14 +158,14 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                         appendLine("ARTICLES GROUPED BY REASON")
                         grouped.forEach { (why, rows) ->
                             appendLine()
-                            appendLine("=== $why (\${rows.size}) ===")
+                            appendLine("=== $why (${rows.size}) ===")
                             rows.forEach { article ->
-                                appendLine("TITLE: \${article.title}")
-                                appendLine("PUBLISHER: \${sourceNames[article.publisherId] ?: article.publisherName}")
-                                appendLine("PUBLISHED: \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(article.publishedAtEpochMs))}")
-                                appendLine("KEYWORDS: \${article.keywordsCsv.ifBlank { "(not extracted)" }}")
-                                appendLine("RECORDED EXCLUSION: \${article.aiExclusionReason ?: "(none)"}")
-                                appendLine("URL: \${article.url}")
+                                appendLine("TITLE: ${article.title}")
+                                appendLine("PUBLISHER: ${sourceNames[article.publisherId] ?: article.publisherName}")
+                                appendLine("PUBLISHED: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(article.publishedAtEpochMs))}")
+                                appendLine("KEYWORDS: ${article.keywordsCsv.ifBlank { "(not extracted)" }}")
+                                appendLine("RECORDED EXCLUSION: ${article.aiExclusionReason ?: "(none)"}")
+                                appendLine("URL: ${article.url}")
                                 appendLine()
                             }
                         }
@@ -175,12 +175,12 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                         appendLine("An article may be absent from the current deck because it is excluded by a keyword, awaiting curation, lacks a verified local image, belongs to a disabled source, has been read/disliked, fails the language filter, or falls outside the current publisher/ranking selection.")
                     }
 
-                    val fileName = "oddly-unshown-articles-\${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())}.txt"
+                    val fileName = "oddly-unshown-articles-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())}.txt"
                     val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                         put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, "\${Environment.DIRECTORY_DOWNLOADS}/Oddly/")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Oddly/")
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
                     val uri = app.contentResolver.insert(collection, values)
@@ -202,7 +202,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             result.onSuccess { (fileName, count) ->
                 _snackbarMessages.tryEmit("Saved Downloads/Oddly/$fileName — $count stored articles not shown.")
             }.onFailure { error ->
-                _snackbarMessages.tryEmit("Could not save unshown-articles report: \${error.message ?: "storage unavailable"}")
+                _snackbarMessages.tryEmit("Could not save unshown-articles report: ${error.message ?: "storage unavailable"}")
             }
         }
     }
