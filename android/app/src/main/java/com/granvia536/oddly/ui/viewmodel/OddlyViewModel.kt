@@ -1,6 +1,10 @@
 package com.granvia536.oddly.ui.viewmodel
 
 import android.app.Application
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -83,6 +87,123 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         appendLine("publisher | total | pending AI | approved | excluded | image refs | remote refs | missing refs | disliked | liked | saved | unseen | eligible before file verification | full text saved | preview only | text pending")
         publisherInventory.value.forEach { p ->
             appendLine("${p.publisherName} [${p.publisherId}] | ${p.total} | ${p.pendingAi} | ${p.approved} | ${p.excluded} | ${p.withImage} | ${p.remoteImage} | ${p.withoutImage} | ${p.disliked} | ${p.liked} | ${p.saved} | ${p.unseen} | ${p.eligibleBeforeImageVerification} | ${p.offlineTextDownloaded} | ${p.offlineTextSummaryOnly} | ${p.offlineTextPending}")
+        }
+    }
+
+    /**
+     * Exports every locally stored article that is not currently in Discover,
+     * together with the curation or eligibility reason available on this phone.
+     */
+    fun exportUnshownArticlesReport() {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        "Automatic Downloads export requires Android 10 or later."
+                    }
+                    val articles = articleDao.getAllForDeveloperReport()
+                    val visibleIds = discoverDeck.value.map { it.article.id }.toSet()
+                    val enabledSourceIds = feedSources.value.filter { it.enabled }.map { it.id }.toSet()
+                    val sourceNames = feedSources.value.associate { it.id to it.publisher }
+                    val currentSettings = settings.value
+                    val learnedBlocked = blockedLearnedKeywords.value
+                    val strictBlocked = currentSettings.customBlockedKeywords
+                        .split(",").map { it.trim() }.filter { it.isNotBlank() }
+                    val gemmaBlocked = container.gemmaKeywordStore.blockedKeywords()
+                    val unshown = articles.filterNot { it.id in visibleIds }
+
+                    fun reason(article: ArticleEntity): String {
+                        val keywords = article.keywords.map { it.trim().lowercase() }.filter { it.isNotBlank() }
+                        val learnedMatches = keywords.filter { it in learnedBlocked }
+                        val hasOtherMeaningfulKeyword = keywords.any {
+                            it !in learnedBlocked && it.length > 3
+                        }
+                        return when {
+                            article.aiExcluded -> article.aiExclusionReason
+                                ?.takeIf { it.isNotBlank() } ?: "Excluded by content rules (reason not recorded)"
+                            !article.aiProcessed -> "Awaiting rule-based curation"
+                            article.publisherId !in enabledSourceIds -> "Publisher source is disabled"
+                            article.isRead -> "Already marked as read"
+                            article.swipeState == ArticleEntity.SWIPE_DISLIKED -> "Previously disliked"
+                            currentSettings.languageFilter.code != "all" &&
+                                !article.language.equals(currentSettings.languageFilter.code, ignoreCase = true) ->
+                                "Language filter: \${currentSettings.languageFilter.code}"
+                            article.imageUrl.isNullOrBlank() -> "No image available; Discover requires a local image"
+                            article.imageUrl.startsWith("http", ignoreCase = true) ->
+                                "Image URL is remote; waiting for a verified local image"
+                            learnedMatches.isNotEmpty() && !hasOtherMeaningfulKeyword ->
+                                "Learned keyword restriction: \${learnedMatches.distinct().joinToString(", ")}"
+                            else -> "Not in the current Discover selection (publisher balancing/ranking or display limit)"
+                        }
+                    }
+
+                    val grouped = unshown.groupBy(::reason).toSortedMap()
+                    val report = buildString {
+                        appendLine("ODDLY — ARTICLES NOT CURRENTLY SHOWN IN DISCOVER")
+                        appendLine("Generated: \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date())}")
+                        appendLine("App version: \${com.granvia536.oddly.BuildConfig.VERSION_NAME}")
+                        appendLine("Stored articles checked: \${articles.size}")
+                        appendLine("Currently in Discover: \${visibleIds.size}")
+                        appendLine("Stored articles not currently shown: \${unshown.size}")
+                        appendLine()
+                        appendLine("ACTIVE STRICT KEYWORDS")
+                        if (strictBlocked.isEmpty()) appendLine("(none)") else strictBlocked.forEach { appendLine("- $it") }
+                        appendLine()
+                        appendLine("ACTIVE OVERNIGHT GEMMA KEYWORDS")
+                        if (gemmaBlocked.isEmpty()) appendLine("(none)") else gemmaBlocked.sorted().forEach { appendLine("- $it") }
+                        appendLine()
+                        appendLine("ACTIVE LEARNED KEYWORDS")
+                        if (learnedBlocked.isEmpty()) appendLine("(none)") else learnedBlocked.sorted().forEach { appendLine("- $it") }
+                        appendLine()
+                        appendLine("ARTICLES GROUPED BY REASON")
+                        grouped.forEach { (why, rows) ->
+                            appendLine()
+                            appendLine("=== $why (\${rows.size}) ===")
+                            rows.forEach { article ->
+                                appendLine("TITLE: \${article.title}")
+                                appendLine("PUBLISHER: \${sourceNames[article.publisherId] ?: article.publisherName}")
+                                appendLine("PUBLISHED: \${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(article.publishedAtEpochMs))}")
+                                appendLine("KEYWORDS: \${article.keywordsCsv.ifBlank { "(not extracted)" }}")
+                                appendLine("RECORDED EXCLUSION: \${article.aiExclusionReason ?: "(none)"}")
+                                appendLine("URL: \${article.url}")
+                                appendLine()
+                            }
+                        }
+                        appendLine()
+                        appendLine("LIMITATIONS")
+                        appendLine("This report covers articles still stored in this phone's Oddly database. RSS entries discarded before storage (invalid entries, duplicates, and per-feed collection caps) cannot be listed individually because their article records were not retained.")
+                        appendLine("An article may be absent from the current deck because it is excluded by a keyword, awaiting curation, lacks a verified local image, belongs to a disabled source, has been read/disliked, fails the language filter, or falls outside the current publisher/ranking selection.")
+                    }
+
+                    val fileName = "oddly-unshown-articles-\${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.ROOT).format(java.util.Date())}.txt"
+                    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "\${Environment.DIRECTORY_DOWNLOADS}/Oddly/")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = app.contentResolver.insert(collection, values)
+                        ?: error("Android could not create the report in Downloads/Oddly.")
+                    try {
+                        app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                            it.write(report)
+                        } ?: error("Could not write the report file.")
+                        app.contentResolver.update(uri, ContentValues().apply {
+                            put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        }, null, null)
+                    } catch (error: Exception) {
+                        app.contentResolver.delete(uri, null, null)
+                        throw error
+                    }
+                    fileName to unshown.size
+                }
+            }
+            result.onSuccess { (fileName, count) ->
+                _snackbarMessages.tryEmit("Saved Downloads/Oddly/$fileName — $count stored articles not shown.")
+            }.onFailure { error ->
+                _snackbarMessages.tryEmit("Could not save unshown-articles report: \${error.message ?: "storage unavailable"}")
+            }
         }
     }
 
