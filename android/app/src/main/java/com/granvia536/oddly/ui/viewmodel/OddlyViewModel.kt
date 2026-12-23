@@ -129,7 +129,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                                 !article.language.equals(currentSettings.languageFilter.code, ignoreCase = true) ->
                                 "Language filter: \${currentSettings.languageFilter.code}"
                             article.imageUrl.isNullOrBlank() -> "No image available; Discover requires a local image"
-                            article.imageUrl.startsWith("http", ignoreCase = true) ->
+                            article.imageUrl?.startsWith("http", ignoreCase = true) == true ->
                                 "Image URL is remote; waiting for a verified local image"
                             learnedMatches.isNotEmpty() && !hasOtherMeaningfulKeyword ->
                                 "Learned keyword restriction: \${learnedMatches.distinct().joinToString(", ")}"
