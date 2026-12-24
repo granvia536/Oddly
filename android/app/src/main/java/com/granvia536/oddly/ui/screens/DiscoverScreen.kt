@@ -19,6 +19,9 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +63,7 @@ fun DiscoverScreen(
     isSyncingFeeds: Boolean,
     canUndo: Boolean,
     onSwipe: (ArticleEntity, Boolean) -> Unit,
+    onAddStrictContentExclusions: (List<String>) -> Unit,
     onUndo: () -> Unit,
     onToggleSave: (ArticleEntity) -> Unit,
     onMarkRead: (ArticleEntity) -> Unit,
@@ -76,6 +80,8 @@ fun DiscoverScreen(
 ) {
     var selectedDetail by remember { mutableStateOf<RankedArticle?>(null) }
     var openInEditMode by remember { mutableStateOf(false) }
+    var pendingReviewArticle by remember { mutableStateOf<ArticleEntity?>(null) }
+    var selectedExclusionKeywords by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val headerStatus = when {
         deck.isNotEmpty() -> "${deck.size} stories ready"
@@ -93,7 +99,13 @@ fun DiscoverScreen(
                     deck = deck,
                     sources = sources,
                     canUndo = canUndo,
-                    onSwipe = onSwipe,
+                    onSwipe = { article, liked ->
+                        onSwipe(article, liked)
+                        if (!liked) {
+                            pendingReviewArticle = article
+                            selectedExclusionKeywords = emptySet()
+                        }
+                    },
                     onUndo = onUndo,
                     onToggleSave = onToggleSave,
                     onMarkRead = onMarkRead,
@@ -185,6 +197,45 @@ fun DiscoverScreen(
                 }
             }
         }
+    }
+
+
+    pendingReviewArticle?.let { article ->
+        AlertDialog(
+            onDismissRequest = { pendingReviewArticle = null },
+            title = { Text("Exclude keywords?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Choose keywords from this disliked article to add to your strict content exclusion list.")
+                    if (article.keywords.isEmpty()) {
+                        Text("No extracted keywords are available for this article.")
+                    } else {
+                        article.keywords.distinct().forEach { keyword ->
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = keyword in selectedExclusionKeywords,
+                                    onCheckedChange = { checked ->
+                                        selectedExclusionKeywords = if (checked) selectedExclusionKeywords + keyword
+                                        else selectedExclusionKeywords - keyword
+                                    }
+                                )
+                                Text(keyword)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedExclusionKeywords.isNotEmpty(),
+                    onClick = {
+                        onAddStrictContentExclusions(selectedExclusionKeywords.toList())
+                        pendingReviewArticle = null
+                    }
+                ) { Text("Add selected") }
+            },
+            dismissButton = { TextButton(onClick = { pendingReviewArticle = null }) { Text("Cancel") } }
+        )
     }
 
     selectedDetail?.let { current ->
