@@ -735,7 +735,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         result.onSuccess {
-            _snackbarMessages.tryEmit("Strict exclusions saved to Downloads/Oddly/strict-content-exclusions.json.")
+            _snackbarMessages.tryEmit("Strict exclusions saved to Downloads/Oddly/Strict Exclusions/strict-content-exclusions.json.")
         }.onFailure { error ->
             _snackbarMessages.tryEmit("Strict list saved on this phone, but Downloads backup failed: " +
                 (error.message ?: "storage unavailable"))
