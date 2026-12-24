@@ -182,6 +182,24 @@ class FastArticleProcessorTest {
     }
 
     @Test
+    fun latestRequestedTermsAreStrictlyExcluded() {
+        val defaults = OddlySettings()
+        listOf(
+            "Jensen announces a new AI project",
+            "Huang discusses semiconductor demand",
+            "Waymo expands its driverless taxi service",
+            "WeRide launches autonomous vehicles",
+            "Uber changes its ride-hailing service",
+            "Doctor Doom returns in a new film",
+            "Doom game receives an update",
+            "Doomsday storyline announced",
+            "Marvel reveals its next series"
+        ).forEach { headline ->
+            assertNotNull("Must strictly exclude: $headline", FastArticleProcessor.findExclusionReason(headline, defaults))
+        }
+    }
+
+    @Test
     fun interestingNonExcludedStoryPassesRules() {
         assertNull(
             FastArticleProcessor.findExclusionReason(
