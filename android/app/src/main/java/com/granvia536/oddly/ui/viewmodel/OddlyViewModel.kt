@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.json.JSONArray
 
 data class DiscoverStats(
     val pendingAiCount: Int = 0,
@@ -181,7 +182,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
                         put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Oddly/")
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
@@ -628,7 +629,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     collection,
                     arrayOf(MediaStore.MediaColumns._ID),
                     MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
-                    arrayOf("strict-content-exclusions.txt", relativePath),
+                    arrayOf("strict-content-exclusions.json", relativePath),
                     null
                 )?.use { cursor ->
                     if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0))
@@ -640,7 +641,12 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
         val merged = (
             settings.value.customBlockedKeywords.split(",").map { it.trim() } +
-                restored.lineSequence().map { it.trim() }
+                runCatching {
+                    val array = JSONArray(restored)
+                    (0 until array.length()).mapNotNull { index ->
+                        array.optString(index).trim().takeIf { it.isNotBlank() }
+                    }
+                }.getOrElse { restored.lineSequence().map { it.trim() }.toList() }
         ).filter { it.isNotBlank() }
             .distinctBy { it.lowercase(java.util.Locale.ROOT) }
             .joinToString(", ")
@@ -665,7 +671,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     collection,
                     arrayOf(MediaStore.MediaColumns._ID),
                     MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
-                    arrayOf("strict-content-exclusions.txt", relativePath),
+                    arrayOf("strict-content-exclusions.json", relativePath),
                     null
                 )?.use { cursor ->
                     while (cursor.moveToNext()) {
@@ -674,7 +680,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, "strict-content-exclusions.txt")
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "strict-content-exclusions.json")
                     put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -682,10 +688,10 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                 val uri = app.contentResolver.insert(collection, values)
                     ?: error("Android could not create the strict exclusion backup.")
                 try {
-                    val text = keywords.split(",").map { it.trim() }
+                    val terms = keywords.split(",").map { it.trim() }
                         .filter { it.isNotBlank() }
                         .distinctBy { it.lowercase(java.util.Locale.ROOT) }
-                        .joinToString("\n")
+                    val text = JSONArray(terms).toString()
                     app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
                         it.write(text)
                     } ?: error("Could not write the strict exclusion backup.")
@@ -699,7 +705,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         result.onSuccess {
-            _snackbarMessages.tryEmit("Strict exclusions saved to Downloads/Oddly/strict-content-exclusions.txt.")
+            _snackbarMessages.tryEmit("Strict exclusions saved to Downloads/Oddly/strict-content-exclusions.json.")
         }.onFailure { error ->
             _snackbarMessages.tryEmit("Strict list saved on this phone, but Downloads backup failed: " +
                 (error.message ?: "storage unavailable"))
