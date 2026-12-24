@@ -155,6 +155,25 @@ private val LEGACY_KOTLIN_BLOCK_TERMS = listOf(
     "resultats trimestrals"
 )
 
+private val ADDITIONAL_REQUESTED_BLOCK_TERMS = listOf(
+    "ai",
+    "ia",
+    "elon",
+    "musk",
+    "palantar",
+    "tesla",
+    "lakers",
+    "nba",
+    "nfl",
+    "spacex",
+    "ultraderecha",
+    "rams",
+    "coupon",
+    "coupons",
+    "cupón",
+    "ucrania"
+)
+
 val DEFAULT_STRICT_BLOCK_KEYWORDS = (
     listOf(
         "trump", "donald trump", "gaza", "barca", "soccer", "football", "padel", "futbol",
@@ -229,6 +248,22 @@ class AppPreferences(context: Context) {
                 .apply()
         }
         // Keep a recoverable on-device snapshot for the Settings Load button.
+        // Append the user's newly requested exclusions to existing installations once,
+        // without replacing any words the user has already edited or removed.
+        if (!prefs.getBoolean("strict_requested_terms_migrated_v1", false)) {
+            val existing = prefs.getString("strict_blocked_v2", null)
+                ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
+            val updated = (existing.split(",").map { it.trim() } + ADDITIONAL_REQUESTED_BLOCK_TERMS)
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .joinToString(",")
+            prefs.edit()
+                .putString("strict_blocked_v2", updated)
+                .putString("custom_blocked", updated)
+                .putBoolean("strict_requested_terms_migrated_v1", true)
+                .apply()
+        }
+
         if (!prefs.contains("strict_blocked_saved_v1")) {
             val current = prefs.getString("strict_blocked_v2", null)
                 ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
