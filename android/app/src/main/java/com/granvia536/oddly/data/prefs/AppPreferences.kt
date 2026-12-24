@@ -183,7 +183,8 @@ private val ADDITIONAL_REQUESTED_BLOCK_TERMS = listOf(
     "doomsday",
     "marvel",
     "avengers",
-    "baskonia"
+    "baskonia",
+    "nvidia"
 )
 
 val DEFAULT_STRICT_BLOCK_KEYWORDS = (
@@ -307,6 +308,21 @@ class AppPreferences(context: Context) {
                 .putString("custom_blocked", updated)
                 .putString("strict_blocked_saved_v1", updated)
                 .putBoolean("strict_requested_terms_migrated_v1", true)
+                .apply()
+        }
+
+        if (!prefs.getBoolean("strict_requested_terms_migrated_v4", false)) {
+            val existing = prefs.getString("strict_blocked_v2", null)
+                ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
+            val updated = (existing.split(",").map { it.trim() } + "nvidia")
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .joinToString(",")
+            prefs.edit()
+                .putString("strict_blocked_v2", updated)
+                .putString("custom_blocked", updated)
+                .putString("strict_blocked_saved_v1", updated)
+                .putBoolean("strict_requested_terms_migrated_v4", true)
                 .apply()
         }
 
