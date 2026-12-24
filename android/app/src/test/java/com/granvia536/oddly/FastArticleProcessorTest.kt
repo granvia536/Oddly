@@ -156,6 +156,32 @@ class FastArticleProcessorTest {
     }
 
     @Test
+    fun newlyRequestedTermsAreInTheEditableStrictBlockList() {
+        val defaults = OddlySettings()
+        val blockedStories = listOf(
+            "AI research changes the industry",
+            "La IA llega a los hospitales",
+            "Elon announces a new company",
+            "Musk comments on technology",
+            "Tesla opens a factory",
+            "The Lakers win a game",
+            "NBA season begins",
+            "NFL teams prepare",
+            "SpaceX launches a rocket",
+            "La ultraderecha gana apoyo",
+            "The Rams sign a player",
+            "A coupon is available",
+            "Coupons for shoppers",
+            "Un nuevo cupón de descuento",
+            "Ucrania announces a new project",
+            "Palantar shares rise"
+        )
+        blockedStories.forEach { headline ->
+            assertNotNull("Must strictly exclude: $headline", FastArticleProcessor.findExclusionReason(headline, defaults))
+        }
+    }
+
+    @Test
     fun interestingNonExcludedStoryPassesRules() {
         assertNull(
             FastArticleProcessor.findExclusionReason(
