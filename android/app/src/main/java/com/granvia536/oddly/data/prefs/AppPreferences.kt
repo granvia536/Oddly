@@ -181,7 +181,9 @@ private val ADDITIONAL_REQUESTED_BLOCK_TERMS = listOf(
     "doctor doom",
     "doom",
     "doomsday",
-    "marvel"
+    "marvel",
+    "avengers",
+    "baskonia"
 )
 
 val DEFAULT_STRICT_BLOCK_KEYWORDS = (
@@ -262,6 +264,21 @@ class AppPreferences(context: Context) {
         // without replacing any words the user has already edited or removed.
         // Add the latest requested terms to existing editable lists without
         // replacing any entries the user has already changed.
+        if (!prefs.getBoolean("strict_requested_terms_migrated_v3", false)) {
+            val existing = prefs.getString("strict_blocked_v2", null)
+                ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
+            val updated = (existing.split(",").map { it.trim() } + listOf("avengers", "baskonia"))
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .joinToString(",")
+            prefs.edit()
+                .putString("strict_blocked_v2", updated)
+                .putString("custom_blocked", updated)
+                .putString("strict_blocked_saved_v1", updated)
+                .putBoolean("strict_requested_terms_migrated_v3", true)
+                .apply()
+        }
+
         if (!prefs.getBoolean("strict_requested_terms_migrated_v2", false)) {
             val existing = prefs.getString("strict_blocked_v2", null)
                 ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
