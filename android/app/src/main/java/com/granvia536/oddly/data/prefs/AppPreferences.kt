@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
 
 /** Gemma inference is enabled only for the scheduled overnight keyword-learning task. */
 const val OVERNIGHT_GEMMA_ENABLED = true
@@ -178,7 +179,7 @@ val DEFAULT_STRICT_BLOCK_KEYWORDS = (
     listOf(
         "trump", "donald trump", "gaza", "barca", "soccer", "football", "padel", "futbol",
         "futbolistas", "baloncesto", "ada colau", "elon musk"
-    ) + LEGACY_KOTLIN_BLOCK_TERMS
+    ) + LEGACY_KOTLIN_BLOCK_TERMS + ADDITIONAL_REQUESTED_BLOCK_TERMS
 ).distinct()
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
@@ -260,6 +261,7 @@ class AppPreferences(context: Context) {
             prefs.edit()
                 .putString("strict_blocked_v2", updated)
                 .putString("custom_blocked", updated)
+                .putString("strict_blocked_saved_v1", updated)
                 .putBoolean("strict_requested_terms_migrated_v1", true)
                 .apply()
         }
