@@ -34,7 +34,7 @@ class LocalTasteBackup(
         private const val PENDING_SWIPES_KEY = "pending_taste_backup_swipes"
     }
 
-    private val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/"
+    private val relativePath = "${Environment.DIRECTORY_DOWNLOADS}/Oddly/Taste Backup/"
 
     @SuppressLint("NewApi")
     suspend fun save(): Result<Unit> = saveMutex.withLock { withContext(Dispatchers.IO) { runCatching {
