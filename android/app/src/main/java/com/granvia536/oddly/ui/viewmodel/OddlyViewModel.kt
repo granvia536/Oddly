@@ -607,6 +607,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
      * Adds only terms explicitly selected from a left-swiped article.
      * Existing strict terms are retained; the shared Downloads copy survives app removal.
      */
+    // This branch-only flow is invoked only after an explicit keyword selection.
     fun addStrictContentExclusions(keywords: List<String>) {
         val additions = keywords.map { it.trim() }.filter { it.isNotBlank() }
         if (additions.isEmpty()) return
