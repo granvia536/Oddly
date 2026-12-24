@@ -193,7 +193,9 @@ class FastArticleProcessorTest {
             "Doctor Doom returns in a new film",
             "Doom game receives an update",
             "Doomsday storyline announced",
-            "Marvel reveals its next series"
+            "Marvel reveals its next series",
+            "The Avengers return to cinemas",
+            "Baskonia wins its latest match"
         ).forEach { headline ->
             assertNotNull("Must strictly exclude: $headline", FastArticleProcessor.findExclusionReason(headline, defaults))
         }
