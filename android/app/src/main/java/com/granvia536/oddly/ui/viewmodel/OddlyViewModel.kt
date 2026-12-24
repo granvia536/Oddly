@@ -616,46 +616,66 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         ).filter { it.isNotBlank() }
             .distinctBy { it.lowercase(java.util.Locale.ROOT) }
             .joinToString(", ")
-        updateStrictKeywords(merged)
+
+        // Save the new rules now, but defer the expensive article reprocessing until next launch.
+        container.preferences.update { it.copy(customBlockedKeywords = merged) }
+        container.preferences.saveStrictKeywordsSnapshot(merged)
+        app.getSharedPreferences("strict_content_exclusions", 0)
+            .edit().putBoolean("reprocess_pending", true).apply()
         viewModelScope.launch { saveStrictContentExclusionsToDownloads(merged) }
+        _snackbarMessages.tryEmit("Strict exclusions saved. Existing articles will be checked next time Oddly opens.")
     }
 
     private suspend fun restoreStrictContentExclusionsFromDownloads() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        val restored = withContext(Dispatchers.IO) {
+        val restored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/"
+                    val uri = app.contentResolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                        arrayOf("strict-content-exclusions.json", relativePath),
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0))
+                        else null
+                    }
+                    uri?.let {
+                        app.contentResolver.openInputStream(it)?.bufferedReader(Charsets.UTF_8)?.use { reader -> reader.readText() }
+                    }
+                }.getOrNull()
+            }
+        } else null
+
+        val restoredTerms = restored?.let { raw ->
             runCatching {
-                val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/"
-                val uri = app.contentResolver.query(
-                    collection,
-                    arrayOf(MediaStore.MediaColumns._ID),
-                    MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
-                    arrayOf("strict-content-exclusions.json", relativePath),
-                    null
-                )?.use { cursor ->
-                    if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0))
-                    else null
-                } ?: return@runCatching null
-                app.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-            }.getOrNull()
-        } ?: return
+                val array = JSONArray(raw)
+                (0 until array.length()).mapNotNull { index ->
+                    array.optString(index).trim().takeIf { it.isNotBlank() }
+                }
+            }.getOrElse { raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList() }
+        }.orEmpty()
 
         val merged = (
-            settings.value.customBlockedKeywords.split(",").map { it.trim() } +
-                runCatching {
-                    val array = JSONArray(restored)
-                    (0 until array.length()).mapNotNull { index ->
-                        array.optString(index).trim().takeIf { it.isNotBlank() }
-                    }
-                }.getOrElse { restored.lineSequence().map { it.trim() }.toList() }
+            settings.value.customBlockedKeywords.split(",").map { it.trim() } + restoredTerms
         ).filter { it.isNotBlank() }
             .distinctBy { it.lowercase(java.util.Locale.ROOT) }
             .joinToString(", ")
-        if (merged != settings.value.customBlockedKeywords) {
+        val rulesChanged = merged != settings.value.customBlockedKeywords
+        if (rulesChanged) {
             container.preferences.update { it.copy(customBlockedKeywords = merged) }
             container.preferences.saveStrictKeywordsSnapshot(merged)
+        }
+
+        val pending = app.getSharedPreferences("strict_content_exclusions", 0)
+            .getBoolean("reprocess_pending", false)
+        if (rulesChanged || pending) {
             withContext(Dispatchers.IO) { articleDao.markAllForReanalysis() }
             FeedSyncWorker.enqueueCurationOnly(app)
+            app.getSharedPreferences("strict_content_exclusions", 0)
+                .edit().remove("reprocess_pending").apply()
         }
     }
 
