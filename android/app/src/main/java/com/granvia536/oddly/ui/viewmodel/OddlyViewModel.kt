@@ -632,7 +632,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/"
+                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/"
                     val uri = app.contentResolver.query(
                         collection,
                         arrayOf(MediaStore.MediaColumns._ID),
@@ -642,6 +642,14 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     )?.use { cursor ->
                         if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0))
                         else null
+                    } ?: app.contentResolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                        arrayOf("strict-content-exclusions.json", Environment.DIRECTORY_DOWNLOADS + "/Oddly/"),
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
                     }
                     uri?.let {
                         app.contentResolver.openInputStream(it)?.bufferedReader(Charsets.UTF_8)?.use { reader -> reader.readText() }
@@ -688,7 +696,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     error("Shared Downloads backup requires Android 10 or later.")
                 }
                 val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/"
+                val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/"
                 app.contentResolver.query(
                     collection,
                     arrayOf(MediaStore.MediaColumns._ID),
