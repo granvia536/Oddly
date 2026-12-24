@@ -649,7 +649,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
             container.preferences.saveStrictKeywordsSnapshot(merged)
             withContext(Dispatchers.IO) { articleDao.markAllForReanalysis() }
             FeedSyncWorker.enqueueCurationOnly(app)
-            _snackbarMessages.tryEmit("Strict exclusions restored from Downloads/Oddly.")
         }
     }
 
