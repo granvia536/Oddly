@@ -626,6 +626,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         _snackbarMessages.tryEmit("Strict exclusions saved. Existing articles will be checked next time Oddly opens.")
     }
 
+    // Pending rules are applied to stored articles only during the next app startup.
     private suspend fun restoreStrictContentExclusionsFromDownloads() {
         val restored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             withContext(Dispatchers.IO) {
