@@ -22,8 +22,8 @@ android {
         applicationId = "com.granvia536.oddly"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.593"
+        versionCode = 5
+        versionName = "1.0.594"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
