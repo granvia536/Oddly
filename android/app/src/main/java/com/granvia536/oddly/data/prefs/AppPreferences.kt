@@ -172,7 +172,16 @@ private val ADDITIONAL_REQUESTED_BLOCK_TERMS = listOf(
     "coupon",
     "coupons",
     "cupón",
-    "ucrania"
+    "ucrania",
+    "jensen",
+    "huang",
+    "waymo",
+    "weride",
+    "uber",
+    "doctor doom",
+    "doom",
+    "doomsday",
+    "marvel"
 )
 
 val DEFAULT_STRICT_BLOCK_KEYWORDS = (
@@ -251,6 +260,24 @@ class AppPreferences(context: Context) {
         // Keep a recoverable on-device snapshot for the Settings Load button.
         // Append the user's newly requested exclusions to existing installations once,
         // without replacing any words the user has already edited or removed.
+        // Add the latest requested terms to existing editable lists without
+        // replacing any entries the user has already changed.
+        if (!prefs.getBoolean("strict_requested_terms_migrated_v2", false)) {
+            val existing = prefs.getString("strict_blocked_v2", null)
+                ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
+            val latestTerms = listOf("jensen", "huang", "waymo", "weride", "uber", "doctor doom", "doom", "doomsday", "marvel")
+            val updated = (existing.split(",").map { it.trim() } + latestTerms)
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase(Locale.ROOT) }
+                .joinToString(",")
+            prefs.edit()
+                .putString("strict_blocked_v2", updated)
+                .putString("custom_blocked", updated)
+                .putString("strict_blocked_saved_v1", updated)
+                .putBoolean("strict_requested_terms_migrated_v2", true)
+                .apply()
+        }
+
         if (!prefs.getBoolean("strict_requested_terms_migrated_v1", false)) {
             val existing = prefs.getString("strict_blocked_v2", null)
                 ?: DEFAULT_STRICT_BLOCK_KEYWORDS.joinToString(",")
