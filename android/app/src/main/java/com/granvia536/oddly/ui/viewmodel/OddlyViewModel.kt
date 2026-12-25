@@ -381,7 +381,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun loadArticleText(article: ArticleEntity): String {
         val current = articleDao.getById(article.id) ?: article
-        current.offlineText?.takeIf { it.isNotBlank() }?.let { return it }
+        current.offlineText?.takeIf { it.isNotBlank() }?.let { cached ->
+            if (cached.contains("[[ODDLY_IMAGES_CHECKED]]")) return cached
+        }
         val text = container.articleReaderRepository.fetchArticleText(current.url)
         articleDao.saveOfflineText(current.id, text, System.currentTimeMillis())
         return text
