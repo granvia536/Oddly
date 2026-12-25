@@ -74,7 +74,7 @@ fun ArticleReaderScreen(
         loadError = null
         try {
             val cachedText = article.offlineText?.takeIf { it.isNotBlank() }
-            articleText = if (cachedText?.contains("[[ODDLY_IMAGE:") == true) {
+            articleText = if (cachedText?.contains("[[ODDLY_IMAGES_CHECKED]]") == true) {
                 cachedText
             } else {
                 try {
@@ -256,10 +256,11 @@ private fun ArticleBodyWithImages(
 ) {
     val marker = remember { Regex("""\[\[ODDLY_IMAGE:(https?://[^\]]+)\]\]""") }
     val parts = remember(content, excludedImageUrl) {
+        val cleanContent = content.replace("[[ODDLY_IMAGES_CHECKED]]", "").trim()
         buildList {
             var cursor = 0
-            marker.findAll(content).forEach { match ->
-                val preceding = content.substring(cursor, match.range.first).trim()
+            marker.findAll(cleanContent).forEach { match ->
+                val preceding = cleanContent.substring(cursor, match.range.first).trim()
                 if (preceding.isNotBlank()) add(ArticleBodyPart.Text(preceding))
                 val imageUrl = match.groupValues[1]
                 if (!imageUrl.equals(excludedImageUrl, ignoreCase = true)) {
@@ -267,7 +268,7 @@ private fun ArticleBodyWithImages(
                 }
                 cursor = match.range.last + 1
             }
-            val trailing = content.substring(cursor).trim()
+            val trailing = cleanContent.substring(cursor).trim()
             if (trailing.isNotBlank()) add(ArticleBodyPart.Text(trailing))
         }
     }
