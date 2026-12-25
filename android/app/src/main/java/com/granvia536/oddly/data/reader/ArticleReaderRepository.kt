@@ -147,7 +147,9 @@ class ArticleReaderRepository(
         val paragraphs = text.split(Regex("\\n\\s*\\n"))
             .map { it.trim() }
             .filter { it.isNotBlank() }
-        if (paragraphs.size < 2 || imageUrls.isEmpty()) return text
+        if (paragraphs.size < 2 || imageUrls.isEmpty()) {
+            return text.trimEnd() + "\n\n[[ODDLY_IMAGES_CHECKED]]"
+        }
 
         val imagesToPlace = imageUrls.take(minOf(MAX_INLINE_ARTICLE_IMAGES, paragraphs.size - 1))
         val imagePositions = imagesToPlace.indices
@@ -164,6 +166,7 @@ class ArticleReaderRepository(
                     .append("]]")
             }
         }
+        result.append("\n\n[[ODDLY_IMAGES_CHECKED]]")
         return result.toString()
     }
 
