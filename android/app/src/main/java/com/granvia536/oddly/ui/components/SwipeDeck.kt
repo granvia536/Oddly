@@ -200,19 +200,36 @@ fun SwipeDeck(
     var titleSearch by rememberSaveable { mutableStateOf("") }
     var isTitleSearchOpen by rememberSaveable { mutableStateOf(false) }
 
-    // Keep the existing reel in place. Newly curated stories are appended after
-    // the current last story instead of jumping to the top when Room re-sorts.
+    // Keep the article currently at the top of the viewport anchored. When
+    // new stories arrive, insert them immediately after that article so the
+    // existing stories below it are pushed down without moving the reader.
     LaunchedEffect(eligibleDeck) {
         val availableIds = eligibleDeck.map { it.article.id }.toSet()
+        val previousOrder = articleIdsInFeedOrder.toList()
+        val firstVisibleIndex = listState.firstVisibleItemIndex.coerceAtLeast(0)
+        val insertionAnchorId = previousOrder
+            .drop(firstVisibleIndex)
+            .firstOrNull { it in availableIds }
+            ?: previousOrder
+                .take(firstVisibleIndex)
+                .asReversed()
+                .firstOrNull { it in availableIds }
+
         articleIdsInFeedOrder.removeAll { it !in availableIds }
 
         val alreadyOrdered = articleIdsInFeedOrder.toSet()
         val additions = eligibleDeck.filter { it.article.id !in alreadyOrdered }
-        val previousPublisher = articleIdsInFeedOrder.lastOrNull()
-            ?.let { lastId -> eligibleDeck.firstOrNull { it.article.id == lastId }?.article?.publisherName }
-        articleIdsInFeedOrder.addAll(
-            interleavePublishers(additions, previousPublisher).map { it.article.id }
-        )
+        if (additions.isNotEmpty()) {
+            val anchorIndex = insertionAnchorId?.let(articleIdsInFeedOrder::indexOf)
+                ?.takeIf { it >= 0 }
+            val insertionIndex = anchorIndex?.plus(1) ?: articleIdsInFeedOrder.size
+            val anchorPublisher = insertionAnchorId
+                ?.let { anchorId -> eligibleDeck.firstOrNull { it.article.id == anchorId } }
+                ?.article?.publisherName
+            val newIds = interleavePublishers(additions, anchorPublisher)
+                .map { it.article.id }
+            articleIdsInFeedOrder.addAll(insertionIndex, newIds)
+        }
     }
 
     val eligibleById = remember(eligibleDeck) { eligibleDeck.associateBy { it.article.id } }
