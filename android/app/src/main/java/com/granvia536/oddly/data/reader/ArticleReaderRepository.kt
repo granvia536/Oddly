@@ -112,7 +112,14 @@ class ArticleReaderRepository(
     }
 
     private fun extractArticleImageUrls(root: Element): List<String> {
-        return root.select("figure img, p img, picture img, img")
+        val articleRoot = root.select(
+            "[itemprop=articleBody], [data-dtm-region*=articulo_cuerpo], " +
+                ".articulo-cuerpo, [class*=article-body], [class*=articleBody], " +
+                "[id*=article-body], [id*=articulo-cuerpo]"
+        ).maxByOrNull { it.text().length }
+            ?: root.select("article").maxByOrNull { it.text().length }
+            ?: root
+        return articleRoot.select("figure img, p img, picture img, img")
             .asSequence()
             .mapNotNull { image ->
                 val candidate = sequenceOf(
@@ -120,7 +127,9 @@ class ArticleReaderRepository(
                 ).map { image.attr(it).trim() }.firstOrNull { it.isNotBlank() }
                     ?: image.attr("srcset").substringBefore(",").trim().substringBefore(" ").takeIf { it.isNotBlank() }
                 if (candidate.isNullOrBlank()) return@mapNotNull null
-                val resolved = image.absUrl(candidate).ifBlank { candidate }
+                val resolved = runCatching {
+                    java.net.URI(image.baseUri()).resolve(candidate).toString()
+                }.getOrDefault(candidate)
                 val uri = runCatching { java.net.URI(resolved) }.getOrNull() ?: return@mapNotNull null
                 if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) return@mapNotNull null
                 val width = image.attr("width").toIntOrNull() ?: 0
@@ -143,12 +152,12 @@ class ArticleReaderRepository(
         val result = StringBuilder()
         var imageIndex = 0
         paragraphs.forEachIndexed { index, paragraph ->
-            if (result.isNotEmpty()) result.append("\\n\\n")
+            if (result.isNotEmpty()) result.append("\n\n")
             result.append(paragraph)
             val shouldPlaceImage = imageIndex < imagesToPlace.size &&
                 ((index + 1) * imagesToPlace.size / paragraphs.size) > (index * imagesToPlace.size / paragraphs.size)
             if (shouldPlaceImage && index < paragraphs.lastIndex) {
-                result.append("\\n\\n[[ODDLY_IMAGE:")
+                result.append("\n\n[[ODDLY_IMAGE:")
                     .append(imagesToPlace[imageIndex++])
                     .append("]]")
             }
