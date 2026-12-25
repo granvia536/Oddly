@@ -187,7 +187,7 @@ class ArticleReaderRepository(
 
     private fun normalizeStructuredBody(raw: String): String {
         val paragraphParts = raw
-            .split(Regex("(?i)</(?:p|h2|h3|blockquote|li)\\s*>"))
+            .split(Regex("(?i)</(?:p|h2|h3|blockquote|li)\\s*>|\\n\\s*\\n"))
             .map { part -> Jsoup.parse(part).text().replace(Regex("\\s+"), " ").trim() }
             .filter { it.isNotBlank() }
         return if (paragraphParts.size >= 2) {
