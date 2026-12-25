@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,12 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil3.compose.AsyncImage
 import com.granvia536.oddly.LivingGradientBackground
 import com.granvia536.oddly.data.db.ArticleEntity
 import kotlinx.coroutines.CancellationException
@@ -218,11 +221,10 @@ fun ArticleReaderScreen(
                             )
                         }
                     }
-                    Text(
-                        text = articleText.orEmpty(),
-                        color = bodyColor,
-                        fontSize = 17.sp,
-                        lineHeight = 28.sp
+                    ArticleBodyWithImages(
+                        content = articleText.orEmpty(),
+                        excludedImageUrl = article.imageUrl,
+                        textColor = bodyColor
                     )
                 }
 
@@ -235,4 +237,59 @@ fun ArticleReaderScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ArticleBodyWithImages(
+    content: String,
+    excludedImageUrl: String?,
+    textColor: Color
+) {
+    val marker = remember { Regex("""\\[\\[ODDLY_IMAGE:(https?://[^\\]]+)\\]\\]""") }
+    val parts = remember(content, excludedImageUrl) {
+        buildList {
+            var cursor = 0
+            marker.findAll(content).forEach { match ->
+                val preceding = content.substring(cursor, match.range.first).trim()
+                if (preceding.isNotBlank()) add(ArticleBodyPart.Text(preceding))
+                val imageUrl = match.groupValues[1]
+                if (!imageUrl.equals(excludedImageUrl, ignoreCase = true)) {
+                    add(ArticleBodyPart.Image(imageUrl))
+                }
+                cursor = match.range.last + 1
+            }
+            val trailing = content.substring(cursor).trim()
+            if (trailing.isNotBlank()) add(ArticleBodyPart.Text(trailing))
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        parts.forEach { part ->
+            when (part) {
+                is ArticleBodyPart.Text -> Text(
+                    text = part.value,
+                    color = textColor,
+                    fontSize = 17.sp,
+                    lineHeight = 28.sp
+                )
+                is ArticleBodyPart.Image -> AsyncImage(
+                    model = part.url,
+                    contentDescription = "Photograph from the original article",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 340.dp)
+                        .background(Color.Black.copy(alpha = 0.06f))
+                )
+            }
+        }
+    }
+}
+
+private sealed interface ArticleBodyPart {
+    data class Text(val value: String) : ArticleBodyPart
+    data class Image(val url: String) : ArticleBodyPart
 }
