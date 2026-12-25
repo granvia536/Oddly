@@ -66,7 +66,7 @@ class ArticleReaderRepository(
 
         if (!structuredBody.isNullOrBlank()) {
             validateFullText(structuredBody)
-            return structuredBody
+            return addInlineArticleImages(structuredBody, extractArticleImageUrls(document))
         }
 
         document.select(
@@ -108,7 +108,52 @@ class ArticleReaderRepository(
 
         val result = paragraphs.joinToString("\n\n").trim()
         validateFullText(result, paragraphs.size)
-        return result
+        return addInlineArticleImages(result, extractArticleImageUrls(articleRoot))
+    }
+
+    private fun extractArticleImageUrls(root: Element): List<String> {
+        return root.select("figure img, p img, picture img, img")
+            .asSequence()
+            .mapNotNull { image ->
+                val candidate = sequenceOf(
+                    "data-src", "data-original", "data-lazy-src", "src"
+                ).map { image.attr(it).trim() }.firstOrNull { it.isNotBlank() }
+                    ?: image.attr("srcset").substringBefore(",").trim().substringBefore(" ").takeIf { it.isNotBlank() }
+                if (candidate.isNullOrBlank()) return@mapNotNull null
+                val resolved = image.absUrl(candidate).ifBlank { candidate }
+                val uri = runCatching { java.net.URI(resolved) }.getOrNull() ?: return@mapNotNull null
+                if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) return@mapNotNull null
+                val width = image.attr("width").toIntOrNull() ?: 0
+                val height = image.attr("height").toIntOrNull() ?: 0
+                if ((width in 1..159) || (height in 1..119)) return@mapNotNull null
+                resolved
+            }
+            .distinct()
+            .take(MAX_INLINE_ARTICLE_IMAGES)
+            .toList()
+    }
+
+    private fun addInlineArticleImages(text: String, imageUrls: List<String>): String {
+        val paragraphs = text.split(Regex("\\n\\s*\\n"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        if (paragraphs.size < 2 || imageUrls.isEmpty()) return text
+
+        val imagesToPlace = imageUrls.take(minOf(MAX_INLINE_ARTICLE_IMAGES, paragraphs.size - 1))
+        val result = StringBuilder()
+        var imageIndex = 0
+        paragraphs.forEachIndexed { index, paragraph ->
+            if (result.isNotEmpty()) result.append("\\n\\n")
+            result.append(paragraph)
+            val shouldPlaceImage = imageIndex < imagesToPlace.size &&
+                ((index + 1) * imagesToPlace.size / paragraphs.size) > (index * imagesToPlace.size / paragraphs.size)
+            if (shouldPlaceImage && index < paragraphs.lastIndex) {
+                result.append("\\n\\n[[ODDLY_IMAGE:")
+                    .append(imagesToPlace[imageIndex++])
+                    .append("]]")
+            }
+        }
+        return result.toString()
     }
 
     private fun findArticleBody(value: Any?): String? = when (value) {
@@ -166,5 +211,6 @@ class ArticleReaderRepository(
 
     companion object {
         private const val MIN_FULL_TEXT_LENGTH = 400
+        private const val MAX_INLINE_ARTICLE_IMAGES = 8
     }
 }
