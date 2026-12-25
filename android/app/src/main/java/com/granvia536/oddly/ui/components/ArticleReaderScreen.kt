@@ -73,7 +73,16 @@ fun ArticleReaderScreen(
         articleText = null
         loadError = null
         try {
-            articleText = article.offlineText?.takeIf { it.isNotBlank() } ?: onLoadArticleText(article)
+            val cachedText = article.offlineText?.takeIf { it.isNotBlank() }
+            articleText = if (cachedText?.contains("[[ODDLY_IMAGE:") == true) {
+                cachedText
+            } else {
+                try {
+                    onLoadArticleText(article)
+                } catch (error: Exception) {
+                    cachedText ?: throw error
+                }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
