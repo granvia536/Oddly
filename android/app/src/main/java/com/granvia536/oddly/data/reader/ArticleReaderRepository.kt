@@ -118,6 +118,7 @@ class ArticleReaderRepository(
                 "[id*=article-body], [id*=articulo-cuerpo]"
         ).maxByOrNull { it.text().length }
             ?: root.select("article").maxByOrNull { it.text().length }
+            ?: root.select("main").maxByOrNull { it.text().length }
             ?: root
         return articleRoot.select("figure img, p img, picture img, img")
             .asSequence()
@@ -149,16 +150,17 @@ class ArticleReaderRepository(
         if (paragraphs.size < 2 || imageUrls.isEmpty()) return text
 
         val imagesToPlace = imageUrls.take(minOf(MAX_INLINE_ARTICLE_IMAGES, paragraphs.size - 1))
+        val imagePositions = imagesToPlace.indices
+            .map { imageIndex -> ((imageIndex + 1) * paragraphs.size / (imagesToPlace.size + 1)) - 1 }
+            .toSet()
         val result = StringBuilder()
-        var imageIndex = 0
         paragraphs.forEachIndexed { index, paragraph ->
             if (result.isNotEmpty()) result.append("\n\n")
             result.append(paragraph)
-            val shouldPlaceImage = imageIndex < imagesToPlace.size &&
-                ((index + 1) * imagesToPlace.size / paragraphs.size) > (index * imagesToPlace.size / paragraphs.size)
-            if (shouldPlaceImage && index < paragraphs.lastIndex) {
+            if (index in imagePositions) {
+                val imageUrl = imagesToPlace[imagePositions.count { it < index }]
                 result.append("\n\n[[ODDLY_IMAGE:")
-                    .append(imagesToPlace[imageIndex++])
+                    .append(imageUrl)
                     .append("]]")
             }
         }
