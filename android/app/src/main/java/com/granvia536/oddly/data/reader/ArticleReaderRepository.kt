@@ -191,7 +191,7 @@ class ArticleReaderRepository(
             .map { part -> Jsoup.parse(part).text().replace(Regex("\\s+"), " ").trim() }
             .filter { it.isNotBlank() }
         return if (paragraphParts.size >= 2) {
-            paragraphParts.joinToString("\\n\\n")
+            paragraphParts.joinToString("\n\n")
         } else {
             Jsoup.parse(raw).text().replace(Regex("\\s+"), " ").trim()
         }
