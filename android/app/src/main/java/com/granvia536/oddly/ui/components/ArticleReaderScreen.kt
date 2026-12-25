@@ -245,7 +245,7 @@ private fun ArticleBodyWithImages(
     excludedImageUrl: String?,
     textColor: Color
 ) {
-    val marker = remember { Regex("""\\[\\[ODDLY_IMAGE:(https?://[^\\]]+)\\]\\]""") }
+    val marker = remember { Regex("""\[\[ODDLY_IMAGE:(https?://[^\]]+)\]\]""") }
     val parts = remember(content, excludedImageUrl) {
         buildList {
             var cursor = 0
