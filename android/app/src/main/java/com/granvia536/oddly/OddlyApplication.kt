@@ -262,6 +262,7 @@ class OddlyApplication : Application() {
     fun savePersistentBackups() {
         if (!::container.isInitialized) return
         appScope.launch {
+            startupRestore.await()
             container.persistentUserDataBackup.saveAll()
                 .onFailure { Log.e("OddlyBackup", "Automatic backup failed", it) }
         }
