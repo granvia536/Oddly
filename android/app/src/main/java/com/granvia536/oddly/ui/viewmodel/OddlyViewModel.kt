@@ -2,6 +2,7 @@ package com.granvia536.oddly.ui.viewmodel
 
 import android.app.Application
 import android.content.ContentValues
+import android.content.ContentUris
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -44,8 +45,11 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.json.JSONArray
 
 data class DiscoverStats(
     val pendingAiCount: Int = 0,
@@ -57,6 +61,8 @@ data class DiscoverStats(
 class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as OddlyApplication
     private val container = app.container
+
+    private val strictBackupMutex = Mutex()
 
     private val articleDao = container.database.articleDao()
     private val swipeHistoryDao = container.database.swipeHistoryDao()
@@ -180,7 +186,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                     val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
                         put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/Oddly/")
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
@@ -349,6 +355,8 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            app.awaitStartupRestore()
+            restoreStrictContentExclusionsFromDownloads()
             container.feedCollector.ensureDefaultSourcesSeeded()
             OfflineArticleDownloadWorker.enqueue(app)
         }
@@ -378,7 +386,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun loadArticleText(article: ArticleEntity): String {
         val current = articleDao.getById(article.id) ?: article
-        current.offlineText?.takeIf { it.isNotBlank() }?.let { return it }
+        current.offlineText?.takeIf { it.isNotBlank() }?.let { cached ->
+            if (cached.contains("[[ODDLY_IMAGES_CHECKED]]")) return cached
+        }
         val text = container.articleReaderRepository.fetchArticleText(current.url)
         articleDao.saveOfflineText(current.id, text, System.currentTimeMillis())
         return text
@@ -423,6 +433,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
         viewModelScope.launch {
             container.preferenceEngine.recordSwipe(article, liked)
+            app.savePersistentBackups()
             if (settings.value.saveTasteBackupLocally) {
                 localTasteBackup.save().onFailure {
                     _snackbarMessages.tryEmit("Local taste backup failed: ${it.message ?: "storage unavailable"}")
@@ -459,6 +470,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun undoLastSwipe() {
         viewModelScope.launch {
             val restored = container.preferenceEngine.undoLastSwipe()
+            app.savePersistentBackups()
             if (restored != null) {
                 _snackbarMessages.tryEmit("Restored \"${restored.title.take(38)}…\"")
             } else {
@@ -471,6 +483,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val wasSaved = article.isSaved
             container.preferenceEngine.toggleSave(article)
+            app.savePersistentBackups()
             _snackbarMessages.tryEmit(if (wasSaved) "Removed from Saved" else "Saved for later")
         }
     }
@@ -498,6 +511,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val removed = container.preferenceEngine.deleteSwipeAndRebuildPreferences(id)
             if (removed) {
+                app.savePersistentBackups()
                 if (settings.value.saveTasteBackupLocally) {
                     localTasteBackup.save().onFailure {
                         _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
@@ -511,6 +525,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun resetLearnedPreferencesKeepSaved() {
         viewModelScope.launch {
             container.preferenceEngine.resetLearnedPreferencesKeepSaved()
+            app.savePersistentBackups()
             _snackbarMessages.tryEmit("Learned preferences reset. Saved stories preserved.")
         }
     }
@@ -518,6 +533,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun replaySeenArticles() {
         viewModelScope.launch {
             articleDao.resetSwipeStatesKeepSaved()
+            app.savePersistentBackups()
             _snackbarMessages.tryEmit("Previously swiped stories returned to deck")
         }
     }
@@ -599,15 +615,173 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.update { it.copy(darkArticleReader = enabled) }
     }
 
+
+    /**
+     * Adds only terms explicitly selected from a left-swiped article.
+     * Existing strict terms are retained; the shared Downloads copy survives app removal.
+     */
+    // This branch-only flow is invoked only after an explicit keyword selection.
+    fun addStrictContentExclusions(keywords: List<String>) {
+        val additions = keywords.map { it.trim() }.filter { it.isNotBlank() }
+        if (additions.isEmpty()) return
+        val merged = (
+            settings.value.customBlockedKeywords.split(",").map { it.trim() } + additions
+        ).filter { it.isNotBlank() }
+            .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+            .joinToString(", ")
+
+        // Save the new rules now, but defer the expensive article reprocessing until next launch.
+        container.preferences.update { it.copy(customBlockedKeywords = merged) }
+        container.preferences.saveStrictKeywordsSnapshot(merged)
+        app.getSharedPreferences("strict_content_exclusions", 0)
+            .edit().putBoolean("reprocess_pending", true).apply()
+        viewModelScope.launch { saveStrictContentExclusionsToDownloads(merged) }
+        _snackbarMessages.tryEmit("Strict exclusions updated. Saving the phone backup…")
+    }
+
+    // The shared Downloads copy is authoritative after reinstall. Replace the
+    // app-private copy with it rather than merging stale local defaults back in.
+    private suspend fun restoreStrictContentExclusionsFromDownloads() {
+        val restored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    fun findBackup(relativePath: String): Uri? {
+                        return app.contentResolver.query(
+                            collection,
+                            arrayOf(MediaStore.MediaColumns._ID),
+                            MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " +
+                                MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                            arrayOf("strict-content-exclusions.json", relativePath),
+                            MediaStore.MediaColumns.DATE_MODIFIED + " DESC"
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                ContentUris.withAppendedId(collection, cursor.getLong(0))
+                            } else null
+                        }
+                    }
+                    val uri = findBackup(Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/")
+                        ?: findBackup(Environment.DIRECTORY_DOWNLOADS + "/Oddly/")
+                    uri?.let {
+                        app.contentResolver.openInputStream(it)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                            reader.readText()
+                        }
+                    }
+                }.getOrNull()
+            }
+        } else null
+
+        val restoredTerms = restored?.let { raw ->
+            runCatching {
+                val array = JSONArray(raw)
+                (0 until array.length()).mapNotNull { index ->
+                    array.optString(index).trim().takeIf { it.isNotBlank() }
+                }
+            }.getOrElse {
+                raw.split(",").map { term -> term.trim() }.filter { it.isNotBlank() }
+            }
+        }
+
+        // If a shared backup exists, it wins. Otherwise retain the current local list.
+        val authoritativeTerms = restoredTerms
+        val currentTerms = settings.value.customBlockedKeywords
+            .split(",").map { it.trim() }.filter { it.isNotBlank() }
+        val restoredList = (authoritativeTerms ?: currentTerms)
+            .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+            .joinToString(", ")
+        val rulesChanged = restoredList != settings.value.customBlockedKeywords
+
+        if (rulesChanged) {
+            container.preferences.update { it.copy(customBlockedKeywords = restoredList) }
+            container.preferences.saveStrictKeywordsSnapshot(restoredList)
+        }
+
+        val pending = app.getSharedPreferences("strict_content_exclusions", 0)
+            .getBoolean("reprocess_pending", false)
+        if (rulesChanged || pending) {
+            withContext(Dispatchers.IO) { articleDao.markAllForReanalysis() }
+            FeedSyncWorker.enqueueCurationOnly(app)
+            app.getSharedPreferences("strict_content_exclusions", 0)
+                .edit().remove("reprocess_pending").apply()
+        }
+    }
+
+    @Suppress("NewApi")
+    private suspend fun saveStrictContentExclusionsToDownloads(keywords: String) {
+        val result = strictBackupMutex.withLock {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        error("Shared Downloads backup requires Android 10 or later.")
+                    }
+                    val terms = keywords.split(",").map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+                    val text = JSONArray(terms).toString()
+                    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/"
+                    val oldUris = app.contentResolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " +
+                            MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                        arrayOf("strict-content-exclusions.json", relativePath),
+                        null
+                    )?.use { cursor ->
+                        buildList {
+                            while (cursor.moveToNext()) {
+                                add(ContentUris.withAppendedId(collection, cursor.getLong(0)))
+                            }
+                        }
+                    }.orEmpty()
+
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "strict-content-exclusions.json")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = app.contentResolver.insert(collection, values)
+                        ?: error("Android could not create the strict exclusion backup.")
+                    try {
+                        app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                            it.write(text)
+                        } ?: error("Could not write the strict exclusion backup.")
+                        val published = app.contentResolver.update(uri, ContentValues().apply {
+                            put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        }, null, null)
+                        if (published <= 0) error("Android could not finish saving the strict exclusion backup.")
+
+                        // Keep the previous good copy until the new file is fully written.
+                        oldUris.forEach { oldUri -> app.contentResolver.delete(oldUri, null, null) }
+                    } catch (error: Exception) {
+                        app.contentResolver.delete(uri, null, null)
+                        throw error
+                    }
+                }
+            }
+        }
+        result.onSuccess {
+            _snackbarMessages.tryEmit(
+                "Strict exclusions backed up to Downloads/Oddly/Strict Exclusions/strict-content-exclusions.json."
+            )
+        }.onFailure { error ->
+            _snackbarMessages.tryEmit(
+                "WARNING: strict list is only saved inside Oddly; Downloads backup failed: " +
+                    (error.message ?: "storage unavailable")
+            )
+        }
+    }
+
     fun updateStrictKeywords(keywords: String) {
         val cleaned = keywords.split(",").map { it.trim() }.filter { it.isNotBlank() }
             .distinctBy { it.lowercase() }.joinToString(", ")
         container.preferences.update { it.copy(customBlockedKeywords = cleaned) }
         container.preferences.saveStrictKeywordsSnapshot(cleaned)
         viewModelScope.launch {
+            saveStrictContentExclusionsToDownloads(cleaned)
             articleDao.markAllForReanalysis()
             FeedSyncWorker.enqueueCurationOnly(app)
-            _snackbarMessages.tryEmit("Blocked list saved to this phone. Existing stories are being checked again.")
         }
     }
 

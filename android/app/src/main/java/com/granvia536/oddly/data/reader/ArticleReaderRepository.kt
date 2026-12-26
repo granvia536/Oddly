@@ -66,7 +66,7 @@ class ArticleReaderRepository(
 
         if (!structuredBody.isNullOrBlank()) {
             validateFullText(structuredBody)
-            return structuredBody
+            return addInlineArticleImages(structuredBody, extractArticleImageUrls(document))
         }
 
         document.select(
@@ -108,7 +108,66 @@ class ArticleReaderRepository(
 
         val result = paragraphs.joinToString("\n\n").trim()
         validateFullText(result, paragraphs.size)
-        return result
+        return addInlineArticleImages(result, extractArticleImageUrls(articleRoot))
+    }
+
+    private fun extractArticleImageUrls(root: Element): List<String> {
+        val articleRoot = root.select(
+            "[itemprop=articleBody], [data-dtm-region*=articulo_cuerpo], " +
+                ".articulo-cuerpo, [class*=article-body], [class*=articleBody], " +
+                "[id*=article-body], [id*=articulo-cuerpo]"
+        ).maxByOrNull { it.text().length }
+            ?: root.select("article").maxByOrNull { it.text().length }
+            ?: root.select("main").maxByOrNull { it.text().length }
+            ?: root
+        return articleRoot.select("figure img, p img, picture img, img")
+            .asSequence()
+            .mapNotNull { image ->
+                val candidate = sequenceOf(
+                    "data-src", "data-original", "data-lazy-src", "src"
+                ).map { image.attr(it).trim() }.firstOrNull { it.isNotBlank() }
+                    ?: image.attr("srcset").substringBefore(",").trim().substringBefore(" ").takeIf { it.isNotBlank() }
+                if (candidate.isNullOrBlank()) return@mapNotNull null
+                val resolved = runCatching {
+                    java.net.URI(image.baseUri()).resolve(candidate).toString()
+                }.getOrDefault(candidate)
+                val uri = runCatching { java.net.URI(resolved) }.getOrNull() ?: return@mapNotNull null
+                if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) return@mapNotNull null
+                val width = image.attr("width").toIntOrNull() ?: 0
+                val height = image.attr("height").toIntOrNull() ?: 0
+                if ((width in 1..159) || (height in 1..119)) return@mapNotNull null
+                resolved
+            }
+            .distinct()
+            .take(MAX_INLINE_ARTICLE_IMAGES)
+            .toList()
+    }
+
+    private fun addInlineArticleImages(text: String, imageUrls: List<String>): String {
+        val paragraphs = text.split(Regex("\\n\\s*\\n"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        if (paragraphs.size < 2 || imageUrls.isEmpty()) {
+            return text.trimEnd() + "\n\n[[ODDLY_IMAGES_CHECKED]]"
+        }
+
+        val imagesToPlace = imageUrls.take(minOf(MAX_INLINE_ARTICLE_IMAGES, paragraphs.size - 1))
+        val imagePositions = imagesToPlace.indices
+            .map { imageIndex -> ((imageIndex + 1) * paragraphs.size / (imagesToPlace.size + 1)) - 1 }
+            .toSet()
+        val result = StringBuilder()
+        paragraphs.forEachIndexed { index, paragraph ->
+            if (result.isNotEmpty()) result.append("\n\n")
+            result.append(paragraph)
+            if (index in imagePositions) {
+                val imageUrl = imagesToPlace[imagePositions.count { it < index }]
+                result.append("\n\n[[ODDLY_IMAGE:")
+                    .append(imageUrl)
+                    .append("]]")
+            }
+        }
+        result.append("\n\n[[ODDLY_IMAGES_CHECKED]]")
+        return result.toString()
     }
 
     private fun findArticleBody(value: Any?): String? = when (value) {
@@ -126,8 +185,17 @@ class ArticleReaderRepository(
         else -> null
     }
 
-    private fun normalizeStructuredBody(raw: String): String =
-        Jsoup.parse(raw).text().replace(Regex("\\s+"), " ").trim()
+    private fun normalizeStructuredBody(raw: String): String {
+        val paragraphParts = raw
+            .split(Regex("(?i)</(?:p|h2|h3|blockquote|li)\\s*>|\\n\\s*\\n"))
+            .map { part -> Jsoup.parse(part).text().replace(Regex("\\s+"), " ").trim() }
+            .filter { it.isNotBlank() }
+        return if (paragraphParts.size >= 2) {
+            paragraphParts.joinToString("\n\n")
+        } else {
+            Jsoup.parse(raw).text().replace(Regex("\\s+"), " ").trim()
+        }
+    }
 
     private fun validateFullText(text: String, paragraphCount: Int = 2) {
         validatePaywall(text)
@@ -166,5 +234,6 @@ class ArticleReaderRepository(
 
     companion object {
         private const val MIN_FULL_TEXT_LENGTH = 400
+        private const val MAX_INLINE_ARTICLE_IMAGES = 8
     }
 }

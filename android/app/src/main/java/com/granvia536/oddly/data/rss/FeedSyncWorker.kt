@@ -27,6 +27,7 @@ class FeedSyncWorker(
         val container = app.container
 
         return try {
+            app.awaitStartupRestore()
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
                 var curationStarted = false
                 container.feedCollector.syncAllEnabledFeeds {
@@ -35,6 +36,9 @@ class FeedSyncWorker(
                         enqueueCurationContinuation(applicationContext)
                     }
                 }
+                // Reapply backed-up states to RSS stories that have returned after reinstall.
+                container.persistentUserDataBackup.applyPendingArticleStates()
+                container.persistentUserDataBackup.saveAll()
                 container.commonsImageRepository.downloadPublisherRssImages(limit = 32)
                 enqueueCurationContinuation(applicationContext)
                 return Result.success()

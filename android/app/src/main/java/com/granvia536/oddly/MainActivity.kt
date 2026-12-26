@@ -207,6 +207,7 @@ private fun OddlyAppRoot(viewModel: OddlyViewModel) {
                     isSyncingFeeds = isSyncingFeeds,
                     canUndo = swipeHistory.isNotEmpty(),
                     onSwipe = viewModel::swipeArticle,
+                    onAddStrictContentExclusions = viewModel::addStrictContentExclusions,
                     onUndo = viewModel::undoLastSwipe,
                     onToggleSave = viewModel::toggleSave,
                     onMarkRead = viewModel::markArticleRead,

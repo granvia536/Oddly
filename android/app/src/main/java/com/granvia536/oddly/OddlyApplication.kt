@@ -1,25 +1,46 @@
 package com.granvia536.oddly
 
 import android.app.Application
+import android.app.Activity
+import android.content.ComponentCallbacks2
+import android.os.Bundle
+import android.util.Log
 import com.granvia536.oddly.data.rss.FeedSyncWorker
 import com.granvia536.oddly.data.ai.GemmaNightWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CompletableDeferred
 
 class OddlyApplication : Application() {
     lateinit var container: AppContainer
         private set
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val startupRestore = CompletableDeferred<Unit>()
 
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
         GemmaNightWorker.scheduleNext(this)
 
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) {
+                savePersistentBackups()
+            }
+        })
+
         appScope.launch {
+            container.persistentUserDataBackup.restoreAll()
+                .onFailure { Log.e("OddlyBackup", "Startup restore failed", it) }
+            startupRestore.complete(Unit)
             container.feedCollector.ensureDefaultSourcesSeeded()
 
             // One-time migration: turn off BBC and EL PAÍS feeds for existing
@@ -233,6 +254,20 @@ class OddlyApplication : Application() {
         )
     }
 
+    suspend fun awaitStartupRestore() {
+        startupRestore.await()
+    }
+
+    /** Save the four independent Downloads backups outside the Activity lifecycle. */
+    fun savePersistentBackups() {
+        if (!::container.isInitialized) return
+        appScope.launch {
+            startupRestore.await()
+            container.persistentUserDataBackup.saveAll()
+                .onFailure { Log.e("OddlyBackup", "Automatic backup failed", it) }
+        }
+    }
+
     /**
      * Read acknowledgements must outlive the Activity/ViewModel that initiated them.
      * Keep this tiny Room write in the Application scope so immediately closing
@@ -244,6 +279,7 @@ class OddlyApplication : Application() {
                 articleId = articleId,
                 readAtEpochMs = System.currentTimeMillis()
             )
+            container.persistentUserDataBackup.saveAll()
         }
     }
 
@@ -251,6 +287,9 @@ class OddlyApplication : Application() {
         super.onTrimMemory(level)
         if (::container.isInitialized) {
             container.aiEngineManager.onTrimMemory(level)
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+                savePersistentBackups()
+            }
         }
     }
 

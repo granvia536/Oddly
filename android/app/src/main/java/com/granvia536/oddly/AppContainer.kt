@@ -7,6 +7,7 @@ import com.granvia536.oddly.data.ai.ModelDownloadManager
 import com.granvia536.oddly.data.debug.DeveloperMonitor
 import com.granvia536.oddly.data.db.OddlyDatabase
 import com.granvia536.oddly.data.prefs.AppPreferences
+import com.granvia536.oddly.data.prefs.PersistentUserDataBackup
 import com.granvia536.oddly.data.rss.FeedCollector
 import com.granvia536.oddly.data.reader.ArticleReaderRepository
 import com.granvia536.oddly.data.images.CommonsImageRepository
@@ -64,5 +65,12 @@ class AppContainer(context: Context) {
         swipeHistoryDao = database.swipeHistoryDao(),
         preferenceWeightDao = database.preferenceWeightDao(),
         feedSourceDao = database.feedSourceDao()
+    )
+
+    val persistentUserDataBackup: PersistentUserDataBackup = PersistentUserDataBackup(
+        context = appContext,
+        articleDao = database.articleDao(),
+        swipeHistoryDao = database.swipeHistoryDao(),
+        preferences = preferences
     )
 }

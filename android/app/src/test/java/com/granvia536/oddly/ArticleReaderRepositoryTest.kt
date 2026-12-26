@@ -35,6 +35,34 @@ class ArticleReaderRepositoryTest {
         assertTrue(result.length >= 400)
     }
 
+
+    @Test
+    fun insertsPublisherPhotosBetweenArticleParagraphs() {
+        val paragraphs = listOf(
+            "The first paragraph explains the discovery and gives the reader the background needed to understand the report.",
+            "The second paragraph describes the research team and the observations collected during the expedition.",
+            "The third paragraph explains what the photographs reveal about the animals and their natural habitat.",
+            "The final paragraph discusses why the discovery matters and what researchers plan to investigate next."
+        )
+        val html = """
+            <html><body>
+              <article>
+                ${paragraphs[0].let { "<p>$it</p>" }}
+                ${paragraphs[1].let { "<p>$it</p>" }}
+                <figure><img src="/images/research-photo.jpg" width="900" height="600"></figure>
+                ${paragraphs[2].let { "<p>$it</p>" }}
+                ${paragraphs[3].let { "<p>$it</p>" }}
+              </article>
+            </body></html>
+        """.trimIndent()
+
+        val result = reader.extractReadableText(html, "https://example.com/story")
+
+        assertTrue(result.contains("[[ODDLY_IMAGE:https://example.com/images/research-photo.jpg]]"))
+        assertTrue(result.indexOf("observations collected") < result.indexOf("[[ODDLY_IMAGE:"))
+        assertTrue(result.indexOf("[[ODDLY_IMAGE:") < result.indexOf("photographs reveal"))
+    }
+
     @Test
     fun readsStructuredArticleBodyBeforeRemovingScripts() {
         val body = "Este es el texto completo del artículo. ".repeat(18)
