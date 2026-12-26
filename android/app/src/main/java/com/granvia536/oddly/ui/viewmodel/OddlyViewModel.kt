@@ -355,6 +355,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            app.awaitStartupRestore()
             restoreStrictContentExclusionsFromDownloads()
             container.feedCollector.ensureDefaultSourcesSeeded()
             OfflineArticleDownloadWorker.enqueue(app)
@@ -432,6 +433,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun swipeArticle(article: ArticleEntity, liked: Boolean) {
         viewModelScope.launch {
             container.preferenceEngine.recordSwipe(article, liked)
+            app.savePersistentBackups()
             if (settings.value.saveTasteBackupLocally) {
                 localTasteBackup.save().onFailure {
                     _snackbarMessages.tryEmit("Local taste backup failed: ${it.message ?: "storage unavailable"}")
@@ -468,6 +470,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun undoLastSwipe() {
         viewModelScope.launch {
             val restored = container.preferenceEngine.undoLastSwipe()
+            app.savePersistentBackups()
             if (restored != null) {
                 _snackbarMessages.tryEmit("Restored \"${restored.title.take(38)}…\"")
             } else {
@@ -480,6 +483,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val wasSaved = article.isSaved
             container.preferenceEngine.toggleSave(article)
+            app.savePersistentBackups()
             _snackbarMessages.tryEmit(if (wasSaved) "Removed from Saved" else "Saved for later")
         }
     }
@@ -507,6 +511,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val removed = container.preferenceEngine.deleteSwipeAndRebuildPreferences(id)
             if (removed) {
+                app.savePersistentBackups()
                 if (settings.value.saveTasteBackupLocally) {
                     localTasteBackup.save().onFailure {
                         _snackbarMessages.tryEmit("Taste backup update failed: ${it.message ?: "storage unavailable"}")
@@ -527,6 +532,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun replaySeenArticles() {
         viewModelScope.launch {
             articleDao.resetSwipeStatesKeepSaved()
+            app.savePersistentBackups()
             _snackbarMessages.tryEmit("Previously swiped stories returned to deck")
         }
     }
@@ -773,6 +779,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.saveStrictKeywordsSnapshot(cleaned)
         viewModelScope.launch {
             saveStrictContentExclusionsToDownloads(cleaned)
+            app.savePersistentBackups()
             articleDao.markAllForReanalysis()
             FeedSyncWorker.enqueueCurationOnly(app)
         }
