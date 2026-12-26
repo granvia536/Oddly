@@ -27,6 +27,7 @@ class FeedSyncWorker(
         val container = app.container
 
         return try {
+            app.awaitStartupRestore()
             if (!inputData.getBoolean(INPUT_SKIP_FEED_SYNC, false)) {
                 var curationStarted = false
                 container.feedCollector.syncAllEnabledFeeds {
