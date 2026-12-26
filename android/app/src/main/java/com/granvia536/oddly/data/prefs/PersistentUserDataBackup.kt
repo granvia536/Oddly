@@ -1,5 +1,6 @@
 package com.granvia536.oddly.data.prefs
 
+import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -25,6 +26,7 @@ import java.util.Locale
  * Separate, automatically maintained Downloads backups for the user's persistent
  * content decisions. The JSON files are independent of Room and survive reinstall.
  */
+@SuppressLint("NewApi")
 class PersistentUserDataBackup(
     private val context: Context,
     private val articleDao: ArticleDao,
