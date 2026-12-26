@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import org.json.JSONArray
@@ -59,6 +61,8 @@ data class DiscoverStats(
 class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as OddlyApplication
     private val container = app.container
+
+    private val strictBackupMutex = Mutex()
 
     private val articleDao = container.database.articleDao()
     private val swipeHistoryDao = container.database.swipeHistoryDao()
@@ -625,36 +629,36 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         app.getSharedPreferences("strict_content_exclusions", 0)
             .edit().putBoolean("reprocess_pending", true).apply()
         viewModelScope.launch { saveStrictContentExclusionsToDownloads(merged) }
-        _snackbarMessages.tryEmit("Strict exclusions saved. Existing articles will be checked next time Oddly opens.")
+        _snackbarMessages.tryEmit("Strict exclusions updated. Saving the phone backup…")
     }
 
-    // Pending rules are applied to stored articles only during the next app startup.
+    // The shared Downloads copy is authoritative after reinstall. Replace the
+    // app-private copy with it rather than merging stale local defaults back in.
     private suspend fun restoreStrictContentExclusionsFromDownloads() {
         val restored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             withContext(Dispatchers.IO) {
                 runCatching {
                     val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/"
-                    val uri = app.contentResolver.query(
-                        collection,
-                        arrayOf(MediaStore.MediaColumns._ID),
-                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
-                        arrayOf("strict-content-exclusions.json", relativePath),
-                        null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0))
-                        else null
-                    } ?: app.contentResolver.query(
-                        collection,
-                        arrayOf(MediaStore.MediaColumns._ID),
-                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
-                        arrayOf("strict-content-exclusions.json", Environment.DIRECTORY_DOWNLOADS + "/Oddly/"),
-                        null
-                    )?.use { cursor ->
-                        if (cursor.moveToFirst()) ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
+                    fun findBackup(relativePath: String): Uri? {
+                        return app.contentResolver.query(
+                            collection,
+                            arrayOf(MediaStore.MediaColumns._ID),
+                            MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " +
+                                MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                            arrayOf("strict-content-exclusions.json", relativePath),
+                            MediaStore.MediaColumns.DATE_MODIFIED + " DESC"
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                ContentUris.withAppendedId(collection, cursor.getLong(0))
+                            } else null
+                        }
                     }
+                    val uri = findBackup(Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/")
+                        ?: findBackup(Environment.DIRECTORY_DOWNLOADS + "/Oddly/")
                     uri?.let {
-                        app.contentResolver.openInputStream(it)?.bufferedReader(Charsets.UTF_8)?.use { reader -> reader.readText() }
+                        app.contentResolver.openInputStream(it)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                            reader.readText()
+                        }
                     }
                 }.getOrNull()
             }
@@ -666,18 +670,23 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
                 (0 until array.length()).mapNotNull { index ->
                     array.optString(index).trim().takeIf { it.isNotBlank() }
                 }
-            }.getOrElse { raw.lineSequence().map { it.trim() }.filter { it.isNotBlank() }.toList() }
-        }.orEmpty()
+            }.getOrElse {
+                raw.split(",").map { term -> term.trim() }.filter { it.isNotBlank() }
+            }
+        }
 
-        val merged = (
-            settings.value.customBlockedKeywords.split(",").map { it.trim() } + restoredTerms
-        ).filter { it.isNotBlank() }
+        // If a shared backup exists, it wins. Otherwise retain the current local list.
+        val authoritativeTerms = restoredTerms
+        val currentTerms = settings.value.customBlockedKeywords
+            .split(",").map { it.trim() }.filter { it.isNotBlank() }
+        val restoredList = (authoritativeTerms ?: currentTerms)
             .distinctBy { it.lowercase(java.util.Locale.ROOT) }
             .joinToString(", ")
-        val rulesChanged = merged != settings.value.customBlockedKeywords
+        val rulesChanged = restoredList != settings.value.customBlockedKeywords
+
         if (rulesChanged) {
-            container.preferences.update { it.copy(customBlockedKeywords = merged) }
-            container.preferences.saveStrictKeywordsSnapshot(merged)
+            container.preferences.update { it.copy(customBlockedKeywords = restoredList) }
+            container.preferences.saveStrictKeywordsSnapshot(restoredList)
         }
 
         val pending = app.getSharedPreferences("strict_content_exclusions", 0)
@@ -692,55 +701,68 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
 
     @Suppress("NewApi")
     private suspend fun saveStrictContentExclusionsToDownloads(keywords: String) {
-        val result = withContext(Dispatchers.IO) {
-            runCatching {
-                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                    error("Shared Downloads backup requires Android 10 or later.")
-                }
-                val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/"
-                app.contentResolver.query(
-                    collection,
-                    arrayOf(MediaStore.MediaColumns._ID),
-                    MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " + MediaStore.MediaColumns.RELATIVE_PATH + "=?",
-                    arrayOf("strict-content-exclusions.json", relativePath),
-                    null
-                )?.use { cursor ->
-                    while (cursor.moveToNext()) {
-                        val oldUri = ContentUris.withAppendedId(collection, cursor.getLong(0))
-                        app.contentResolver.delete(oldUri, null, null)
+        val result = strictBackupMutex.withLock {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        error("Shared Downloads backup requires Android 10 or later.")
                     }
-                }
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, "strict-content-exclusions.json")
-                    put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                }
-                val uri = app.contentResolver.insert(collection, values)
-                    ?: error("Android could not create the strict exclusion backup.")
-                try {
                     val terms = keywords.split(",").map { it.trim() }
                         .filter { it.isNotBlank() }
                         .distinctBy { it.lowercase(java.util.Locale.ROOT) }
                     val text = JSONArray(terms).toString()
-                    app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
-                        it.write(text)
-                    } ?: error("Could not write the strict exclusion backup.")
-                    app.contentResolver.update(uri, ContentValues().apply {
-                        put(MediaStore.MediaColumns.IS_PENDING, 0)
-                    }, null, null)
-                } catch (error: Exception) {
-                    app.contentResolver.delete(uri, null, null)
-                    throw error
+                    val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    val relativePath = Environment.DIRECTORY_DOWNLOADS + "/Oddly/Strict Exclusions/"
+                    val oldUris = app.contentResolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        MediaStore.MediaColumns.DISPLAY_NAME + "=? AND " +
+                            MediaStore.MediaColumns.RELATIVE_PATH + "=?",
+                        arrayOf("strict-content-exclusions.json", relativePath),
+                        null
+                    )?.use { cursor ->
+                        buildList {
+                            while (cursor.moveToNext()) {
+                                add(ContentUris.withAppendedId(collection, cursor.getLong(0)))
+                            }
+                        }
+                    }.orEmpty()
+
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, "strict-content-exclusions.json")
+                        put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val uri = app.contentResolver.insert(collection, values)
+                        ?: error("Android could not create the strict exclusion backup.")
+                    try {
+                        app.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                            it.write(text)
+                        } ?: error("Could not write the strict exclusion backup.")
+                        val published = app.contentResolver.update(uri, ContentValues().apply {
+                            put(MediaStore.MediaColumns.IS_PENDING, 0)
+                        }, null, null)
+                        if (published <= 0) error("Android could not finish saving the strict exclusion backup.")
+
+                        // Keep the previous good copy until the new file is fully written.
+                        oldUris.forEach { oldUri -> app.contentResolver.delete(oldUri, null, null) }
+                    } catch (error: Exception) {
+                        app.contentResolver.delete(uri, null, null)
+                        throw error
+                    }
                 }
             }
         }
         result.onSuccess {
-            _snackbarMessages.tryEmit("Strict exclusions saved to Downloads/Oddly/Strict Exclusions/strict-content-exclusions.json.")
+            _snackbarMessages.tryEmit(
+                "Strict exclusions backed up to Downloads/Oddly/Strict Exclusions/strict-content-exclusions.json."
+            )
         }.onFailure { error ->
-            _snackbarMessages.tryEmit("Strict list saved on this phone, but Downloads backup failed: " +
-                (error.message ?: "storage unavailable"))
+            _snackbarMessages.tryEmit(
+                "WARNING: strict list is only saved inside Oddly; Downloads backup failed: " +
+                    (error.message ?: "storage unavailable")
+            )
         }
     }
 
@@ -750,9 +772,9 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.update { it.copy(customBlockedKeywords = cleaned) }
         container.preferences.saveStrictKeywordsSnapshot(cleaned)
         viewModelScope.launch {
+            saveStrictContentExclusionsToDownloads(cleaned)
             articleDao.markAllForReanalysis()
             FeedSyncWorker.enqueueCurationOnly(app)
-            _snackbarMessages.tryEmit("Blocked list saved to this phone. Existing stories are being checked again.")
         }
     }
 
