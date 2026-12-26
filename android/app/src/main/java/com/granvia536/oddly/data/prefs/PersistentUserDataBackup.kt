@@ -135,8 +135,9 @@ class PersistentUserDataBackup(
                 .put("canonicalUrl", article.canonicalUrl)
                 .put("savedAtEpochMs", nullableJson(article.savedAtEpochMs)))
         }
+        val merged = mergePendingRows(rows, PENDING_BOOKMARKS)
         writeJson(BOOKMARKS_FOLDER, BOOKMARKS_FILE, JSONObject()
-            .put("format", "oddly-bookmarks").put("version", 1).put("items", rows).toString())
+            .put("format", "oddly-bookmarks").put("version", 1).put("items", merged).toString())
     }
 
     private suspend fun saveReadStatus() {
@@ -146,8 +147,9 @@ class PersistentUserDataBackup(
                 .put("canonicalUrl", article.canonicalUrl)
                 .put("readAtEpochMs", nullableJson(article.readAtEpochMs)))
         }
+        val merged = mergePendingRows(rows, PENDING_READ)
         writeJson(READ_FOLDER, READ_FILE, JSONObject()
-            .put("format", "oddly-read-status").put("version", 1).put("items", rows).toString())
+            .put("format", "oddly-read-status").put("version", 1).put("items", merged).toString())
     }
 
     private suspend fun saveSwipeHistory() {
@@ -174,10 +176,11 @@ class PersistentUserDataBackup(
                 .put("timestampEpochMs", entry.timestampEpochMs)
                 .put("keywordsCsv", entry.keywordsCsv))
         }
+        val mergedStates = mergePendingRows(states, PENDING_SWIPES)
         writeJson(SWIPES_FOLDER, SWIPES_FILE, JSONObject()
             .put("format", "oddly-swipe-history")
             .put("version", 1)
-            .put("states", states)
+            .put("states", mergedStates)
             .put("history", history)
             .toString())
     }
@@ -222,6 +225,23 @@ class PersistentUserDataBackup(
             swipeHistoryDao.deleteAllForRestore()
             swipeHistoryDao.insertAllForRestore(entries)
         }
+    }
+
+    /** Keep records for articles not yet re-downloaded after a reinstall. */
+    private fun mergePendingRows(current: JSONArray, pendingKey: String): JSONArray {
+        val byUrl = linkedMapOf<String, JSONObject>()
+        for (i in 0 until current.length()) {
+            val item = current.getJSONObject(i)
+            val url = item.optString("canonicalUrl")
+            if (url.isNotBlank()) byUrl[url] = item
+        }
+        val pending = pendingPrefs.getString(pendingKey, null)?.let(::JSONArray) ?: JSONArray()
+        for (i in 0 until pending.length()) {
+            val item = pending.getJSONObject(i)
+            val url = item.optString("canonicalUrl")
+            if (url.isNotBlank() && url !in byUrl) byUrl[url] = item
+        }
+        return JSONArray().also { result -> byUrl.values.forEach(result::put) }
     }
 
     private suspend fun applyPending(
