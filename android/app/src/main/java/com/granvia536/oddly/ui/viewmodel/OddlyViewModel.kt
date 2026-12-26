@@ -525,6 +525,7 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
     fun resetLearnedPreferencesKeepSaved() {
         viewModelScope.launch {
             container.preferenceEngine.resetLearnedPreferencesKeepSaved()
+            app.savePersistentBackups()
             _snackbarMessages.tryEmit("Learned preferences reset. Saved stories preserved.")
         }
     }
@@ -779,7 +780,6 @@ class OddlyViewModel(application: Application) : AndroidViewModel(application) {
         container.preferences.saveStrictKeywordsSnapshot(cleaned)
         viewModelScope.launch {
             saveStrictContentExclusionsToDownloads(cleaned)
-            app.savePersistentBackups()
             articleDao.markAllForReanalysis()
             FeedSyncWorker.enqueueCurationOnly(app)
         }
