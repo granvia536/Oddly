@@ -235,13 +235,13 @@ class PersistentUserDataBackup(
             val url = item.optString("canonicalUrl")
             if (url.isNotBlank()) byUrl[url] = item
         }
-        val pending = pendingPrefs.getString(pendingKey, null)?.let(::JSONArray) ?: JSONArray()
+        val pending = pendingPrefs.getString(pendingKey, null)?.let { JSONArray(it) } ?: JSONArray()
         for (i in 0 until pending.length()) {
             val item = pending.getJSONObject(i)
             val url = item.optString("canonicalUrl")
             if (url.isNotBlank() && url !in byUrl) byUrl[url] = item
         }
-        return JSONArray().also { result -> byUrl.values.forEach(result::put) }
+        return JSONArray().also { result -> byUrl.values.forEach { result.put(it) } }
     }
 
     private suspend fun applyPending(
