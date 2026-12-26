@@ -244,6 +244,12 @@ interface ArticleDao {
     @Query("UPDATE articles SET swipeState = :swipeState, swipedAtEpochMs = :swipedAt WHERE canonicalUrl = :canonicalUrl")
     suspend fun restoreSwipeByCanonicalUrl(canonicalUrl: String, swipeState: Int, swipedAt: Long?): Int
 
+    @Query("UPDATE articles SET isSaved = :isSaved, savedAtEpochMs = :savedAt WHERE canonicalUrl = :canonicalUrl")
+    suspend fun restoreSavedByCanonicalUrl(canonicalUrl: String, isSaved: Boolean, savedAt: Long?): Int
+
+    @Query("UPDATE articles SET isRead = :isRead, readAtEpochMs = :readAt WHERE canonicalUrl = :canonicalUrl")
+    suspend fun restoreReadByCanonicalUrl(canonicalUrl: String, isRead: Boolean, readAt: Long?): Int
+
     @Query(
         """
         SELECT * FROM articles
